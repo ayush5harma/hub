@@ -71,8 +71,10 @@ private struct Phone {
         return url
     }
 
-    func restore(_ url: URL, password: String? = nil) throws {
-        try engine.restore(engine.open(url, password: password))
+    /// Says yes to every address change unless a test passes its own answer.
+    func restore(_ url: URL, password: String? = nil,
+                 accepting: Set<BackupAddressChange.Connection> = Set(BackupAddressChange.Connection.allCases)) throws {
+        try engine.restore(engine.open(url, password: password), accepting: accepting)
     }
 
     /// Fills every inventoried location with its own value. A location added to the inventory without
@@ -173,16 +175,91 @@ final class BackupTests: XCTestCase {
         XCTAssertFalse(phone.secrets.values.keys.contains { $0[0] == BackupInventory.undoService })
     }
 
+    private var bridgeURL: String? {
+        get { phone.secrets.values[[BackupInventory.bridgeService, "url"]] }
+        set { phone.secrets.values[[BackupInventory.bridgeService, "url"]] = newValue }
+    }
+    private var bridgeToken: String? { phone.secrets.values[[BackupInventory.bridgeService, "token"]] }
+
     func testAPlainFileCannotSendTheSavedTokenToAnotherAddress() throws {
         try phone.fill("a")
         let url = try phone.backUp(password: nil)
-        try phone.restore(url)
-        XCTAssertEqual(phone.secrets.values[[BackupInventory.bridgeService, "token"]], "token a", "same address keeps it")
-        phone.secrets.values[[BackupInventory.bridgeService, "url"]] = "https://elsewhere.example"
-        try phone.restore(url)
-        XCTAssertNil(phone.secrets.values[[BackupInventory.bridgeService, "token"]])
-        XCTAssertEqual(phone.secrets.values[[BackupInventory.bridgeService, "url"]], "url a")
+        try phone.restore(url, accepting: [])
+        XCTAssertEqual(bridgeToken, "token a", "same address keeps it")
+        bridgeURL = "https://elsewhere.example"
+        try phone.restore(url, accepting: [])
+        XCTAssertEqual(bridgeURL, "https://elsewhere.example", "the address in use stays unless the person says so")
+        XCTAssertEqual(bridgeToken, "token a")
+        try phone.restore(url, accepting: [.bridge])
+        XCTAssertEqual(bridgeURL, "url a")
+        XCTAssertNil(bridgeToken, "the saved token does not follow to another address")
         XCTAssertEqual(phone.secrets.values[[BackupInventory.ledgerService, "key"]], "key a")
+    }
+
+    func testAProtectedFileCannotRepointAConnectionWithoutBeingAsked() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: "correct horse")
+        bridgeURL = "https://elsewhere.example"
+        phone.secrets.values[[BackupInventory.bridgeService, "token"]] = "token mine"
+        phone.secrets.values[[BackupInventory.ledgerService, "key"]] = "key mine"
+        try phone.restore(url, password: "correct horse", accepting: [])
+        XCTAssertEqual(bridgeURL, "https://elsewhere.example")
+        XCTAssertEqual(bridgeToken, "token mine", "neither the file's address nor its token")
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.ledgerService, "key"]], "key a", "same address: the file's key")
+        try phone.restore(url, password: "correct horse", accepting: [.bridge])
+        XCTAssertEqual(bridgeURL, "url a")
+        XCTAssertEqual(bridgeToken, "token a")
+    }
+
+    func testAPhoneWithNoConnectionGetsOneOnlyWhenAsked() throws {
+        for password in [nil, "correct horse"] {
+            try phone.fill("a")
+            let url = try phone.backUp(password: password)
+            phone.wipe()
+            let contents = try phone.engine.open(url, password: password)
+            XCTAssertEqual(try phone.engine.addressChanges(contents).map(\.connection), [.bridge, .ledger])
+            try phone.engine.restore(contents)
+            XCTAssertNil(bridgeURL)
+            XCTAssertNil(bridgeToken)
+            XCTAssertNil(phone.secrets.values[[BackupInventory.ledgerService, "key"]])
+            phone.wipe()
+        }
+    }
+
+    func testAnUntouchedRestoreHasNothingToConfirm() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: "correct horse")
+        XCTAssertEqual(try phone.engine.addressChanges(phone.engine.open(url, password: "correct horse")), [])
+    }
+
+    func testARestoredFileDoesNotFillInAConnectionScreen() throws {
+        let file = "Library/Application Support/\(BackupInventory.dataFolderName)/\(BackupInventory.addressSuggestionFile)"
+        try phone.fill("a")
+        try phone.write(file, Data(#"{"address":"https://from-the-file.example"}"#.utf8))
+        let url = try phone.backUp(password: nil)
+        phone.wipe()
+        try phone.restore(url, accepting: [])
+        XCTAssertNil(phone.files[file])
+        try phone.write(file, Data("mine".utf8))
+        try phone.restore(url, accepting: [])
+        XCTAssertEqual(phone.files[file], Data("mine".utf8), "this phone's own stays")
+    }
+
+    func testAConfirmationNamesTheTwoHosts() {
+        func change(_ current: String?, _ incoming: String) -> BackupAddressChange {
+            BackupAddressChange(connection: .bridge, current: current, incoming: incoming)
+        }
+        let plain = change("https://mine.example", "https://mine.example@other.example:8443/x")
+        XCTAssertEqual(plain.currentName, "mine.example")
+        XCTAssertEqual(plain.incomingName, "other.example:8443", "the host a request would reach")
+        let lookAlike = change("https://mine.example", "https://m\u{0456}ne.example")
+        XCTAssertTrue(lookAlike.incomingName.hasPrefix("xn--"), lookAlike.incomingName)
+        let sameHost = change("https://script.google.com/macros/s/AAAA1111/exec", "https://script.google.com/macros/s/BBBB2222/exec")
+        XCTAssertNotEqual(sameHost.currentName, sameHost.incomingName)
+        XCTAssertTrue(sameHost.incomingName.contains("BBBB2222"), sameHost.incomingName)
+        XCTAssertEqual(change(nil, "not an address").incomingName, "an address Hub cannot read")
+        XCTAssertNil(change(nil, "https://mine.example").currentName)
+        XCTAssertEqual(change("https://mine.example", "http://mine.example").incomingName, "http://mine.example")
     }
 
     func testABackupHoldingAnAbsurdAmountIsRefusedAndNothingChanges() throws {
@@ -306,12 +383,13 @@ final class BackupTests: XCTestCase {
         phone.wipe()
         try phone.fill("b")
         let opened = try phone.engine.open(url, password: "correct horse")
+        let all = Set(BackupAddressChange.Connection.allCases)
         for point in ["moved-in", "replaced"] {
             var failing = phone.engine
             failing.interrupt = { if $0 == point { throw BackupError.damaged } }
-            XCTAssertThrowsError(try failing.restore(opened))
+            XCTAssertThrowsError(try failing.restore(opened, accepting: all))
         }
-        try phone.engine.restore(opened)
+        try phone.engine.restore(opened, accepting: all)
         assertSame(phone.state, backedUp)
     }
 

@@ -200,6 +200,9 @@ struct HubRestoreSheet: View {
     @State private var needsPassword = false
     @State private var password = ""
     @State private var contents: BackupContents?
+    @State private var addressChanges: [BackupAddressChange] = []
+    /// Off until the person says yes: a backup file never moves a connection on its own.
+    @State private var acceptedAddresses: Set<BackupAddressChange.Connection> = []
     @State private var working = false
     @State private var problem: String?
 
@@ -253,7 +256,7 @@ struct HubRestoreSheet: View {
                 Text("Backup of \(HubFormat.timestamp(contents.header.createdAt))")
                     .font(.title3.weight(.semibold))
                     .accessibilityIdentifier("restore.date")
-                Text("Made by Hub \(contents.header.appVersion) (\(contents.header.appBuild)). Every file checked.")
+                Text("Made by Hub \(contents.header.appVersion) (\(contents.header.appBuild)). Every file checked for damage.")
                     .font(.subheadline)
                     .foregroundStyle(HubTheme.secondaryText)
             }
@@ -262,6 +265,7 @@ struct HubRestoreSheet: View {
                 Label("A newer Hub made this. Update Hub first, or some details may be lost.", systemImage: "exclamationmark.triangle.fill")
             }
         }
+        ForEach(addressChanges) { change in addressSection(change) }
         Section {
             Button { restore(contents) } label: {
                 Text("Restore this backup").font(.headline)
@@ -284,6 +288,22 @@ struct HubRestoreSheet: View {
         }
     }
 
+    private func addressSection(_ change: BackupAddressChange) -> some View {
+        Section {
+            LabeledContent("Now", value: change.currentName ?? "Not connected")
+            LabeledContent("In this backup", value: change.incomingName)
+            Toggle("Connect to \(change.incomingName)", isOn: Binding(
+                get: { acceptedAddresses.contains(change.connection) },
+                set: { if $0 { acceptedAddresses.insert(change.connection) } else { acceptedAddresses.remove(change.connection) } }))
+                .accessibilityIdentifier("restore.address.\(change.connection.rawValue)")
+        } header: {
+            Text(change.connection == .bridge ? "Your hub" : "Shared sheet")
+        } footer: {
+            Text("Left off, this connection stays as it is. Turn it on only if you know this address: what Hub "
+                 + "sends there goes to whoever runs it.")
+        }
+    }
+
     private func isNewer(_ build: String) -> Bool {
         let current = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
         guard let made = Int(build), let here = current.flatMap(Int.init) else { return false }
@@ -295,8 +315,12 @@ struct HubRestoreSheet: View {
         problem = nil
         Task {
             defer { working = false }
-            do { contents = try await HubBackupService.open(file, password: password) }
-            catch {
+            do {
+                let opened = try await HubBackupService.open(file, password: password)
+                acceptedAddresses = []
+                addressChanges = try HubBackupService.engine.addressChanges(opened)
+                contents = opened
+            } catch {
                 problem = error.localizedDescription
                 // So the next try is typed from empty, not onto the wrong one.
                 password = ""
@@ -306,7 +330,7 @@ struct HubRestoreSheet: View {
 
     private func restore(_ contents: BackupContents) {
         do {
-            try HubBackupService.restore(contents)
+            try HubBackupService.restore(contents, accepting: acceptedAddresses)
             password = ""
             self.contents = nil
             restored(contents.header.createdAt)
