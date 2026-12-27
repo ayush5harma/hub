@@ -24,6 +24,7 @@ python3 scripts/generate_project.py         # after adding or removing a file
 xcodebuild test -project Hub.xcodeproj -scheme Hub \
   -destination 'platform=iOS Simulator,name=<an iOS 27 simulator>' \
   CODE_SIGNING_ALLOWED=NO
+python3 -m unittest discover -s scripts/tests   # profile, plan format, generator
 bash scripts/tests/public_tree_test.sh      # the leak check and the export
 ```
 
@@ -37,7 +38,9 @@ example plan.
 - **Unknown stays unknown.** A figure nobody entered is shown as unknown, never
   as zero, and Hub never invents an amount, a rate, a date or a balance.
 - **A saved plan keeps loading.** Every new stored field is optional with a safe
-  default, with a test that decodes a plan saved before it.
+  default, with a test that decodes a plan saved before it. Describe it in
+  `scripts/plan_schema.py` and run `python3 scripts/plan_format.py`; a test
+  fails until you do.
 - **Say where a figure came from** and as of when.
 - **Nothing changes by itself.** What a hub or a sheet proposes is shown and
   confirmed.

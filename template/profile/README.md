@@ -35,12 +35,13 @@ from `plan/updates/`. Its checks must match what is on the phone, or nothing cha
     python3 scripts/generate_project.py --profile ~/HubProfile    # your bundle id, team and data
     scripts/release_personal.sh --profile ~/HubProfile            # build, sign, keep the signed app
 
-Both need `build.json`. Its `updateRepository` is empty: your copy offers no updates unless you name a GitHub
+Both need `build.json`. Built into the app: the plan, the cards, `documents/`, `media/` and the résumé. **Not**
+built in: `plan/updates/` and `hub/connection.json`, which reach the phone only through the import above. Its `updateRepository` is empty: your copy offers no updates unless you name a GitHub
 repository there.
 
 ### Rebuilding after you edit the plan
 
-**A phone that already holds a plan keeps it.** The `plan/PersonalPlan.json` built into the app only starts a
+**A phone that already holds a plan keeps it**, and cards already saved there stay as they are. The `plan/PersonalPlan.json` built into the app only starts a
 first install; a rebuild with an edited file changes nothing the phone shows (it can only add a whole section
 the saved plan does not have at all). There are two ways to move a change to the phone:
 

@@ -249,7 +249,8 @@ hold the Home Screen, **Edit > Add Widget**, search for Hub.
 - **In a profile folder, if you want one.** A plain folder in Files or iCloud
   Drive with your plan, cards and documents, which Hub can import. Start one with
   `python3 scripts/hub_profile.py init <folder>`; see
-  [template/profile](template/profile). Keep it out of any git repository.
+  [template/profile](template/profile), and [the plan format](docs/PLAN-FORMAT.md)
+  for every field. Keep it out of any git repository.
 
 A published build also asks GitHub for new releases ([Updates](#updates)).
 
@@ -264,7 +265,8 @@ going there.
 - **Rupees only.** The currency is written into the code and the field names.
 - **Nothing exports your data as a profile folder.** A profile goes into the app;
   what you change on the phone comes out only as a backup file, or as the plan
-  alone with **Share Plan**.
+  alone with **Share Plan**, which you can save as `plan/PersonalPlan.json`
+  (cards stay in the backup).
 
 [docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
 changing it takes.
