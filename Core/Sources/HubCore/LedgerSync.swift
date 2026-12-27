@@ -74,6 +74,28 @@ public struct LedgerState: Codable, Equatable, Sendable {
         snapshotNeedsClearing = try c.decodeIfPresent(Bool.self, forKey: .snapshotNeedsClearing) ?? false
     }
 
+    /// A connection this phone has no record of. Every switch is off, so a tab an earlier connection
+    /// filled is owed a clear; one empty send costs nothing where there was none.
+    public static var newConnection: LedgerState {
+        var state = LedgerState()
+        state.agendaNeedsClearing = true
+        state.snapshotNeedsClearing = true
+        return state
+    }
+
+    /// What goes to the sheet is chosen on the phone, so a copy of the state taking the place of `own`
+    /// (from a file, an update or an older save) never brings its switches with it. `newSheet`: the copy
+    /// goes to a sheet the choices were not made for. `bringsSheet`: the sheet comes with the copy, so
+    /// what the copy had filled in it is owed a clear.
+    public mutating func keepSharing(of own: LedgerState?, newSheet: Bool = false, bringsSheet: Bool = false) {
+        let filled = (agenda: shareAgenda || agendaNeedsClearing, snapshot: shareSnapshot || snapshotNeedsClearing)
+        shareAgenda = !newSheet && own?.shareAgenda == true
+        includeAmounts = !newSheet && own?.includeAmounts == true
+        shareSnapshot = !newSheet && own?.shareSnapshot == true
+        agendaNeedsClearing = !shareAgenda && (own?.agendaNeedsClearing == true || bringsSheet && filled.agenda)
+        snapshotNeedsClearing = !shareSnapshot && (own?.snapshotNeedsClearing == true || bringsSheet && filled.snapshot)
+    }
+
     public var sheet: LedgerSheet? {
         sheetName == nil && sheetURL == nil ? nil : LedgerSheet(name: sheetName, url: sheetURL)
     }
@@ -125,12 +147,22 @@ public struct LedgerState: Codable, Equatable, Sendable {
     }
 
     /// True when the sheet's script is older than this switch and the owner has to paste the new one.
-    public func scriptIgnoredSnapshot(sent: [LedgerSnapshotRow]?, written: Int?) -> Bool {
-        shareSnapshot && sent != nil && written == nil
+    public func scriptIgnoredSnapshot(sent: [LedgerSnapshotRow]?, written: Int?, problem: String? = nil) -> Bool {
+        shareSnapshot && sent != nil && written == nil && problem == nil
     }
 }
 
 extension PlanData {
+    /// This plan as it may take the place of `own` on the phone: see `LedgerState.keepSharing`. Every
+    /// writer of outside content goes through here.
+    public func keepingSharing(of own: PlanData) -> PlanData {
+        var next = self
+        var state = next.ledger ?? LedgerState()
+        state.keepSharing(of: own.ledger)
+        if next.ledger != nil || state != LedgerState() { next.ledger = state }
+        return next
+    }
+
     /// The only way a suggestion changes the plan: it becomes a new open to-do. It never touches money,
     /// another item or its date.
     public mutating func acceptSuggestion(_ id: String) {

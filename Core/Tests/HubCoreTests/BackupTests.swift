@@ -278,6 +278,8 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(phone.secrets.values[[BackupInventory.statementService, "card-1"]], "card-1 a", "the rest is the file's")
     }
 
+    private var planPath: String { "Library/Application Support/\(BackupInventory.dataFolderName)/plan.json" }
+
     private func writePlan(sharing: Bool) throws {
         var plan = PlanData()
         var ledger = LedgerState()
@@ -306,14 +308,59 @@ final class BackupTests: XCTestCase {
         try phone.fill("a")
         try writePlan(sharing: false)
         try phone.restore(url, password: "correct horse")
-        XCTAssertEqual(try sheetSharing(), ["true", "true", "false", "true", "Sheet of the file"])
+        XCTAssertEqual(try sheetSharing(), ["false", "false", "false", "true", "Sheet of the file"])
+    }
+
+    func testARestoreKeepsTheSwitchesThisPhoneHasOn() throws {
+        try phone.fill("a")
+        try writePlan(sharing: false)
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.fill("a")
+        try writePlan(sharing: true)
+        try phone.restore(url, password: "correct horse")
+        XCTAssertEqual(try sheetSharing(), ["true", "true", "true", "false", "Sheet of this phone"])
+    }
+
+    /// Undo brings back an older plan, whose switches are older than what the owner has chosen since.
+    func testUndoingARestoreKeepsTheSwitchesAsTheyAreNow() throws {
+        for onNow in [true, false] {
+            try phone.fill("a")
+            try writePlan(sharing: false)
+            let url = try phone.backUp(password: "correct horse")
+            try writePlan(sharing: !onNow)
+            try phone.restore(url, password: "correct horse")
+            // The owner flips the switches after the restore and, turning them off, the clear goes through.
+            var plan = try JSONDecoder().decode(PlanData.self, from: XCTUnwrap(phone.files[planPath]))
+            plan.ledger?.shareAgenda = onNow; plan.ledger?.includeAmounts = onNow; plan.ledger?.shareSnapshot = onNow
+            plan.ledger?.agendaNeedsClearing = false; plan.ledger?.snapshotNeedsClearing = false
+            try phone.write(planPath, JSONEncoder().encode(plan))
+            try phone.engine.undoRestore()
+            // Off and already cleared stays so: the plan undo brings back gets no say.
+            XCTAssertEqual(Array(try sheetSharing().prefix(4)), ["\(onNow)", "\(onNow)", "\(onNow)", "false"], "on now: \(onNow)")
+            phone.wipe()
+        }
+    }
+
+    /// The restore moved the phone to the file's sheet and undo moves it back: the old sheet's tab may
+    /// still hold what was once sent, and nothing is switched on for it again.
+    func testUndoingARestoreThatChangedTheSheetSwitchesEverythingOff() throws {
+        try phone.fill("a")
+        try writePlan(sharing: false)
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.fill("b")
+        try writePlan(sharing: true)
+        try phone.restore(url, password: "correct horse", accepting: [.ledger])
+        try phone.engine.undoRestore()
+        XCTAssertEqual(Array(try sheetSharing().prefix(4)), ["false", "false", "false", "true"])
     }
 
     func testASheetThatStaysKeepsItsOwnSharingSwitches() throws {
         let ofThePhone = ["false", "false", "false", "true", "Sheet of this phone"]
-        // The file's sheet brings its agenda switches, never the figures': those wait for the owner, and the
-        // tab the file had filled is emptied.
-        let ofTheFile = ["true", "true", "false", "true", "Sheet of the file"]
+        // The file's sheet brings no switch with it: they wait for the owner, and the tabs the file had
+        // filled are emptied.
+        let ofTheFile = ["false", "false", "false", "true", "Sheet of the file"]
         for fileHasSheet in [true, false] {
             try phone.fill("a")
             if !fileHasSheet {

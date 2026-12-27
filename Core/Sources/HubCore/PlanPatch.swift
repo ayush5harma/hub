@@ -72,7 +72,7 @@ public enum PlanPatchEngine {
         do {
             let decoded = try JSONDecoder().decode(PlanData.self, from: JSONEncoder().encode(tree))
             try PlanValidation.validate(decoded)
-            return .success(decoded)
+            return .success(decoded.keepingSharing(of: plan))
         } catch let error as DecodingError {
             return .failure(.invalidResult(ProfileFolder.describe(error)))
         } catch {
