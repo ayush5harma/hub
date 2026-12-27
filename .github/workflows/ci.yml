@@ -36,3 +36,19 @@ jobs:
           if ls scripts/tests/test_*.py >/dev/null 2>&1; then
             python3 -m unittest discover -s scripts/tests -v
           fi
+
+  # core compiles the package only; this compiles the app and widget a person would build from the template
+  # profile. Build only: no simulator is booted and no UI test runs. One architecture, since a generic
+  # simulator destination would otherwise compile everything twice.
+  app:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the project from the template profile
+        run: python3 scripts/generate_project.py --profile template/profile
+      - name: Build the app for the simulator, unsigned
+        run: >-
+          xcodebuild build -quiet -project Hub-local.xcodeproj -scheme Hub
+          -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/dd"
+          ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
