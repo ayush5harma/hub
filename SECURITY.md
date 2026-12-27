@@ -51,6 +51,10 @@ No app lock and no cover in the app switcher. The widget can show amounts and
 health figures on the Home Screen. Anyone who can change your shared sheet or its
 script can read what you chose to share there.
 
+`main` takes changes only by pull request with the leak check and Core tests
+passing, and release tags cannot be moved or deleted (repository settings,
+2026-12-27).
+
 ## Supported versions
 
 Only the latest release.
