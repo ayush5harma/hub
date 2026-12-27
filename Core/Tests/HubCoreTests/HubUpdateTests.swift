@@ -179,7 +179,7 @@ struct HubUpdateValidationTests {
     func addItem() throws {
         let action = try accepted(HubProposedAction(kind: "addRoadmapItem", title: "Car service", due: "2027-01-12",
                                                     notes: "Example garage", amountINR: 4_000, direction: "out"))
-        #expect(action.preview == "New: Car service, 12 Jan 2027, ₹4,000 out")
+        #expect(action.preview == "New: Car service, 12 Jan 2027, ₹4,000 out\nNote: Example garage")
         #expect(action.change == .addRoadmapItem(title: "Car service", date: "2027-01-12", time: nil, direction: .outflow,
                                                  amountINR: 4_000, notes: "Example garage"))
         let bare = try accepted(HubProposedAction(kind: "addRoadmapItem", title: "Call the agent", due: "2027-01-12",
