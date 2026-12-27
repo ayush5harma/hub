@@ -20,6 +20,8 @@
         <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
         <key>CFBundleURLSchemes</key><array><string>hub</string></array>
     </dict></array>
+    <!-- A build may add HubUpdateRepository ("owner/repository") to look for updates in another repository,
+         or with an empty string to look for none; without the key it is the published one. -->
     <!-- The names this build carries (scripts/generate_project.py; read by HubBuildConfig and
          BackupInventory): the folder under Application Support, and the Keychain service prefix. -->
     <key>HubDataFolder</key><string>$(HUB_DATA_FOLDER)</string>

@@ -22,5 +22,16 @@ public enum HubBuildConfig {
 
     public static var hasSharedGroup: Bool { sharedKeychainGroup != nil }
 
+    /// "owner/repository" whose releases are offered as updates, or nil in a build that looks for none.
+    public static let updateRepository: String? =
+        updateRepository(plist: Bundle.main.object(forInfoDictionaryKey: "HubUpdateRepository") as? String)
+
+    /// No HubUpdateRepository key, or one that did not expand, means the published repository; an empty
+    /// value turns the check off, which is why `text` is not used here.
+    static func updateRepository(plist value: String?) -> String? {
+        guard let value, !value.contains("$(") else { return "ayush5harma/hub" }
+        return value.isEmpty ? nil : value
+    }
+
     public static func keychainService(_ what: String) -> String { "\(keychainServicePrefix).Hub.\(what).v1" }
 }

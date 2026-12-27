@@ -3,10 +3,12 @@ import XCTest
 extension XCUIApplication {
     /// Hub with the one-time What's new sheet (the tour's welcome card since 3.2) held back, so it
     /// never covers the screens a test drives; the What's new and onboarding tests ask for it with
-    /// `-HubShowWhatsNew` or `-HubShowOnboarding` instead.
-    @MainActor static func hub() -> XCUIApplication {
+    /// `-HubShowWhatsNew` or `-HubShowOnboarding` instead. The update check is off unless a test names
+    /// one of its fixtures, so no UI test asks GitHub anything.
+    @MainActor static func hub(updateFixture: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-HubSkipWhatsNew", "-HubSkipOnboarding"]
+        app.launchArguments += updateFixture.map { ["-HubUpdateFixture", $0] } ?? ["-HubUpdateOff"]
         return app
     }
 

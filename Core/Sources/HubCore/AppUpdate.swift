@@ -172,9 +172,6 @@ public enum AppUpdateSchedule {
 
 /// The GitHub repository whose releases are offered, and everything that is made from its name.
 public struct AppUpdateRepository: Equatable, Sendable {
-    /// Declared in LSApplicationQueriesSchemes, or canOpenURL answers false for it.
-    public static let eiderScheme = "eider"
-
     public let owner: String
     public let name: String
 
@@ -204,7 +201,7 @@ public struct AppUpdateRepository: Equatable, Sendable {
 
     /// Eider's link for adding a source (its DeepLink.parse, read 2026-12-27): it asks first, and a
     /// source already added is refreshed, after which its Updates page offers the new version.
-    public var eiderLink: URL { URL(string: "\(Self.eiderScheme)://source/\(sourceURL.absoluteString)")! }
+    public var eiderLink: URL { URL(string: "eider://source/\(sourceURL.absoluteString)")! }
 }
 
 /// The settings keys of the update check; each is classified in BackupInventory.

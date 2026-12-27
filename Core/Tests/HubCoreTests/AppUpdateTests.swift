@@ -202,7 +202,6 @@ struct AppUpdateRepositoryTests {
         let repository = try #require(AppUpdateRepository("ayush5harma/hub"))
         #expect(repository.sourceURL.absoluteString == "https://ayush5harma.github.io/hub/apps.json")
         #expect(repository.eiderLink.absoluteString == "eider://source/https://ayush5harma.github.io/hub/apps.json")
-        #expect(repository.eiderLink.scheme == AppUpdateRepository.eiderScheme)
     }
 
     @Test(arguments: ["", "hub", "a/b/c", "a/", "/b", "a b/c", "a/..", "../b", "a/b?x=1", "a/b#c", "a%2F/b"])
