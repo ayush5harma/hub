@@ -415,23 +415,30 @@ public func maskStatement(_ text: String, terms: [String]) -> MaskedStatement {
         guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { continue }
         masked.terms += replace(regex, in: &masked.text) { _ in "[MASKED]" }
     }
-    var out = ""
-    var cursor = masked.text.startIndex
-    for match in cardNumberPattern.matches(in: masked.text, range: NSRange(masked.text.startIndex..., in: masked.text)) {
-        guard let range = Range(match.range, in: masked.text) else { continue }
-        for keep in cardNumberRanges(masked.text[range]) {
-            let replacement = "XXXX XXXX XXXX " + String(masked.text[keep].filter { !isCardSeparator($0) }.suffix(4))
-            if replacement != masked.text[keep] { masked.cardNumbers += 1 }
-            out += masked.text[cursor..<keep.lowerBound]
+    (masked.text, masked.cardNumbers) = maskingCardNumbers(masked.text, mask: "XXXX XXXX XXXX ")
+    masked.pans = replace(panPattern, in: &masked.text) { _ in "[PAN]" }
+    masked.longNumbers = replace(longNumberPattern, in: &masked.text) { "XXXX" + $0.suffix(4) }
+    return masked
+}
+
+/// Card numbers alone, each replaced by `mask` and its last four digits, and how many changed.
+/// With `leavingMasked`, one that already shows no more than four digits is left as written.
+func maskingCardNumbers(_ text: String, mask: String, leavingMasked: Bool = false) -> (String, Int) {
+    var out = "", count = 0
+    var cursor = text.startIndex
+    for match in cardNumberPattern.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+        guard let range = Range(match.range, in: text) else { continue }
+        for keep in cardNumberRanges(text[range]) {
+            if leavingMasked, text[keep].filter(\.isNumber).count <= 4 { continue }
+            let replacement = mask + String(text[keep].filter { !isCardSeparator($0) }.suffix(4))
+            if replacement != text[keep] { count += 1 }
+            out += text[cursor..<keep.lowerBound]
             out += replacement
             cursor = keep.upperBound
         }
     }
-    out += masked.text[cursor...]
-    masked.text = out
-    masked.pans = replace(panPattern, in: &masked.text) { _ in "[PAN]" }
-    masked.longNumbers = replace(longNumberPattern, in: &masked.text) { "XXXX" + $0.suffix(4) }
-    return masked
+    out += text[cursor...]
+    return (out, count)
 }
 
 /// Replaces every match of `regex`, and says how many there were.

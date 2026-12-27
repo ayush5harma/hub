@@ -285,6 +285,14 @@ struct HubAssistantValidationTests {
         #expect(result.dropped.count == 3)
     }
 
+    @Test("Card numbers of every usual shape are cut to their last four", arguments: [
+        ("3782 822463 10005", "••••0005"), ("3056 930902 5904", "••••5904"),
+        ("4111  1111  1111  1111", "••••1111"), ("4111.1111.1111.1111", "••••1111")
+    ])
+    func cardShapes(_ number: String, _ masked: String) {
+        #expect(HubAssistantDigest.mask("Card \(number) due") == "Card \(masked) due")
+    }
+
     @Test("At most eight actions are shown")
     func limit() throws {
         let many = (0..<10).map { HubProposedAction(kind: "addTodo", title: "Example \($0)") }
