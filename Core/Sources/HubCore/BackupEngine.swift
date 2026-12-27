@@ -291,7 +291,13 @@ public struct BackupEngine: Sendable {
             for entry in manifest.entries where Self.holdsAmounts(entry.path) {
                 let data = try Data(contentsOf: destination(for: entry.path, in: staging))
                 // A file that does not parse restores as before: the app's recovery page deals with it.
-                if let tree = try? JSONDecoder().decode(JSONValue.self, from: data), !Self.onlyUsableNumbers(tree) {
+                if let tree = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                    guard Self.onlyUsableNumbers(tree) else { throw BackupError.unusableAmount }
+                } else if let loose = try? JSONSerialization.jsonObject(with: data),
+                          !JSONSerialization.isValidJSONObject(loose) {
+                    // A number past a Double's range (-1e999): JSONDecoder refuses the file, but
+                    // JSONSerialization reads an infinity, and writing that back raises an exception no
+                    // `try` catches. Found in review on 2026-12-27; refused here like any other amount.
                     throw BackupError.unusableAmount
                 }
             }
@@ -413,6 +419,8 @@ public struct BackupEngine: Sendable {
         for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "sheetName", "sheetURL"] { ledger[key] = mine[key] }
         guard !NSDictionary(dictionary: ledger).isEqual(to: file) else { return {} }
         plan["ledger"] = ledger
+        // `data(withJSONObject:)` raises an uncatchable exception on a value JSON cannot hold.
+        guard JSONSerialization.isValidJSONObject(plan) else { throw BackupError.unusableAmount }
         try JSONSerialization.data(withJSONObject: plan).write(to: url)
         return { try? original.write(to: url) }
     }

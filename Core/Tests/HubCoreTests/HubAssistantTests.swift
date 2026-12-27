@@ -95,7 +95,7 @@ struct HubAssistantContractTests {
     }
 
     @Test("Blank glyphs and variation selectors are removed (2026-12-27)", arguments: [
-        "\u{FE0F}", "\u{FE00}", "\u{E0100}", "\u{180B}", "\u{3164}", "\u{115F}", "\u{1160}", "\u{FFA0}", "\u{2800}"
+        "\u{FE0F}", "\u{FE00}", "\u{E0100}", "\u{180B}", "\u{3164}", "\u{115F}", "\u{1160}", "\u{FFA0}", "\u{2800}", "\u{034F}", "\u{17B4}", "\u{17B5}"
     ])
     func blankGlyphs(_ hidden: String) throws {
         #expect(try written("Pay\(hidden) rent") == Array("Pay rent".unicodeScalars))
