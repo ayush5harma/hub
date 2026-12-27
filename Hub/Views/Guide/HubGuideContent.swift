@@ -91,7 +91,7 @@ enum HubPageHelp {
             ["Job switch keeps your current pay, the roles you are chasing and where each one stands.",
              "Add a role, then update it as you apply and interview.",
              "Your résumé is at the top: share it, or have your hub update it. Nothing is kept until you say.",
-             "With a résumé in place each open job shows how well it fits, and why."]
+             "Tap the button that sends your résumé to see how well each open job fits, and why."]
         case .today:
             ["Today lists the day's blocks by time: training, walks, care sessions and the weigh-in.",
              "Your Watch and Apple's apps record what you did, so there is nothing to tick here.",
@@ -415,7 +415,7 @@ enum HubWhatsNew {
         Item(symbol: "arrow.down.circle.fill", title: "Update check",
              detail: "When you open Hub it asks GitHub, at most once a day, whether a newer version is out, and shows a banner on Today if one is. Switch it off in Settings."),
         Item(symbol: "doc.text.fill", title: "Résumé and job fit",
-             detail: "Job switch keeps your résumé: preview it, share it, or tell your hub what to change and see the new page before you keep it. Each open job shows how well it fits and what is missing."),
+             detail: "Job switch keeps your résumé: preview it, share it, or tell your hub what to change and see the new page before you keep it. On your tap it sends the résumé to your hub, and each open job shows how well it fits and what is missing."),
         Item(symbol: "checklist", title: "One to-do list",
              detail: "Today, Home, Finance and Money roadmap now count the same things. Every row has a circle to tick and opens one page that says what, why and how."),
         Item(symbol: "indianrupeesign.circle.fill", title: "One bank balance",

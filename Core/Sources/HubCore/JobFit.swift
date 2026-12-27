@@ -69,7 +69,7 @@ public enum JobFitStamp {
     }
 }
 
-/// Which jobs the hub is asked about without the owner asking. Every request spends the owner's AI tokens.
+/// Which unrated jobs one tap of the page's button sends. Every request spends the owner's AI tokens.
 public enum JobFitDue {
     public static let batch = JobFitRequest.leadLimit
     public static let perVisit = 30
@@ -148,7 +148,16 @@ public enum JobFitText {
         "Rating \(count) \(new ? "new " : "")\(count == 1 ? "job" : "jobs") against your résumé"
     }
 
+    // Rating sends the résumé to the hub, so every button that starts one says so (2026-12-27).
+    public static func sendToRate(_ count: Int) -> String {
+        "Send my résumé to your hub to rate \(count == 1 ? "1 job" : "\(count) jobs")"
+    }
+
+    public static let sendForThisJob = "Send my résumé and rate this job"
+    public static let sendAgainForThisJob = "Send my résumé and rate it again"
+    public static let sendAgain = "Send my résumé again"
+
     public static func rateAll(_ count: Int) -> String {
-        "Rate all again (\(count == 1 ? "1 job" : "\(count) jobs"))"
+        "Send my résumé and rate \(count == 1 ? "1 job" : "\(count) jobs") again"
     }
 }
