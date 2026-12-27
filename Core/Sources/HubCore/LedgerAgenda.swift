@@ -14,7 +14,7 @@ public enum LedgerAgenda {
         var items: [LedgerAgendaItem] = []
         func add(_ date: String, _ time: String?, _ area: String, _ item: String, _ status: String, _ amount: Double? = nil) {
             guard date >= today, date <= end, HeldDay.number(date) != nil else { return }
-            let detail = includeAmounts ? amount.map { "Rs " + $0.formatted(.number.locale(Locale(identifier: "en_IN")).precision(.fractionLength(0))) } : nil
+            let detail = includeAmounts ? amount.map(LedgerSnapshot.rupees) : nil
             items.append(LedgerAgendaItem(date: date, time: time ?? "", area: area, item: item, status: status, detail: detail ?? ""))
         }
         // What an open roadmap line stands for is left out, as the app's own to-do list leaves it out.

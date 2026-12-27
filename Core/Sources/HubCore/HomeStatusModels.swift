@@ -90,6 +90,15 @@ public enum HomeDrawStatus: String, Codable, CaseIterable, Sendable {
     case drawn, planned
     /// The schedule says it was due, and no record shows whether the bank released it.
     case unconfirmed
+
+    /// What the draws page and the sheet call it.
+    public var title: String {
+        switch self {
+        case .drawn: "Drawn"
+        case .planned: "Planned"
+        case .unconfirmed: "Not confirmed"
+        }
+    }
 }
 
 public struct HomeDraw: Identifiable, Codable, Equatable, Sendable {

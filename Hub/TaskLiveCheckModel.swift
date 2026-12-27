@@ -283,15 +283,7 @@ final class TaskLiveCheckModel {
 /// Display words for live checks.
 enum TaskLiveCheckText {
     /// "RCMS: In process · With the presiding officer" for a to-do's row, nil before the first answer.
-    static func rowLine(_ task: JourneyTask) -> String? {
-        guard let check = task.liveCheck, check.kind.isSupported, let result = check.lastResult else { return nil }
-        if check.kind == .mpBhulekhOwnerRecord {
-            // "MP Bhulekh: your name is on the record": the sentence continues the source's name.
-            let summary = result.plainSummary
-            return "\(check.kind.sourceName): \(summary.prefix(1).lowercased())\(summary.dropFirst())"
-        }
-        return "\(check.kind.sourceName): \(result.plainSummary)"
-    }
+    static func rowLine(_ task: JourneyTask) -> String? { task.liveCheck?.statusLine }
 
     /// "just now", "2 hours ago", "yesterday"; an unreadable time is shown as written.
     static func ago(_ iso: String, now: Date) -> String {

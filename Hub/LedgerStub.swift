@@ -42,7 +42,8 @@ final class LedgerStub: LedgerTransport, @unchecked Sendable {
                 return dated
             }
             return LedgerAnswer(sheet: sheet, leads: leads, leadsSkipped: [LedgerSkippedRow(row: 9, reason: "Company is empty.")],
-                                inbox: rows, inboxSkipped: [])
+                                inbox: rows, inboxSkipped: [],
+                                wrote: LedgerWrote(snapshotRows: request.snapshot?.count))
         }
     }
 }

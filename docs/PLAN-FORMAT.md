@@ -865,6 +865,8 @@ What the phone keeps about the shared sheet. The app writes all of it.
 | `shareAgenda` | true or false |  |  | `false` |
 | `includeAmounts` | true or false |  |  | `false` |
 | `agendaNeedsClearing` | true or false |  |  | `false` |
+| `shareSnapshot` | true or false |  |  | `false` |
+| `snapshotNeedsClearing` | true or false |  |  | `false` |
 
 ## LedgerInboxItem
 

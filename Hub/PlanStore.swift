@@ -186,7 +186,8 @@ final class PlanStore {
         return url
     }
 
-    private func replaceSaved(with plan: PlanData) throws {
+    private func replaceSaved(with replacement: PlanData) throws {
+        let plan = replacement.keepingSharing(of: data)
         try PlanValidation.validate(plan)
         try encoder.encode(plan).write(to: stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         isLoading = true; data = plan; isLoading = false
@@ -256,10 +257,18 @@ final class PlanStore {
             guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
                 throw StoreError.message("\(name).json is missing.")
             }
-            let plan = try PlanData.read(Data(contentsOf: url)).plan
-            try PlanValidation.validate(plan)
-            return (plan, policy == .personal)
+            return (try seedPlan(Data(contentsOf: url)), policy == .personal)
         }
+    }
+
+    /// A bundled plan as a launch may start from it. Its ledger state was written on another phone: what
+    /// goes to a sheet is chosen on this one (`LedgerState.keepSharing`), so none of it is taken, and a
+    /// connection the Keychain kept through a reinstall starts as a new one, which owes the tab a clear.
+    static func seedPlan(_ bytes: Data) throws -> PlanData {
+        var plan = try PlanData.read(bytes).plan
+        try PlanValidation.validate(plan)
+        plan.ledger = nil
+        return plan
     }
 
     var financeWorkspace: FinanceWorkspace {
@@ -420,13 +429,13 @@ final class PlanStore {
     var jobLeads: [JobLead] { data.financeWorkspace?.jobSwitch?.leads ?? [] }
 
     func startLedger() {
-        if data.ledger == nil { data.ledger = LedgerState() }
+        if data.ledger == nil { data.ledger = .newConnection }
     }
 
     /// For a new connection. A plan imported or restored may carry another connection's state, whose switches
     /// and links say nothing about this sheet; only the edits still owed are kept.
     func restartLedger() {
-        var fresh = LedgerState()
+        var fresh = LedgerState.newConnection
         fresh.changes = data.ledger?.changes ?? [:]
         data.ledger = fresh
     }
@@ -529,6 +538,7 @@ final class PlanStore {
         let source = try? Self.seed(for: policy)
         var incoming = source.map { Self.addingMissingHubModules(to: decoded, from: $0.plan, seedIsPersonal: $0.isPersonal) } ?? decoded
         incoming.pendingPatches = nil
+        incoming = incoming.keepingSharing(of: data)
         try PlanValidation.validate(incoming)
         let backup = directory.appendingPathComponent("before-import-\(UUID().uuidString).json")
         try encoder.encode(data).write(to: backup, options: [.atomic, .completeFileProtection])

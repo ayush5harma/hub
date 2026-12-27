@@ -112,6 +112,11 @@ struct LedgerSection: View {
                 .padding(HubTheme.Space.cardPadding)
         }
         .onAppear { if address.isEmpty { address = HubProfileSuggestion.current?.sheetAddress ?? "" } }
+        if let note = model.leftInSheet {
+            HubCaution(text: note)
+                .padding(.horizontal, HubTheme.Space.cardPadding)
+                .accessibilityIdentifier("finance.jobSwitch.ledger.leftBehind")
+        }
         problem
         HubRowGroup {
             HubListRow(model.isBusy ? "Connecting" : "Connect", symbol: "link", area: .finance,
@@ -146,13 +151,15 @@ struct LedgerSection: View {
         }
         .confirmationDialog("Disconnect the shared ledger?", isPresented: $disconnecting, titleVisibility: .visible) {
             Button("Disconnect", role: .destructive) {
-                model.disconnect()
-                // The copy a restore keeps for Undo would otherwise still hold the key.
-                try? HubBackupService.engine.forget(.ledger)
+                Task {
+                    await model.disconnect()
+                    // The copy a restore keeps for Undo would otherwise still hold the key.
+                    try? HubBackupService.engine.forget(.ledger)
+                }
             }
                 .accessibilityIdentifier("finance.jobSwitch.ledger.confirmDisconnect")
         } message: {
-            Text("Before connecting another phone, choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet.")
+            Text("Before connecting another phone, choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet, except the Snapshot tab, which Hub empties first.")
         }
     }
 
@@ -194,12 +201,37 @@ struct LedgerSection: View {
                     .padding(HubTheme.Space.cardPadding)
                     .accessibilityIdentifier("finance.jobSwitch.ledger.amounts")
             }
-            Text("Items are written to the Google Sheet as titled in Hub, and some titles contain amounts.")
-                .font(HubType.footnote)
-                .foregroundStyle(HubTheme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, HubTheme.Space.cardPadding)
+            footnote("Items are written to the Google Sheet as titled in Hub, and some titles contain amounts.")
+            FinanceRowCard {
+                Toggle("Share headline figures", isOn: toggle(state.shareSnapshot) { $0.setSnapshotSharing($1) })
+                    .padding(HubTheme.Space.cardPadding)
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot")
+            }
+            footnote("Writes your balances and the lowest ahead, investments, tax, card bills, money held for others with their "
+                     + "names, job search counts, house, move-in, mutation, loan and payoff month, and the sprint day, training "
+                     + "and next checkpoint date to a Snapshot tab. They are sent again whenever Hub opens or comes to the "
+                     + "front. Anyone, or any assistant, who can open the sheet can read them.")
+            if let problem = model.snapshotProblem {
+                HubCaution(text: "\(state.shareSnapshot ? "The figures were not written." : "The figures were not removed.") \(problem)")
+                    .padding(.horizontal, HubTheme.Space.cardPadding)
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot.problem")
+            } else if state.shareSnapshot && model.scriptIsOld {
+                HubCaution(text: LedgerSnapshot.olderScriptNotice)
+                    .padding(.horizontal, HubTheme.Space.cardPadding)
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot.oldScript")
+            } else if let written = model.snapshotWritten {
+                footnote(written > 0 ? "\(written) figures in the Snapshot tab at the last sync." : "The Snapshot tab is empty.")
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot.state")
+            }
         }
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(HubType.footnote)
+            .foregroundStyle(HubTheme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, HubTheme.Space.cardPadding)
     }
 
     private func toggle(_ value: Bool, _ set: @escaping (inout LedgerState, Bool) -> Void) -> Binding<Bool> {

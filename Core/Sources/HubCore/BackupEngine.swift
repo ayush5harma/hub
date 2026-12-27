@@ -391,8 +391,9 @@ public struct BackupEngine: Sendable {
         }
         let renames = try folderRenames(in: contents.folder)
         try keepOwnAddressSuggestion(in: contents.folder, renames: renames)
-        let putBack = kept.contains(BackupInventory.ledgerService)
-            ? try keepOwnSharing(in: contents.folder, renames: renames) : {}
+        let newSheet = try addressChanges(contents).contains { $0.connection == .ledger && accepting.contains(.ledger) }
+        let putBack = try keepOwnSharing(in: contents.folder, renames: renames,
+                                         sheetStays: kept.contains(BackupInventory.ledgerService), newSheet: newSheet)
         // The opened file stays whole for another try, which may accept the sheet after all.
         defer { putBack() }
         try apply(from: contents.folder, settings: try Self.values(contents.settings), secrets: Array(target.values),
@@ -402,9 +403,10 @@ public struct BackupEngine: Sendable {
 
     public func discard(_ contents: BackupContents) { try? files.removeItem(at: contents.folder) }
 
-    /// The sharing switches and the sheet's name say what goes to the sheet now connected, so when that one
-    /// stays they stay too. Returns what puts the opened file's plan back as it was.
-    private func keepOwnSharing(in staging: URL, renames: [String: String]) throws -> () -> Void {
+    /// The sharing switches are this phone's, never a file's (`LedgerState.keepSharing`), and where the sheet
+    /// now connected stays, its name stays with it. Returns what puts the opened file's plan back as it was.
+    private func keepOwnSharing(in staging: URL, renames: [String: String], sheetStays: Bool,
+                                newSheet: Bool) throws -> () -> Void {
         func object(_ data: Data) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] }
         let theirs = renames.first { $0.value == BackupInventory.dataFolderName }?.key
         let url = (theirs.map { staging.appendingPathComponent($0) }
@@ -416,7 +418,22 @@ public struct BackupEngine: Sendable {
         let mine = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)?["ledger"] as? [String: Any] ?? [:]
         let file = plan["ledger"] as? [String: Any] ?? [:]
         var ledger = file
-        for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "sheetName", "sheetURL"] { ledger[key] = mine[key] }
+        if sheetStays {
+            for key in ["sheetName", "sheetURL"] { ledger[key] = mine[key] }
+        }
+        // Read key by key: a ledger with something unreadable elsewhere still has its switches taken away.
+        let switches: [(String, WritableKeyPath<LedgerState, Bool>)] = [
+            ("shareAgenda", \.shareAgenda), ("includeAmounts", \.includeAmounts), ("agendaNeedsClearing", \.agendaNeedsClearing),
+            ("shareSnapshot", \.shareSnapshot), ("snapshotNeedsClearing", \.snapshotNeedsClearing),
+        ]
+        func choices(_ state: [String: Any]) -> LedgerState {
+            var result = LedgerState()
+            for (key, path) in switches { result[keyPath: path] = state[key] as? Bool == true }
+            return result
+        }
+        var kept = choices(file)
+        kept.keepSharing(of: choices(mine), newSheet: newSheet, bringsSheet: !sheetStays)
+        for (key, path) in switches { ledger[key] = kept[keyPath: path] ? true : nil }
         guard !NSDictionary(dictionary: ledger).isEqual(to: file) else { return {} }
         plan["ledger"] = ledger
         // `data(withJSONObject:)` raises an uncatchable exception on a value JSON cannot hold.
@@ -473,6 +490,12 @@ public struct BackupEngine: Sendable {
             if files.fileExists(atPath: saved.path) { try files.copyItem(at: saved, to: staging.appendingPathComponent(name)) }
         }
         let previous = try previousState(in: undoFolder)
+        // The plan coming back is older than what the owner has chosen since.
+        func sheet(_ items: [BackupSecret]) -> String? {
+            items.first { $0.service == BackupInventory.ledgerService && $0.account == "url" }?.value
+        }
+        let stays = try sheet(secrets.items()) == sheet(previous.secrets)
+        _ = try keepOwnSharing(in: staging, renames: [:], sheetStays: stays, newSheet: !stays)
         try apply(from: staging, settings: previous.settings, secrets: previous.secrets, renames: [:], note: nil)
         try? files.removeItem(at: staging)
         removeUndo(undoFolder)

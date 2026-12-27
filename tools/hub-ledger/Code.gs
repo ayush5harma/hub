@@ -17,8 +17,9 @@
  * connection" forgets the key so a new phone can claim.
  */
 
-var VERSION = 1;
+var VERSION = 2;
 var MAX_ROWS = 2000;
+var MAX_SNAPSHOT_ROWS = 200;
 var CLAIM_MINUTES = 10;
 var WORK_MODES = ['remote', 'hybrid', 'office', 'unknown'];
 var STATUSES = ['new', 'shortlisted', 'applied', 'interviewing', 'offer', 'rejected', 'skipped'];
@@ -46,6 +47,13 @@ var TABS = {
     cols: [['addedOn', 'Added on'], ['addedBy', 'Added by'], ['kind', 'Kind'], ['title', 'Title'],
       ['date', 'Date'], ['amount', 'Amount'], ['detail', 'Detail'], ['link', 'Link'], ['status', 'Status'],
       ['handledOn', 'Handled on']]
+  },
+  // Added by the script itself when a phone first sends figures, so a sheet set up
+  // before the tab existed needs no editing.
+  snapshot: {
+    name: 'Snapshot',
+    cols: [['area', 'Area'], ['section', 'Section'], ['item', 'Item'], ['value', 'Value'], ['asOf', 'As of'],
+      ['note', 'Note']]
   }
 };
 
@@ -93,7 +101,11 @@ function sync_(req) {
   var today = text_(req.today);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw fail_('bad_request', 'today must be a date such as 2026-12-25.');
   var by = text_(req.by) || 'Hub';
-  var wrote = {leadsUpdated: 0, leadsAdded: 0, agendaRows: null, inboxHandled: 0};
+  var wrote = {leadsUpdated: 0, leadsAdded: 0, agendaRows: null, inboxHandled: 0, snapshotRows: null};
+  // Refused before anything is written, so a refused call changes nothing.
+  if (Array.isArray(req.snapshot) && req.snapshot.length > MAX_SNAPSHOT_ROWS) {
+    throw fail_('too_large', 'The snapshot has more than ' + MAX_SNAPSHOT_ROWS + ' rows.');
+  }
 
   if (Array.isArray(req.leads) && req.leads.length) {
     var w = writeLeads_(open_(TABS.leads), req.leads, today, by);
@@ -105,12 +117,22 @@ function sync_(req) {
   if (Array.isArray(req.inboxHandled) && req.inboxHandled.length) {
     wrote.inboxHandled = markInbox_(open_(TABS.inbox), req.inboxHandled, today);
   }
+  // The same rule for the snapshot. It comes last and never throws: a Snapshot tab someone has edited must
+  // not stop the leads, the agenda or the inbox. What went wrong is said in the answer instead.
+  var snapshotProblem;
+  if (Array.isArray(req.snapshot)) {
+    try {
+      wrote.snapshotRows = writeSnapshot_(req.snapshot);
+    } catch (err) {
+      snapshotProblem = err.code ? err.message : 'The Snapshot tab could not be written.';
+    }
+  }
   SpreadsheetApp.flush();
 
   var leads = readLeads_(open_(TABS.leads));
   var inbox = readInbox_(open_(TABS.inbox));
   return {ok: true, version: VERSION, sheet: sheetInfo_(), wrote: wrote, leads: leads.rows, leadsSkipped: leads.skipped,
-    inbox: inbox.rows, inboxSkipped: inbox.skipped};
+    inbox: inbox.rows, inboxSkipped: inbox.skipped, snapshotProblem: snapshotProblem};
 }
 
 // ---- reading -------------------------------------------------------------
@@ -242,6 +264,35 @@ function writeLeads_(t, leads, today, by) {
 
 function writeAgenda_(t, items) {
   if (items.length > MAX_ROWS) throw fail_('too_large', 'The agenda has more than ' + MAX_ROWS + ' rows.');
+  return replace_(t, items);
+}
+
+function writeSnapshot_(items) {
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = book.getSheetByName(TABS.snapshot.name);
+  if (!items.length) return clearSnapshot_(sheet);
+  if (!sheet) sheet = book.insertSheet(TABS.snapshot.name);
+  if (!sheet.getLastRow()) {
+    var header = TABS.snapshot.cols.map(function (c) { return c[1]; });
+    sheet.getRange(1, 1, 1, header.length).setNumberFormat('@').setValues([header]);
+  }
+  return replace_(open_(TABS.snapshot), items);
+}
+
+// Emptying has to work on a tab someone has edited, or figures stay that the owner switched off: most of
+// the header is enough to know it as Hub's. A tab that is not Hub's is left as it is.
+function clearSnapshot_(sheet) {
+  if (!sheet || !sheet.getLastRow()) return 0;
+  var values = sheet.getDataRange().getDisplayValues();
+  var header = values[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  var known = TABS.snapshot.cols.filter(function (c) { return header.indexOf(c[1].toLowerCase()) >= 0; }).length;
+  if (known < 4) throw fail_('layout_changed', 'The Snapshot tab is not laid out as Hub writes it, so it was left as it is.');
+  if (values.length > 1) sheet.getRange(2, 1, values.length - 1, header.length).clearContent();
+  return 0;
+}
+
+// Every row under the header is replaced by the items.
+function replace_(t, items) {
   var last = t.sheet.getLastRow();
   if (last > 1) t.sheet.getRange(2, 1, last - 1, t.width).clearContent();
   if (!items.length) return 0;

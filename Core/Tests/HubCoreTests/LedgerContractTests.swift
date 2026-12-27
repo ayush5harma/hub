@@ -12,7 +12,7 @@ import Foundation
 
     @Test func claimAndPingAreRead() throws {
         let claim = try LedgerAnswer.read(Self.sample("claim"))
-        #expect(claim.key?.count == 64 && claim.version == 1)
+        #expect(claim.key?.count == 64 && claim.version == 2)
         #expect(claim.sheet == LedgerSheet(name: "Hub ledger", url: "https://docs.google.com/spreadsheets/d/EXAMPLE/edit"))
         #expect(try LedgerAnswer.read(Self.sample("ping")).sheet?.name == "Hub ledger")
     }
@@ -27,6 +27,11 @@ import Foundation
         #expect(answer.inbox?.map(\.title) == ["Electricity bill", "Renew insurance"])
         #expect(answer.inbox?.first?.id.count == 32 && answer.inbox?.last?.kind == "note")
         #expect(answer.inboxSkipped == [LedgerSkippedRow(row: 4, reason: "Title is empty.")])
+    }
+
+    @Test func theSnapshotCountIsRead() throws {
+        #expect(try LedgerAnswer.read(Self.sample("snapshot")).wrote?.snapshotRows == 2)
+        #expect(try LedgerAnswer.read(Self.sample("sync")).wrote?.snapshotRows == nil, "none was sent")
     }
 
     @Test func eachErrorCodeBecomesItsOwnError() throws {

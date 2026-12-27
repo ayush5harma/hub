@@ -73,5 +73,23 @@ import Foundation
         #expect(sheet["Agenda"]!.dropFirst().map { $0[3] } == ["Electricity bill", "Example Systems, Engineer"])
         #expect(plan.ledger!.changes.isEmpty && plan.ledger!.decisions.isEmpty && plan.ledger!.suggestions.isEmpty)
         #expect(plan.tasks.map(\.title) == ["Electricity bill"])
+
+        // The Snapshot tab: made by the script, filled, then cleared once the switch is off.
+        plan.financeWorkspace!.bankCash = 100_000
+        plan.financeWorkspace!.asOf = "2026-12-20"
+        func sendSnapshot() async throws -> (sent: [LedgerSnapshotRow]?, written: Int?) {
+            let rows = plan.ledger!.snapshot { LedgerSnapshot.rows(plan: plan, cards: CardsWorkspace(), today: "2026-12-26") }
+            let answer = try await Self.send(.sync(key: key, today: "2026-12-26", snapshot: rows), to: url)
+            if let rows { plan.ledger!.snapshotSent(rows, written: answer.wrote?.snapshotRows) }
+            return (rows, answer.wrote?.snapshotRows)
+        }
+        plan.ledger!.setSnapshotSharing(true)
+        let first = try await sendSnapshot()
+        #expect(first.written == first.sent?.count && first.written != nil)
+        #expect(try await Self.sheet(url)["Snapshot"]!.contains(["Finance", "Bank", "Bank balance", "Rs 1,00,000", "2026-12-20", ""]))
+        plan.ledger!.setSnapshotSharing(false)
+        let cleared = try await sendSnapshot()
+        #expect(cleared.sent == [] && cleared.written == 0 && !plan.ledger!.snapshotNeedsClearing)
+        #expect(try await Self.sheet(url)["Snapshot"]!.filter { $0.joined() != "" }.count == 1)
     }
 }

@@ -234,13 +234,7 @@ enum HomeCategory: String, CaseIterable, Identifiable {
         amount.map(HubFormat.compactRupees) ?? HubMetricValue.notSet
     }
 
-    static func drawStatus(_ status: HomeDrawStatus) -> String {
-        switch status {
-        case .drawn: "Drawn"
-        case .planned: "Planned"
-        case .unconfirmed: "Not confirmed"
-        }
-    }
+    static func drawStatus(_ status: HomeDrawStatus) -> String { status.title }
 
     static func drawSymbol(_ status: HomeDrawStatus) -> String {
         switch status {

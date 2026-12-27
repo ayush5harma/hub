@@ -23,13 +23,16 @@ const H = {
   Leads: ['Company', 'Role', 'Pay', 'Work mode', 'Location', 'Link', 'Where found', 'Found on', 'Status', 'Note', 'Next date', 'Updated on', 'Updated by'],
   Agenda: ['Date', 'Time', 'Area', 'Item', 'Status', 'Detail'],
   Inbox: ['Added on', 'Added by', 'Kind', 'Title', 'Date', 'Amount', 'Detail', 'Link', 'Status', 'Handled on'],
+  // Not among the tabs a new world has: the script adds it when the phone first sends figures.
+  Snapshot: ['Area', 'Section', 'Item', 'Value', 'As of', 'Note'],
 };
 function world(leads = [], inbox = [], headers = H, uuid = () => crypto.randomUUID()) {
   const sheets = {Leads: new Sheet([headers.Leads, ...leads]), Agenda: new Sheet([headers.Agenda]), Inbox: new Sheet([headers.Inbox, ...inbox])};
   // As just after "Allow a phone to connect" in the sheet menu.
   const props = {CLAIM_UNTIL: String(Date.now() + 600000)}; let locked = 0;
   const ctx = {
-    SpreadsheetApp: {getActiveSpreadsheet: () => ({getSheetByName: n => sheets[n] || null, getName: () => 'Hub ledger', getUrl: () => 'https://docs.google.com/spreadsheets/d/EXAMPLE/edit'}), flush() {}},
+    SpreadsheetApp: {getActiveSpreadsheet: () => ({getSheetByName: n => sheets[n] || null,
+      insertSheet: n => { assert.ok(!sheets[n], 'insertSheet of a tab that exists'); return (sheets[n] = new Sheet([])); }, getName: () => 'Hub ledger', getUrl: () => 'https://docs.google.com/spreadsheets/d/EXAMPLE/edit'}), flush() {}},
     PropertiesService: {getScriptProperties: () => ({getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; }})},
     LockService: {getScriptLock: () => ({waitLock() { locked++; }, releaseLock() { locked--; }})},
     Utilities: {getUuid: uuid, DigestAlgorithm: {MD5: 'md5'}, Charset: {UTF_8: 'utf8'},

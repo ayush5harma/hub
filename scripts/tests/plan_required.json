@@ -636,7 +636,9 @@
    "lastSyncedAt": "2027-01-15T04:30:00Z",
    "shareAgenda": false,
    "includeAmounts": false,
-   "agendaNeedsClearing": false
+   "agendaNeedsClearing": false,
+   "shareSnapshot": false,
+   "snapshotNeedsClearing": false
   },
   "healthWorkspace": {
    "cycleID": "example-cycle",
@@ -1498,6 +1500,8 @@
   "/ledger/shareAgenda",
   "/ledger/includeAmounts",
   "/ledger/agendaNeedsClearing",
+  "/ledger/shareSnapshot",
+  "/ledger/snapshotNeedsClearing",
   "/healthWorkspace",
   "/healthWorkspace/cycleID",
   "/healthWorkspace/startDate",

@@ -50,6 +50,10 @@ public struct LedgerState: Codable, Equatable, Sendable {
     public var includeAmounts = false
     /// Sharing was switched off and the Agenda tab has not been emptied yet.
     public var agendaNeedsClearing = false
+    /// The Snapshot tab's own switch, off unless the owner turns it on.
+    public var shareSnapshot = false
+    /// Sharing was switched off and the script has not yet said the Snapshot tab is empty.
+    public var snapshotNeedsClearing = false
 
     public init() {}
 
@@ -66,6 +70,29 @@ public struct LedgerState: Codable, Equatable, Sendable {
         shareAgenda = try c.decodeIfPresent(Bool.self, forKey: .shareAgenda) ?? false
         includeAmounts = try c.decodeIfPresent(Bool.self, forKey: .includeAmounts) ?? false
         agendaNeedsClearing = try c.decodeIfPresent(Bool.self, forKey: .agendaNeedsClearing) ?? false
+        shareSnapshot = try c.decodeIfPresent(Bool.self, forKey: .shareSnapshot) ?? false
+        snapshotNeedsClearing = try c.decodeIfPresent(Bool.self, forKey: .snapshotNeedsClearing) ?? false
+    }
+
+    /// A connection this phone has no record of. The figures' switch is off, so a Snapshot tab an earlier
+    /// connection filled is owed a clear; one empty send costs nothing where there was none.
+    public static var newConnection: LedgerState {
+        var state = LedgerState()
+        state.snapshotNeedsClearing = true
+        return state
+    }
+
+    /// What goes to the sheet is chosen on the phone, so a copy of the state taking the place of `own`
+    /// (from a file, an update or an older save) never brings its switches with it. `newSheet`: the copy
+    /// goes to a sheet the choices were not made for. `bringsSheet`: the sheet comes with the copy, so
+    /// what the copy had filled in it is owed a clear.
+    public mutating func keepSharing(of own: LedgerState?, newSheet: Bool = false, bringsSheet: Bool = false) {
+        let filled = (agenda: shareAgenda || agendaNeedsClearing, snapshot: shareSnapshot || snapshotNeedsClearing)
+        shareAgenda = !newSheet && own?.shareAgenda == true
+        includeAmounts = !newSheet && own?.includeAmounts == true
+        shareSnapshot = !newSheet && own?.shareSnapshot == true
+        agendaNeedsClearing = !shareAgenda && (own?.agendaNeedsClearing == true || bringsSheet && filled.agenda)
+        snapshotNeedsClearing = !shareSnapshot && (own?.snapshotNeedsClearing == true || bringsSheet && filled.snapshot)
     }
 
     public var sheet: LedgerSheet? {
@@ -100,9 +127,41 @@ public struct LedgerState: Codable, Equatable, Sendable {
     public mutating func agendaSent(_ items: [LedgerAgendaItem]) {
         if !shareAgenda && items.isEmpty { agendaNeedsClearing = false }
     }
+
+    public mutating func setSnapshotSharing(_ on: Bool) {
+        guard on != shareSnapshot else { return }
+        shareSnapshot = on
+        snapshotNeedsClearing = !on
+    }
+
+    /// What this sync sends for the Snapshot tab, by the rule of `agenda`.
+    public func snapshot(_ rows: () -> [LedgerSnapshotRow]) -> [LedgerSnapshotRow]? {
+        shareSnapshot ? rows() : snapshotNeedsClearing ? [] : nil
+    }
+
+    /// `written` is the script's count. A script from before the tab ignores the field and sends none,
+    /// so the clear stays owed until one confirms it.
+    public mutating func snapshotSent(_ rows: [LedgerSnapshotRow], written: Int?) {
+        if !shareSnapshot && rows.isEmpty && written != nil { snapshotNeedsClearing = false }
+    }
+
+    /// True when the sheet's script is older than this switch and the owner has to paste the new one.
+    public func scriptIgnoredSnapshot(sent: [LedgerSnapshotRow]?, written: Int?, problem: String? = nil) -> Bool {
+        shareSnapshot && sent != nil && written == nil && problem == nil
+    }
 }
 
 extension PlanData {
+    /// This plan as it may take the place of `own` on the phone: see `LedgerState.keepSharing`. Every
+    /// writer of outside content goes through here.
+    public func keepingSharing(of own: PlanData) -> PlanData {
+        var next = self
+        var state = next.ledger ?? LedgerState()
+        state.keepSharing(of: own.ledger)
+        if next.ledger != nil || state != LedgerState() { next.ledger = state }
+        return next
+    }
+
     /// The only way a suggestion changes the plan: it becomes a new open to-do. It never touches money,
     /// another item or its date.
     public mutating func acceptSuggestion(_ id: String) {

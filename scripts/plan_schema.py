@@ -568,6 +568,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         text("sheetURL", example="https://docs.google.com/spreadsheets/d/EXAMPLE"),
         text("lastSyncedAt", example="2027-01-15T04:30:00Z"), flag("shareAgenda", example=False),
         flag("includeAmounts", example=False), flag("agendaNeedsClearing", example=False),
+        flag("shareSnapshot", example=False), flag("snapshotNeedsClearing", example=False),
     ]),
     "LedgerInboxItem": ("One suggestion from the sheet.", [
         ident("example-inbox"), text("kind", "task, bill, date or note", "task"), text("title", example="Call"),

@@ -5,7 +5,7 @@ const {H, world} = require('./sheet');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok  ' + name); };
 const L = (o = {}) => ['Example Systems', 'Staff Engineer', 'Rs 80 lakh', 'remote', 'India', 'https://example.com/jobs/1', 'Careers page', '2026-12-25', 'new', '', '', '2026-12-25', 'Duet'].map((v, i) => o[i] !== undefined ? o[i] : v);
 
-t('GET says nothing about the sheet', () => { const w = world([L()]); assert.deepStrictEqual(JSON.parse(w.ctx.doGet().text), {ok: true, service: 'hub-ledger', version: 1}); });
+t('GET says nothing about the sheet', () => { const w = world([L()]); assert.deepStrictEqual(JSON.parse(w.ctx.doGet().text), {ok: true, service: 'hub-ledger', version: 2}); });
 t('claim gives a key once, then refuses', () => {
   const w = world(); const a = w.post({op: 'claim'}); assert.ok(a.ok && /^[0-9a-f]{64}$/.test(a.key));
   const b = w.post({op: 'claim'}); assert.strictEqual(b.error, 'already_claimed'); assert.ok(!b.key); assert.strictEqual(w.locked(), 0);
@@ -15,7 +15,7 @@ t('every other call needs the key', () => {
   assert.strictEqual(w.post({op: 'sync', today: '2026-12-25'}).error, 'unauthorized');   // nothing claimed yet
   const {key} = w.post({op: 'claim'});
   for (const k of [undefined, '', 'x', key + 'x', null, 0, {}]) { const r = w.post({op: 'sync', key: k, today: '2026-12-25'}); assert.strictEqual(r.error, 'unauthorized'); assert.ok(!r.leads); }
-  assert.deepStrictEqual(w.post({op: 'ping', key}), {ok: true, version: 1, sheet: {name: 'Hub ledger', url: 'https://docs.google.com/spreadsheets/d/EXAMPLE/edit'}}); assert.strictEqual(w.post({op: 'nope', key}).error, 'bad_request');
+  assert.deepStrictEqual(w.post({op: 'ping', key}), {ok: true, version: 2, sheet: {name: 'Hub ledger', url: 'https://docs.google.com/spreadsheets/d/EXAMPLE/edit'}}); assert.strictEqual(w.post({op: 'nope', key}).error, 'bad_request');
   assert.strictEqual(w.post('not json').error, 'bad_request'); assert.strictEqual(w.post('null').error, 'bad_request'); assert.strictEqual(w.locked(), 0);
 });
 t('reset lets a new phone claim', () => { const w = world(); const a = w.post({op: 'claim'}); delete w.props.KEY; w.props.CLAIM_UNTIL = String(Date.now() + 60000); const b = w.post({op: 'claim'}); assert.ok(b.ok && b.key !== a.key); assert.strictEqual(w.post({op: 'ping', key: a.key}).error, 'unauthorized'); });
@@ -48,7 +48,7 @@ t('pull reads leads and reports rows it cannot read', () => {
 t('push updates only status, note and next date, and stamps the row', () => {
   const w = world([L({9: 'assistant note'})]); const {key} = w.post({op: 'claim'});
   const r = w.post({op: 'sync', key, today: '2026-12-26', by: 'Hub', leads: [{link: 'http://example.com/jobs/1/', status: 'applied', nextDate: '2027-01-12', company: 'CHANGED', pay: 'CHANGED'}]});
-  assert.deepStrictEqual(r.wrote, {leadsUpdated: 1, leadsAdded: 0, agendaRows: null, inboxHandled: 0});
+  assert.deepStrictEqual(r.wrote, {leadsUpdated: 1, leadsAdded: 0, agendaRows: null, inboxHandled: 0, snapshotRows: null});
   assert.deepStrictEqual(w.sheets.Leads.rows[1], ['Example Systems', 'Staff Engineer', 'Rs 80 lakh', 'remote', 'India', 'https://example.com/jobs/1', 'Careers page', '2026-12-25', 'applied', 'assistant note', '2027-01-12', '2026-12-26', 'Hub']);
   assert.strictEqual(r.leads[0].status, 'applied');
   const before = w.sheets.Leads.writes; const again = w.post({op: 'sync', key, today: '2026-12-27', leads: [{link: 'https://example.com/jobs/1', status: 'applied', nextDate: '2027-01-12'}]});
@@ -96,5 +96,59 @@ t('link identity', () => {
 t('bad input: today must be a date; oversized tabs are refused', () => {
   const w = world(); const {key} = w.post({op: 'claim'}); assert.strictEqual(w.post({op: 'sync', key}).error, 'bad_request'); assert.strictEqual(w.post({op: 'sync', key, today: '26/12/2026'}).error, 'bad_request');
   const big = world(Array.from({length: 2001}, (_, i) => L({5: 'https://example.com/jobs/' + i}))); const k = big.post({op: 'claim'}).key; assert.strictEqual(big.post({op: 'sync', key: k, today: '2026-12-26'}).error, 'too_large');
+});
+const F = (o = {}) => ({area: 'Finance', section: 'Bank', item: 'Bank balance', value: 'Rs 1,00,000', asOf: '2026-12-20', note: '', ...o});
+const claimed = () => { const w = world(); return {w, key: w.post({op: 'claim'}).key}; };
+const send = (w, key, extra) => w.post({op: 'sync', key, today: '2026-12-26', ...extra});
+t('snapshot: the tab is created with its header, replaced, cleared, and left alone by a request without it', () => {
+  const {w, key} = claimed();
+  assert.strictEqual(send(w, key, {}).wrote.snapshotRows, null); assert.ok(!w.sheets.Snapshot, 'an older request adds no tab');
+  assert.strictEqual(send(w, key, {snapshot: []}).wrote.snapshotRows, 0); assert.ok(!w.sheets.Snapshot, 'nothing to clear adds no tab');
+  assert.strictEqual(send(w, key, {snapshot: [F(), F({item: 'Reserve floor'}), F({section: 'Tax'})]}).wrote.snapshotRows, 3);
+  const S = w.sheets.Snapshot; assert.deepStrictEqual(S.rows[0], H.Snapshot);
+  assert.deepStrictEqual(S.rows[1], ['Finance', 'Bank', 'Bank balance', 'Rs 1,00,000', '2026-12-20', '']);
+  assert.strictEqual(send(w, key, {snapshot: [F({value: 'Rs 2'})]}).wrote.snapshotRows, 1); assert.strictEqual(S.getLastRow(), 2); assert.strictEqual(S.rows[1][3], 'Rs 2');
+  const writes = S.writes; assert.strictEqual(send(w, key, {agenda: []}).wrote.snapshotRows, null); assert.strictEqual(S.writes, writes);
+  assert.strictEqual(send(w, key, {snapshot: []}).wrote.snapshotRows, 0); assert.strictEqual(S.getLastRow(), 1); assert.deepStrictEqual(S.rows[0], H.Snapshot);
+});
+t('snapshot: a blank tab of that name gets the header; one with other columns is not touched and stops nothing else', () => {
+  const {w, key} = claimed(); w.ctx.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Snapshot');
+  assert.strictEqual(send(w, key, {snapshot: [F()]}).wrote.snapshotRows, 1); assert.deepStrictEqual(w.sheets.Snapshot.rows[0], H.Snapshot);
+  w.sheets.Snapshot.rows = [['My', 'Notes'], ['a', 'b']];
+  for (const snapshot of [[F()], []]) {
+    const writes = w.sheets.Agenda.writes, r = send(w, key, {snapshot: snapshot, agenda: [{date: '2026-12-28', item: 'x'}]});
+    assert.strictEqual(r.ok, true); assert.strictEqual(r.wrote.snapshotRows, null); assert.strictEqual(r.wrote.agendaRows, 1);
+    assert.ok(w.sheets.Agenda.writes > writes); assert.ok(Array.isArray(r.leads) && Array.isArray(r.inbox));
+    assert.match(r.snapshotProblem, /Snapshot/); assert.deepStrictEqual(w.sheets.Snapshot.rows, [['My', 'Notes'], ['a', 'b']]);
+  }
+});
+t('snapshot: a renamed column stops the writing, said in the answer, and never the emptying', () => {
+  const {w, key} = claimed(); send(w, key, {snapshot: [F(), F({item: 'Reserve floor'})]});
+  const S = w.sheets.Snapshot; S.rows[0][3] = 'Amount';
+  const refused = send(w, key, {snapshot: [F()]});
+  assert.strictEqual(refused.wrote.snapshotRows, null); assert.match(refused.snapshotProblem, /"Value"/); assert.strictEqual(S.getLastRow(), 3);
+  const cleared = send(w, key, {snapshot: []});
+  assert.strictEqual(cleared.wrote.snapshotRows, 0); assert.strictEqual(cleared.snapshotProblem, undefined);
+  assert.strictEqual(S.getLastRow(), 1); assert.strictEqual(S.rows[0][3], 'Amount');
+});
+t('snapshot: a tab that cannot be written stops nothing else', () => {
+  const {w, key} = claimed(); send(w, key, {snapshot: [F()]});
+  w.sheets.Snapshot.getRange = () => { throw new Error('protected'); };
+  const r = send(w, key, {snapshot: [F()], inboxHandled: [], agenda: [{date: '2026-12-28', item: 'x'}]});
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.wrote.agendaRows, 1); assert.strictEqual(r.wrote.snapshotRows, null);
+  assert.ok(r.snapshotProblem);
+});
+t('snapshot: formula-looking text is written as text', () => {
+  const {w, key} = claimed(); send(w, key, {snapshot: [F()]}); const raw = [];
+  const range = w.sheets.Snapshot.getRange.bind(w.sheets.Snapshot);
+  w.sheets.Snapshot.getRange = (...a) => { const r = range(...a); const set = r.setValues.bind(r); r.setValues = rows => { raw.push(...rows); return set(rows); }; return r; };
+  send(w, key, {snapshot: [{area: '=a', section: '+b', item: '-c', value: '@d', asOf: '=e', note: 'x\n' + 'y'.repeat(3000)}]});
+  assert.deepStrictEqual(Array.from(raw[0]).slice(0, 5), ["'=a", "'+b", "'-c", "'@d", "'=e"]); assert.strictEqual(raw[0][5].length, 2000);
+});
+t('snapshot: more than 200 rows is refused and nothing is written', () => {
+  const {w, key} = claimed(); const many = Array.from({length: 201}, () => F());
+  const r = send(w, key, {snapshot: many, agenda: [{date: '2026-12-28', item: 'x'}]});
+  assert.strictEqual(r.error, 'too_large'); assert.ok(!w.sheets.Snapshot); assert.strictEqual(w.sheets.Agenda.writes, 0); assert.strictEqual(w.locked(), 0);
+  assert.strictEqual(send(w, key, {snapshot: many.slice(1)}).wrote.snapshotRows, 200);
 });
 console.log(n + ' tests passed');
