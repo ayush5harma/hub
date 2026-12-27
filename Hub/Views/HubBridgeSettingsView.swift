@@ -69,7 +69,11 @@ struct HubBridgeSettingsView: View {
                 Button("Remove the hub settings", role: .destructive) { removing = true }
                     .confirmationDialog("Remove the hub settings?", isPresented: $removing, titleVisibility: .visible) {
                         Button("Remove", role: .destructive) {
-                            attempt { try HubBridgeSettings.clear(); url = ""; token = ""; hasToken = false; status = "Removed." }
+                            attempt {
+                                try HubBridgeSettings.clear()
+                                try HubBackupService.engine.forget(.bridge)
+                                url = ""; token = ""; hasToken = false; status = "Removed."
+                            }
                         }
                         .accessibilityIdentifier("finance.bridge.confirmRemove")
                     } message: {

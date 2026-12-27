@@ -18,7 +18,24 @@ t('every other call needs the key', () => {
   assert.deepStrictEqual(w.post({op: 'ping', key}), {ok: true, version: 1, sheet: {name: 'Hub ledger', url: 'https://docs.google.com/spreadsheets/d/EXAMPLE/edit'}}); assert.strictEqual(w.post({op: 'nope', key}).error, 'bad_request');
   assert.strictEqual(w.post('not json').error, 'bad_request'); assert.strictEqual(w.post('null').error, 'bad_request'); assert.strictEqual(w.locked(), 0);
 });
-t('reset lets a new phone claim', () => { const w = world(); const a = w.post({op: 'claim'}); delete w.props.KEY; const b = w.post({op: 'claim'}); assert.ok(b.ok && b.key !== a.key); assert.strictEqual(w.post({op: 'ping', key: a.key}).error, 'unauthorized'); });
+t('reset lets a new phone claim', () => { const w = world(); const a = w.post({op: 'claim'}); delete w.props.KEY; w.props.CLAIM_UNTIL = String(Date.now() + 60000); const b = w.post({op: 'claim'}); assert.ok(b.ok && b.key !== a.key); assert.strictEqual(w.post({op: 'ping', key: a.key}).error, 'unauthorized'); });
+t('a claim works only just after the sheet menu allows it', () => {
+  const w = world(); delete w.props.CLAIM_UNTIL;
+  assert.strictEqual(w.post({op: 'claim'}).error, 'not_open'); assert.ok(!w.props.KEY);
+  w.props.CLAIM_UNTIL = String(Date.now() - 1);
+  assert.strictEqual(w.post({op: 'claim'}).error, 'not_open');
+  w.ctx.SpreadsheetApp.getUi = () => ({alert() {}});
+  const before = Date.now(); w.ctx.hubLedgerAllow();
+  const open = Number(w.props.CLAIM_UNTIL) - before; assert.ok(open > 9 * 60000 && open <= 11 * 60000);
+  assert.ok(w.post({op: 'claim'}).ok); assert.ok(!w.props.CLAIM_UNTIL, 'one claim closes it');
+});
+t('a new row writes no formula in found-on or updated-by', () => {
+  const w = world(); const {key} = w.post({op: 'claim'}); const raw = [];
+  const range = w.sheets.Leads.getRange.bind(w.sheets.Leads);
+  w.sheets.Leads.getRange = (...a) => { const r = range(...a); const set = r.setValues.bind(r); r.setValues = rows => { raw.push(...rows); return set(rows); }; return r; };
+  w.post({op: 'sync', key, today: '2026-12-25', by: '=x', leads: [{company: 'Northwind', role: 'Engineer', link: 'https://northwind.example/1', foundOn: '+y'}]});
+  assert.strictEqual(raw[0][7], "'+y"); assert.strictEqual(raw[0][12], "'=x");
+});
 t('pull reads leads and reports rows it cannot read', () => {
   const w = world([L(), L({0: ''}), L({5: 'example.com/x'}), L({5: 'HTTP://www.Example.com/jobs/1/?utm_source=a#top'}), L({5: 'https://example.com/jobs/2', 3: 'Remote', 8: ''}), [], L({5: 'https://example.com/jobs/3', 8: 'phone screen'}), L({5: 'https://example.com/jobs/4', 3: 'wfh'})]);
   const {key} = w.post({op: 'claim'}); const r = w.post({op: 'sync', key, today: '2026-12-25'});

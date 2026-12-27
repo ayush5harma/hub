@@ -107,6 +107,7 @@ class GenerateProjectTests(unittest.TestCase):
         self.assertEqual(settings(project, "PRODUCT_BUNDLE_IDENTIFIER"),
                          {PUBLIC_ID, PUBLIC_ID + "Tests", PUBLIC_ID + "UITests"})
         self.assertEqual(settings(project, "CODE_SIGN_ENTITLEMENTS"), set())
+        self.assertEqual(settings(project, "HUB_UPDATE_REPOSITORY"), {"ayush5harma/hub"})
         # No widget target, nothing that builds or embeds one.
         for word in ("app-extension", "Embed App Extensions", "name = HubWidgets;", "W.swift"):
             self.assertNotIn(word, project)
@@ -150,6 +151,26 @@ class GenerateProjectTests(unittest.TestCase):
         self.assertEqual(settings(local, "PRODUCT_BUNDLE_IDENTIFIER"),
                          {"org.example.myhub", "org.example.myhub.widgets", "org.example.myhubTests",
                           "org.example.myhubUITests"})
+
+    def test_a_build_of_your_own_follows_no_repository_until_it_names_one(self):
+        for build in ({}, {"bundleId": "org.example.other"}, dict(PROFILE, updateRepository="")):
+            self.put("build.json", json.dumps(build))
+            self.ok("--profile", str(self.profile))
+            self.assertEqual(settings(self.tree.project("Hub-local"), "HUB_UPDATE_REPOSITORY"), {""}, build)
+        # A profile with no build.json is still a build of your own.
+        (self.profile / "build.json").unlink()
+        self.ok("--profile", str(self.profile))
+        self.assertEqual(settings(self.tree.project("Hub-local"), "HUB_UPDATE_REPOSITORY"), {""})
+        self.put("build.json", json.dumps({"updateRepository": "someone/their-fork"}))
+        output = self.ok("--profile", str(self.profile))
+        self.assertEqual(settings(self.tree.project("Hub-local"), "HUB_UPDATE_REPOSITORY"), {"someone/their-fork"})
+        self.assertIn("update check: someone/their-fork", output)
+        self.assertPublic(self.tree.project())
+
+    def test_a_repository_the_app_could_not_use_is_refused(self):
+        for value in ("someone", "someone/fork/extra", "https://github.com/someone/fork", "../fork", "someone/.", 7):
+            self.put("build.json", json.dumps({"updateRepository": value}))
+            self.assertIn("updateRepository", self.refused("--profile", str(self.profile)), value)
 
     def test_hub_local_json_is_the_identity_without_a_profile_argument(self):
         self.tree.write("Hub.local.json", json.dumps(PROFILE))

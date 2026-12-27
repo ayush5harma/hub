@@ -3,7 +3,7 @@ import XCTest
 import HubCore
 @testable import Hub
 
-/// When the phone has its jobs rated, and what it sends. Every company, link and résumé line is invented.
+/// What a tap on a rating button sends. Every company, link and résumé line is invented.
 @MainActor final class JobFitModelTests: XCTestCase {
     override func invokeTest() {
         HubCalendar.$pinnedTimeZone.withValue(TimeZone(identifier: "Asia/Kolkata")) { super.invokeTest() }
@@ -129,14 +129,14 @@ import HubCore
         XCTAssertEqual(rated.count, 2)
     }
 
-    func testAMissingOrOlderHubSaysNothingUnlessAsked() async {
+    func testAMissingOrOlderHubIsSaid() async {
         add(1...1)
         let old = FakeHub()
         old.types = ["job-search"]
         for hub in [nil, old] as [(any JobFitHubbing)?] {
             let model = model(hub)
             await model.rateDue(visit: UUID())
-            XCTAssertEqual(model.state, .idle)
+            guard case .failed = model.state else { return XCTFail("\(model.state)") }
             await model.rate(["lead-1"])
             guard case .failed = model.state else { return XCTFail("\(model.state)") }
             XCTAssertTrue(model.pending.isEmpty)

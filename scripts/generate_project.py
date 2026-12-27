@@ -21,10 +21,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import re
 import shutil
+import sys
 from pathlib import Path
-from typing import NamedTuple
+
+# Isolated mode (python3 -I) leaves this script's own folder off the path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hub_identity import PUBLIC_UPDATE_REPOSITORY, Identity, identity
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 source_of_files = parser.add_mutually_exclusive_group()
@@ -46,60 +49,6 @@ TARGETS = ("Hub", "HubWidgets", "HubTests", "HubUITests")
 STAGE = ROOT / ".hub-local/resources"
 # Core files the widget compiles as its own, so the app and the widget count days the same way.
 WIDGET_CORE_SOURCES = [ROOT / "Core/Sources/HubCore/HubCalendar.swift"]
-
-PUBLIC_BUNDLE_ID = "io.github.ayush5harma.hub"
-FIELDS = ("bundleId", "widgetBundleId", "team", "dataFolder", "keychainServicePrefix", "appKeychainGroup",
-          "sharedKeychainGroup", "widget", "signing", "device", "features")
-BUNDLE_ID = r"[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+"
-KEYCHAIN_GROUP = r"[A-Z0-9]{10}\.[A-Za-z0-9.-]+"
-
-
-class Identity(NamedTuple):
-    bundle: str
-    widget_bundle: str
-    team: str
-    data_folder: str
-    service_prefix: str
-    app_group: str
-    shared_group: str
-    widget: bool
-
-
-def identity(config: dict, source: str) -> Identity:
-    """The names a build carries. Anything doubtful stops the generation: built with another name, the app
-    is a second, empty one beside the installed copy, or cannot read what the installed copy saved."""
-    def refuse(message: str):
-        raise SystemExit(f"{source}: {message}")
-
-    unknown = sorted(key for key in config if key not in FIELDS and not key.startswith("_"))
-    if unknown:
-        refuse(f"unknown field {', '.join(unknown)}; a misspelt one would silently build with the public names")
-
-    def text(key: str, default: str, pattern: str, hint: str = "") -> str:
-        value = config.get(key) or default
-        if value and not (isinstance(value, str) and re.fullmatch(pattern, value)):
-            refuse(f"{key} is not usable{': ' + hint if hint else ''}")
-        return value
-
-    bundle = text("bundleId", PUBLIC_BUNDLE_ID, BUNDLE_ID)
-    team = text("team", "", r"[A-Z0-9]{10}", "an Apple team id is 10 letters and digits")
-    data_folder = text("dataFolder", "Hub", r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}", "one folder name")
-    prefix = text("keychainServicePrefix", "hub", r"[A-Za-z0-9][A-Za-z0-9.-]{0,127}")
-    hint = "write it with the team prefix, TEAMID.name"
-    app_group = text("appKeychainGroup", f"{team}.{bundle}" if team else "", KEYCHAIN_GROUP, hint)
-    shared_group = text("sharedKeychainGroup", f"{team}.{bundle}.shared" if team else "", KEYCHAIN_GROUP, hint)
-    if not team and (app_group or shared_group):
-        refuse("a Keychain group needs a team")
-    if app_group and app_group == shared_group:
-        refuse("appKeychainGroup and sharedKeychainGroup must differ, or the widget could read the hub token")
-    widget = config.get("widget", bool(team))
-    if not isinstance(widget, bool):
-        refuse("widget is true or false")
-    if widget and not team:
-        refuse("the widget reads the app's summary from a shared Keychain group, so widget needs a team")
-    widget_bundle = text("widgetBundleId", f"{bundle}.HubWidgets", BUNDLE_ID)
-    return Identity(bundle, widget_bundle, team, data_folder, prefix, app_group, shared_group, widget)
-
 
 def read_json(path: Path):
     try:
@@ -300,10 +249,10 @@ def generate(project: Path, who: Identity, private_files: list[Path]) -> None:
 
     common_settings = {
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "48",
+        "CURRENT_PROJECT_VERSION": "49",
         "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
         "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
-        "MARKETING_VERSION": "3.3",
+        "MARKETING_VERSION": "3.4",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "iphoneos",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
@@ -336,6 +285,8 @@ def generate(project: Path, who: Identity, private_files: list[Path]) -> None:
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.finance",
         "INFOPLIST_KEY_UIApplicationSupportsDocumentBrowser": "NO",
         "PRODUCT_BUNDLE_IDENTIFIER": who.bundle,
+        # Info.plist's HubUpdateRepository; empty turns the update check off and hides its settings.
+        "HUB_UPDATE_REPOSITORY": who.update_repository,
     }
     if who.team:
         app_settings["CODE_SIGN_ENTITLEMENTS"] = "Hub/Hub.entitlements"
@@ -411,6 +362,7 @@ def generate(project: Path, who: Identity, private_files: list[Path]) -> None:
     (scheme_dir / "Hub.xcscheme").write_text(scheme)
     print(f"Generated {project.name} with {len(sources)} app sources, {len(shared_sources)} shared sources, {len(widgets_built)} widget sources, {len(test_sources)} unit test sources, {len(ui_test_sources)} UI test sources, and {len(app_resources)} resources")
     print(f"  bundle id {who.bundle}, team {who.team or 'none'}, data folder {who.data_folder}, Keychain prefix {who.service_prefix}, widget {'yes' if widget else 'no'}")
+    print(f"  update check: {who.update_repository or 'off (build.json updateRepository turns it on)'}")
 
 
 def main() -> None:
@@ -421,8 +373,9 @@ def main() -> None:
         raise SystemExit(f"{profile}: build.json is still in iCloud, download it first")
     candidates = ([profile / "build.json"] if profile else []) + [ROOT / "Hub.local.json"]
     chosen = next((path for path in candidates if path.is_file()), None)
-    public = identity({}, "defaults")
-    who = identity(read_json(chosen), chosen.name) if chosen else public
+    public = identity({"updateRepository": PUBLIC_UPDATE_REPOSITORY}, "defaults")
+    # A local project never inherits the published update repository, with or without a build.json.
+    who = identity(read_json(chosen), chosen.name) if chosen else identity({}, "defaults")
     if args.personal and not chosen:
         raise SystemExit("--personal needs your names: put your build.json at the repository root as Hub.local.json, "
                          "or use --profile <folder with build.json>. Under the public names it would install a "
@@ -435,6 +388,9 @@ def main() -> None:
         print(f"  identity from {chosen if chosen else 'the public defaults (no build.json)'}; "
               f"private files: {len(private_files)}")
         print("Build Hub-local.xcodeproj for your own phone; Hub.xcodeproj stays public.")
+        if any(path.name == "PersonalPlan.json" for path in private_files):
+            print("note: a phone that already holds a plan keeps it. The bundled PersonalPlan.json starts a first install; "
+                  "later changes reach a phone as update groups (template/profile/README.md).")
 
 
 main()

@@ -121,7 +121,9 @@ public enum HubAssistantDigest {
     /// Card and account numbers down to their last 4 digits: nine or more digits in a row, or
     /// card-style groups of four. Dates (8 digits with hyphens) and grouped rupee amounts never match.
     public static func mask(_ text: String) -> String {
-        var result = text
+        // First the statement rules for card numbers: 15 and 14 digit ones, and groups split by dots
+        // or wide gaps, matched neither pattern below (2026-12-27).
+        var result = maskingCardNumbers(text, mask: "••••", leavingMasked: true).0
         for pattern in [groupedCard, longDigits] {
             let matches = pattern.matches(in: result, range: NSRange(result.startIndex..., in: result)).reversed()
             for match in matches {

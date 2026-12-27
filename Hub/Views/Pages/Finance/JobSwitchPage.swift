@@ -29,8 +29,6 @@ struct JobSwitchPage: View {
     /// The scores the new jobs are ordered by, taken when the page appears or is pulled down, so no row moves
     /// under the finger while ratings arrive.
     @State private var ranks: [String: Int] = [:]
-    /// This opening of the page, which the automatic rating is capped by.
-    @State private var visit = UUID()
     private let fit = JobFitModel.shared
     private let ledger = LedgerModel.shared
     private let jobs = JobSearchModel.shared
@@ -54,12 +52,8 @@ struct JobSwitchPage: View {
             takeRanks()
             fit.readResume()
         }
-        .onAppear {
-            takeRanks()
-            rate()
-        }
-        // A search, a paste or the shared sheet added a job.
-        .onChange(of: JobFitDue.unrated(record?.leads ?? []).map(\.id)) { rate() }
+        // Nothing is rated here: rating sends the résumé, and waits for its button.
+        .onAppear { takeRanks() }
         // In its own task, so leaving the page does not cancel a request half way. The sheet is read first,
         // so the search is told about the links it already has.
         .task {
@@ -137,8 +131,6 @@ struct JobSwitchPage: View {
     }
 
     private func takeRanks() { ranks = JobFitOrder.scores(store.jobLeads) }
-
-    private func rate() { Task { await fit.rateDue(visit: visit) } }
 
     private func find(_ record: JobSwitchWorkspace) {
         if record.profile.roles.isEmpty { sheet = .profile } else { Task { await jobs.search() } }
@@ -351,7 +343,15 @@ private struct JobFitLine: View {
         } else {
             switch fit.state {
             case .idle:
-                EmptyView()
+                let due = JobFitDue.remaining(record.leads, tried: [], sent: 0)
+                if due > 0 {
+                    Button(JobFitText.sendToRate(due)) { Task { await fit.rateDue(visit: UUID()) } }
+                        .font(HubType.sectionAction)
+                        .buttonStyle(.borderless)
+                        .frame(minHeight: HubTheme.Size.minimumTarget)
+                        .multilineTextAlignment(.leading)
+                        .accessibilityIdentifier("finance.jobSwitch.fit.send")
+                }
             case .rating(let count, let new):
                 // Beside the spinner the words are left a narrow column at the accessibility sizes (seen 27 Dec 2026).
                 let layout = textSize.isAccessibilitySize
@@ -363,7 +363,7 @@ private struct JobFitLine: View {
             case .failed(let why):
                 VStack(alignment: .leading, spacing: 4) {
                     say("Could not rate your jobs. \(why)", "failed")
-                    Button("Try rating again") { Task { await fit.retry() } }
+                    Button(JobFitText.sendAgain) { Task { await fit.retry() } }
                         .font(HubType.sectionAction)
                         .buttonStyle(.borderless)
                         .frame(minHeight: HubTheme.Size.minimumTarget)

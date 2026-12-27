@@ -53,6 +53,17 @@ final class JobFitFlowTests: XCTestCase {
         return companies.sorted { job(app, $0).frame.minY < job(app, $1).frame.minY }
     }
 
+    /// Opening the page sends nothing; the button that says it sends the résumé does.
+    @MainActor private func send(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = element(app, "finance.jobSwitch.fit.send")
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "The page should offer to rate", file: file, line: line)
+        XCTAssertTrue(button.label.hasPrefix("Send my résumé"), button.label, file: file, line: line)
+        XCTAssertFalse(element(app, "finance.jobSwitch.fit.rating").exists, "nothing is sent before the tap", file: file, line: line)
+        XCTAssertTrue(app.reveal(button), file: file, line: line)
+        app.bringClear(button)
+        button.tap()
+    }
+
     @MainActor private func back(_ app: XCUIApplication) {
         app.navigationBars.buttons["BackButton"].firstMatch.tap()
     }
@@ -68,6 +79,9 @@ final class JobFitFlowTests: XCTestCase {
         // Long enough that the state before the answer is still there to look at on a loaded Mac: with 6 s the
         // ratings had arrived first (27 Dec 2026, load average over 500).
         let app = launch(["-HubFitStub", "-HubJobStub", "-HubFitStubDelay", "30"])
+        // The stub search has brought its two jobs before the tap, so one tap takes all four.
+        XCTAssertTrue(job(app, "Stub Harbour Systems").waitForExistence(timeout: 30))
+        send(app)
         let working = element(app, "finance.jobSwitch.fit.rating")
         XCTAssertTrue(working.waitForExistence(timeout: 20), "It should say what it is doing")
         assertShows(working, "against your résumé")
@@ -120,12 +134,13 @@ final class JobFitFlowTests: XCTestCase {
     @MainActor func testAChangedRésuméIsSaidAndRatedAgainOnlyWhenAsked() {
         let app = launch(["-HubFitStub", "-HubFitStubNewResume"])
         // The unrated two are rated against the new résumé; the three kept ratings stay as they were.
+        send(app)
         assertShows(job(app, "Fictional Orbit Works"), "Fit 86 · Strong")
         XCTAssertFalse(job(app, "Fictional Orbit Works").label.contains("older"))
         assertShows(job(app, "Sample Ledger Labs"), "Fit 82 · Strong · older résumé")
 
         element(app, "finance.jobSwitch.update").tap()
-        let again = app.buttons["Rate all again (3 jobs)"].firstMatch
+        let again = app.buttons["Send my résumé and rate 3 jobs again"].firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 10), "The menu should say how many it will send")
         again.tap()
         assertShows(job(app, "Sample Ledger Labs"), "Fit 84 · Strong")
@@ -133,7 +148,7 @@ final class JobFitFlowTests: XCTestCase {
 
         element(app, "finance.jobSwitch.update").tap()
         XCTAssertTrue(app.buttons["Paste jobs"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Rate all again")).firstMatch.exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Send my résumé and rate")).firstMatch.exists)
     }
 
     @MainActor func testWithoutARésuméThePageAsksForOneAndRatesNothing() {
@@ -151,6 +166,8 @@ final class JobFitFlowTests: XCTestCase {
 
     @MainActor private func pictures(_ name: String, _ size: String) {
         let app = launch(["-HubFitStub", "-HubFitStubNewResume", "-HubJobStub", "-HubFitStubDelay", "8"], size: size)
+        XCTAssertTrue(job(app, "Stub Harbour Systems").waitForExistence(timeout: 30))
+        send(app)
         XCTAssertTrue(element(app, "finance.jobSwitch.fit.rating").waitForExistence(timeout: 20))
         shot("\(name)-01-rating")
         assertShows(job(app, "Stub Meadow Analytics"), "Fit 40", timeout: 90)

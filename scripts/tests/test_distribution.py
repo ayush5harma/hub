@@ -21,6 +21,7 @@ INFO = {
     "CFBundleIdentifier": PUBLIC_ID, "CFBundleShortVersionString": "3.2", "CFBundleVersion": "45",
     "MinimumOSVersion": "27.0", "CFBundleExecutable": "Hub", "HubDataFolder": "Hub",
     "HubKeychainServicePrefix": "hub", "HubSharedKeychainAccessGroup": "", "HubAppKeychainAccessGroup": "",
+    "HubUpdateRepository": "ayush5harma/hub",
 }
 
 

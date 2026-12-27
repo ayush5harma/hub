@@ -20,12 +20,13 @@ for a newer version, which is on until you switch it off.
 
 | Where it goes | What goes | When | How to keep it off |
 | --- | --- | --- | --- |
-| **Your own hub**, a server you run, and from it to **Anthropic**, whose Claude reads it | The app token, and what the next five rows list | Only once you enter a hub address and token | Do not set up a hub. **Settings > Hub connection** removes it |
+| **Your own hub**, a server you run, and from it to **Anthropic**, whose Claude reads it | The app token, and what the next six rows list | Only once you enter a hub address and token | Do not set up a hub. **Settings > Hub connection** removes it |
 | Hub: card statement import | The statement's text with card numbers cut to their last four digits and the names and address lines you list replaced, and the card's issuer and product. The PDF and its password stay on the phone. Anything else printed on the statement goes as printed | When you press Send, after the screen shows you the text | Do not import statements; type card figures by hand |
-| Hub: Ask Hub | Your question, and a summary of that part of the app: dates, to-dos, money plan items with amounts, loan rate and instalment, money held for others, card dues and which card to use, health plan and checkpoints, shopping list and walkthrough notes | When you ask | With no hub it is answered on the phone |
+| Hub: Ask Hub | Your question, and a summary of that part of the app: dates, to-dos, the note text of linked Apple Reminders, money plan items with amounts, the loan's lender, sanctioned, drawn and outstanding amounts, rate and instalment, money held for others, card dues and which card to use, health plan and checkpoints, shopping list and walkthrough notes, and for a land record or case to-do its last answer, including the owner share the portal showed | When you ask | With no hub it is answered on the phone |
 | Hub: "Update with AI" | The text you paste, your bank balance, holdings with their values, the loan's lender and the money plan items it could change | When you press Update | Do not use it; make the change by hand |
 | Hub: research and checks | Shopping item names, budgets and notes with your city; your lender's name, benchmark and the pages to read; card issuers, products and their rules | When you tap. **Also by itself:** shopping items still waiting for research when the app comes forward, and the loan rate at most once a day when a check is due and you open the loan page | Disconnect the hub |
-| Hub: job search | Job titles, skills, lowest pay wanted, work mode, cities, companies to leave out and links already kept. Never your current pay or employer. Text of a recruiter message you paste | When you tap. **Also by itself** when you open Job switch, at most once in twelve hours | Keep no job titles in the search profile, or disconnect the hub |
+| Hub: job search | Job titles, skills, lowest pay wanted, work mode, cities, companies to leave out and links already kept. Never your current pay or employer in this request (the résumé row below is another matter). Text of a recruiter message you paste | When you tap. **Also by itself** when you open Job switch, at most once in twelve hours | Keep no job titles in the search profile, or disconnect the hub |
+| Hub: résumé and job fit | Your whole résumé as LaTeX source: name, contact details, employers and everything else written in it. To rate jobs, also the job titles, lowest pay wanted, work mode and cities from your search profile, and for each job its company, role, pay, place, link and saved note, ten jobs to a request. To update it, your instruction, your facts list and the job it is for | **Only when you act:** a button that says **Send my résumé**, **Send** on the résumé update screen, **Rebuild PDF**, or bringing in a LaTeX file that has no PDF, which your hub then builds. Opening Job switch sends no résumé | Keep no résumé in Hub, or disconnect the hub |
 | **Your own Google Sheet** (shared job ledger), through a script you deploy to your Google account | Job leads with their notes and status. Only if you turn each on: your to-dos and dates for the next 60 days, and their amounts | While Job switch is in use, after changes and on pull to refresh | Do not connect a sheet. **Disconnect** removes it. Both sharing switches start off. Whoever owns the script can read what is sent |
 | **INDmoney** (mcp.indmoney.com) | A sign-in on INDmoney's own page, then a request for your holdings. Hub removes its access afterwards and keeps no token | Only when you tap the INDmoney refresh | Do not use it; enter holdings by hand or from a file |
 | **Madhya Pradesh government portals** (webgis2.mpbhulekh.gov.in, rcms.mp.gov.in) | The district, village and survey numbers, or the case reference number, of a to-do that carries such a check. Hub reads the portal's captcha on the phone | When you press check, **and by itself** when you open that to-do and the last answer is a day old | Keep no to-do with a land record or case check |
@@ -44,7 +45,8 @@ for a newer version, which is on until you switch it off.
 
 - **Backups** hold everything. With a password the file is encrypted. Without one
   anyone who gets the file can read your data; saved tokens and passwords are
-  then left out.
+  then left out. Restoring moves no connection on its own: a new address is used
+  only after you agree, and a connection the file does not hold stays.
 - **Exports, reports, shared documents** go wherever you share them, and are not
   encrypted.
 - **Links** (a map, a product, a source page, a job posting, claude.ai) open in
@@ -58,5 +60,7 @@ Screen to whoever can see it. Hub does not read or write Apple Health. It asks
 for Reminders or Calendar access only when you use those features, and sees a
 photo or video only when you pick it.
 
-Deleting the app deletes its files. Delete your hub's data, your Google Sheet and
-your backups where they are.
+Deleting the app deletes its files. iOS can keep Keychain items after an app is
+deleted, so remove the hub connection and disconnect the sheet first if their
+token and key should go too. Delete your hub's data, your Google Sheet and your
+backups where they are.

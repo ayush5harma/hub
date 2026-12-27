@@ -7,7 +7,7 @@ struct HubProfileSuggestion: Codable, Equatable {
     var address: String?
     var sheetAddress: String?
 
-    private static let fileName = "profile-connection.json"
+    private static let fileName = BackupInventory.addressSuggestionFile
 
     static func file(in directory: URL) -> URL { directory.appendingPathComponent(fileName) }
 

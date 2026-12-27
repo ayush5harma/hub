@@ -72,7 +72,8 @@ import sys
 from pathlib import Path
 
 app = Path(sys.argv[1])
-PUBLIC = {"CFBundleIdentifier": "io.github.ayush5harma.hub", "HubDataFolder": "Hub", "HubKeychainServicePrefix": "hub"}
+PUBLIC = {"CFBundleIdentifier": "io.github.ayush5harma.hub", "HubDataFolder": "Hub", "HubKeychainServicePrefix": "hub",
+          "HubUpdateRepository": "ayush5harma/hub"}
 # The two files of that kind the public tree itself ships, for the sample data.
 SAMPLES = {"DemoWalkthrough.mp4", "DemoResume.pdf"}
 NAMES = {"personalplan.json", "cardspersonal.json", "propertyplan.jpg", "build.json", "profile.json",

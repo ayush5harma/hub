@@ -1,229 +1,614 @@
 {
-  "advertisedPlotSqFt" : 1000,
-  "approvedPlotSqM" : 90,
-  "asOf" : "2027-01-04",
-  "banks" : [
-
-  ],
-  "evidence" : [
-
-  ],
-  "financeWorkspace" : {
-    "asOf" : "",
-    "cards" : [
-
-    ],
-    "repayment" : {
-      "incrementAllocationPercent" : 100,
-      "isSanctioned" : false,
-      "jobSwitchDelayMonths" : 0
-    },
-    "roadmap" : {
-      "asOf" : "2027-01-04",
-      "assumptions" : [
-
-      ],
-      "events" : [
-        {
-          "amount" : 100000,
-          "date" : "2027-01-31",
-          "direction" : "inflow",
-          "id" : "sample-salary-jan",
-          "kind" : "other",
-          "remind" : false,
-          "status" : "planned",
-          "title" : "Salary"
-        },
-        {
-          "amount" : 30000,
-          "date" : "2027-02-05",
-          "direction" : "outflow",
-          "id" : "sample-emi-feb",
-          "kind" : "other",
-          "remind" : false,
-          "status" : "planned",
-          "title" : "Home loan instalment"
-        },
-        {
-          "amount" : 8000,
-          "date" : "2027-07-01",
-          "direction" : "outflow",
-          "id" : "sample-insurance-premium",
-          "kind" : "other",
-          "remind" : false,
-          "status" : "toConfirm",
-          "title" : "House insurance premium"
-        }
-      ],
-      "openingBalance" : {
-        "amount" : 400000,
-        "asOf" : "2027-01-04",
-        "source" : "Typed in from the bank app"
-      },
-      "reserveFloor" : 100000,
-      "title" : "Money roadmap"
-    },
-    "sourceNote" : ""
+  "schemaVersion": 2,
+  "title": "Sample plan",
+  "asOf": "2027-01-04",
+  "propertyName": "Sample House",
+  "propertyAddress": "1 Example Road, Sampletown",
+  "mapURL": "https://maps.apple.com/",
+  "advertisedPlotSqFt": 1000,
+  "approvedPlotSqM": 90,
+  "meetingDate": "2027-01-20",
+  "selectedBankID": "sample-bank",
+  "negotiationTarget": 4800000,
+  "maximumOffer": 5000000,
+  "generalNotes": "Every name, date and figure in this plan is invented.",
+  "inputs": {
+    "price": 5000000,
+    "requestedLoan": 3000000,
+    "sanctionedLoan": 3000000,
+    "annualRate": 9,
+    "years": 15,
+    "offsetRate": 8,
+    "stampDuty": 250000,
+    "registrationFee": 50000,
+    "monthlyNetIncome": 100000,
+    "monthlySpending": 40000,
+    "emergencyReserve": 200000,
+    "closingDate": "2027-02-12",
+    "inputNotes": "Invented figures. A cost you have not entered is unknown, not zero.",
+    "registeredAgreement": false,
+    "bankCash": 0,
+    "cardDues": 0,
+    "confirmedAdditionalCash": 0,
+    "confirmedNetRedemptions": 0,
+    "offsetBalance": 0,
+    "alternativeAfterTaxYield": 0,
+    "annualOffsetFees": 0
   },
-  "furniture" : [
-
-  ],
-  "generalNotes" : "",
-  "holdings" : [
-
-  ],
-  "homeStatus" : {
-    "asOf" : "2027-01-04",
-    "documents" : [
-      {
-        "bundledFile" : "Sample sale agreement.pdf",
-        "date" : "2026-12-15",
-        "id" : "sale-agreement",
-        "kind" : "agreement",
-        "location" : "Sample sale agreement.pdf",
-        "status" : "Reported",
-        "title" : "Sale agreement"
-      },
-      {
-        "bundledFile" : "Sample loan letter.pdf",
-        "date" : "2026-12-20",
-        "id" : "loan-letter",
-        "kind" : "loan",
-        "location" : "Sample loan letter.pdf",
-        "status" : "Reported",
-        "title" : "Loan sanction letter"
-      }
-    ],
-    "headline" : "Loan sanctioned, registration next",
-    "loan" : {
-      "annualRate" : 9,
-      "drawRequirements" : [
-
-      ],
-      "draws" : [
-
-      ],
-      "emi" : 30428,
-      "firstEMIDate" : "2027-02-05",
-      "lender" : "Sample Bank",
-      "moratoriumMonths" : 0,
-      "rateBasis" : "Floating",
-      "sanctionedAmount" : 3000000,
-      "sanctionedOn" : "2026-12-20",
-      "scheme" : "Home loan",
-      "tenureMonths" : 180
-    },
-    "ownership" : [
-
-    ],
-    "phases" : [
-      {
-        "date" : "2026-12-01",
-        "id" : "search",
-        "status" : "Done",
-        "summary" : "",
-        "title" : "Choose the house"
-      },
-      {
-        "id" : "loan",
-        "status" : "In progress",
-        "summary" : "",
-        "title" : "Home loan"
-      },
-      {
-        "id" : "move",
-        "status" : "Upcoming",
-        "summary" : "",
-        "title" : "Move in"
-      }
-    ],
-    "questions" : [
-
-    ]
-  },
-  "inputs" : {
-    "alternativeAfterTaxYield" : 0,
-    "annualOffsetFees" : 0,
-    "annualRate" : 9,
-    "bankCash" : 0,
-    "cardDues" : 0,
-    "closingDate" : "",
-    "confirmedAdditionalCash" : 0,
-    "confirmedNetRedemptions" : 0,
-    "inputNotes" : "Initial loan and rate are demonstration scenarios. Missing costs are not zero.",
-    "monthlyNetIncome" : 0,
-    "offsetBalance" : 0,
-    "offsetRate" : 8,
-    "price" : 5000000,
-    "registeredAgreement" : false,
-    "requestedLoan" : 3000000,
-    "sanctionedLoan" : 3000000,
-    "years" : 15
-  },
-  "lots" : [
-
-  ],
-  "mapURL" : "https://maps.apple.com/",
-  "meetingDate" : "",
-  "meetingNotes" : "",
-  "moveIn" : {
-    "city" : "Sampletown",
-    "items" : [
-      {
-        "budgetINR" : 30000,
-        "category" : "Kitchen",
-        "id" : "sample-fridge",
-        "options" : [
-
-        ],
-        "status" : "toResearch",
-        "title" : "Refrigerator"
-      },
-      {
-        "budgetINR" : 25000,
-        "category" : "Bedroom",
-        "id" : "sample-bed",
-        "options" : [
-
-        ],
-        "status" : "toResearch",
-        "title" : "Bed and mattress"
-      }
-    ],
-    "month" : "2027-06",
-    "refreshPrompt" : ""
-  },
-  "payments" : [
-
-  ],
-  "propertyAddress" : "1 Example Road, Sampletown",
-  "propertyName" : "Sample House",
-  "schemaVersion" : 1,
-  "selectedBankID" : "",
-  "snags" : [
-
-  ],
-  "tasks" : [
+  "banks": [
     {
-      "complete" : false,
-      "detail" : "Ask a lawyer to read the chain of ownership.",
-      "dueDate" : "2027-02-15",
-      "id" : "sample-check-title",
-      "notes" : "",
-      "required" : true,
-      "stage" : "Title & inspection",
-      "title" : "Check the title papers"
-    },
-    {
-      "complete" : false,
-      "detail" : "Compare two quotes.",
-      "dueDate" : "2027-07-01",
-      "id" : "sample-insurance",
-      "notes" : "",
-      "required" : false,
-      "stage" : "After purchase",
-      "title" : "Insure the house"
+      "id": "sample-bank",
+      "name": "Sample Bank",
+      "product": "Home loan",
+      "rate": 9,
+      "quotedOn": "2026-12-10",
+      "status": "Reported",
+      "questions": ["Is the rate linked to the repo rate?"],
+      "sourceURLs": ["https://example.com/home-loan"],
+      "servicing": "",
+      "structure": "",
+      "costs": "",
+      "notes": ""
     }
   ],
-  "title" : "Sample plan"
+  "evidence": [
+    {
+      "id": "sample-layout",
+      "title": "Approved layout",
+      "summary": "The plot number matches the layout.",
+      "status": "Reported",
+      "asOf": "2026-12-12",
+      "source": "Sample builder",
+      "important": true
+    }
+  ],
+  "holdings": [
+    {
+      "id": "sample-deposit",
+      "name": "Sample fixed deposit",
+      "value": 500000,
+      "asOf": "2027-01-04",
+      "status": "Provider snapshot",
+      "source": "Sample statement",
+      "access": "locked",
+      "availableOn": "2027-05-31",
+      "note": ""
+    }
+  ],
+  "lots": [
+    {
+      "id": "sample-lot",
+      "instrument": "Sample index fund",
+      "folio": "0001",
+      "acquiredOn": "2026-03-10",
+      "units": 1000,
+      "unitCost": 100,
+      "taxClass": "Equity / equity-oriented fund",
+      "sttPercent": 0.001,
+      "exitLoadPercent": 0,
+      "exitLoadDays": 0
+    }
+  ],
+  "tasks": [
+    {
+      "id": "sample-check-title",
+      "stage": "Title & inspection",
+      "title": "Check the title papers",
+      "detail": "Ask a lawyer to read the chain of ownership.",
+      "required": true,
+      "complete": false,
+      "dueDate": "2027-02-15",
+      "link": { "title": "Land records", "url": "https://example.com/records" },
+      "notes": ""
+    },
+    {
+      "id": "sample-insurance",
+      "stage": "After purchase",
+      "title": "Insure the house",
+      "detail": "Compare two quotes.",
+      "required": false,
+      "complete": false,
+      "dueDate": "2027-07-01",
+      "notes": ""
+    }
+  ],
+  "snags": [
+    {
+      "id": "sample-snag",
+      "room": "Kitchen",
+      "issue": "The tap drips",
+      "agreedFix": "Replace the washer",
+      "responsible": "Sample builder",
+      "dueDate": "2027-02-01",
+      "status": "Builder agreed",
+      "notes": "",
+      "photoNames": []
+    }
+  ],
+  "furniture": [
+    {
+      "id": "sample-wardrobe",
+      "name": "Wardrobe",
+      "disposition": "Stays with the house",
+      "condition": "Good",
+      "agreedValue": 20000,
+      "confirmed": true
+    }
+  ],
+  "payments": [
+    {
+      "id": "sample-booking",
+      "title": "Booking amount",
+      "date": "2026-12-01",
+      "grossAmount": 200000,
+      "tdsWithheld": 0,
+      "paid": true,
+      "receipt": "R-1",
+      "note": ""
+    }
+  ],
+  "decisionWorkspace": {
+    "tokenOptions": [
+      {
+        "id": "sample-token",
+        "title": "Refundable token",
+        "amount": 50000,
+        "refundable": true,
+        "refundTerms": "Returned in full if the loan is refused.",
+        "status": "Reported"
+      }
+    ],
+    "protections": [
+      {
+        "id": "sample-written-price",
+        "kind": "writtenPrice",
+        "confirmed": true,
+        "evidence": "Sale agreement, page 2"
+      },
+      { "id": "sample-refund-clause", "kind": "refundClause", "confirmed": false, "evidence": "" }
+    ],
+    "scenarios": [
+      {
+        "id": "sample-scenario",
+        "title": "With the sample bank's loan",
+        "asOf": "2027-01-04",
+        "inputs": {
+          "price": 5000000,
+          "requestedLoan": 3000000,
+          "annualRate": 9,
+          "years": 15,
+          "registeredAgreement": false,
+          "bankCash": 0,
+          "cardDues": 0,
+          "confirmedAdditionalCash": 0,
+          "confirmedNetRedemptions": 0,
+          "monthlyNetIncome": 0,
+          "closingDate": "",
+          "offsetBalance": 0,
+          "offsetRate": 0,
+          "alternativeAfterTaxYield": 0,
+          "annualOffsetFees": 0,
+          "inputNotes": ""
+        },
+        "funding": [
+          {
+            "id": "sample-savings",
+            "title": "Savings",
+            "amount": 400000,
+            "availability": "available",
+            "status": "Reported",
+            "availableOn": "",
+            "note": "",
+            "purchaseUsable": false
+          }
+        ],
+        "notes": ""
+      }
+    ],
+    "bankTerms": [
+      {
+        "id": "sample-terms",
+        "bankID": "sample-bank",
+        "processingFee": 5000,
+        "offsetAvailable": false,
+        "quoteStatus": "Reported",
+        "quotedOn": "2026-12-10",
+        "conditions": ""
+      }
+    ],
+    "nextAction": "Ask for the refund clause in writing.",
+    "meetingOutcome": ""
+  },
+  "financeWorkspace": {
+    "bankCash": 400000,
+    "asOf": "2027-01-04",
+    "balanceSource": "Typed in from the bank app",
+    "cardDues": 5000,
+    "cards": [
+      {
+        "id": "sample-card-due",
+        "name": "Sample card",
+        "outstanding": 5000,
+        "dueDate": "2027-01-25",
+        "note": ""
+      }
+    ],
+    "referenceSections": [{"id": "sample-money-note", "title": "How I pay", "body": "Invented note."}],
+    "repayment": {
+      "debtFreeGoal": "2035-03",
+      "incrementAllocationPercent": 100,
+      "jobSwitchDelayMonths": 0,
+      "isSanctioned": false
+    },
+    "roadmap": {
+      "asOf": "2027-01-04",
+      "title": "Money roadmap",
+      "reserveFloor": 100000,
+      "assumptions": [
+        {
+          "id": "sample-salary-day",
+          "text": "Salary arrives on the last day of the month.",
+          "status": "confirmed"
+        }
+      ],
+      "events": [
+        {
+          "id": "sample-salary-jan",
+          "date": "2027-01-31",
+          "title": "Salary",
+          "kind": "salary",
+          "direction": "inflow",
+          "amount": 100000,
+          "status": "planned"
+        },
+        {
+          "id": "sample-emi-feb",
+          "date": "2027-02-05",
+          "title": "Home loan instalment",
+          "kind": "emi",
+          "direction": "outflow",
+          "amount": 30000,
+          "status": "planned"
+        },
+        {
+          "id": "sample-insurance-premium",
+          "date": "2027-07-01",
+          "title": "House insurance premium",
+          "kind": "insurance",
+          "direction": "outflow",
+          "amount": 8000,
+          "status": "toConfirm",
+          "remind": true,
+          "action": {
+            "why": "The house is not covered without it.",
+            "steps": ["Compare two quotes", "Pay one"],
+            "link": "https://example.com/insurance"
+          }
+        }
+      ]
+    },
+    "heldMoney": [
+      {
+        "id": "sample-held",
+        "person": "A friend",
+        "accountLabel": "Sample Bank savings",
+        "accountLast4": "0000",
+        "principal": 10000,
+        "heldFrom": "2027-01-01",
+        "taxRatePercent": 30,
+        "rateTables": [
+          { "effectiveFrom": "2026-04-01", "slabs": [{"upTo": 100000, "ratePercent": 3}, {"ratePercent": 5}] }
+        ]
+      }
+    ],
+    "accounts": [
+      {
+        "id": "sample-account",
+        "bank": "Sample Bank",
+        "last4": "0000",
+        "balance": 400000,
+        "asOf": "2027-01-04",
+        "fromStatement": false
+      }
+    ],
+    "taxYear": {
+      "year": "2026-27",
+      "regime": "new",
+      "salary": {
+        "taxableIncome": 1400000,
+        "taxForYear": 90000,
+        "taxCutToDate": 60000,
+        "asOfMonth": "2026-12",
+        "source": { "kind": "manual", "importedOn": "2027-01-04" }
+      },
+      "payslips": [
+        {
+          "month": "2026-12",
+          "netPay": 100000,
+          "incomeTax": 7500,
+          "source": { "kind": "manual", "importedOn": "2027-01-04" }
+        }
+      ],
+      "lines": [
+        {
+          "id": "sample-interest",
+          "kind": "savingsInterest",
+          "label": "Sample Bank interest",
+          "entries": [{"date": "2026-09-30", "amount": 3000}],
+          "source": { "kind": "manual", "importedOn": "2027-01-04" }
+        }
+      ],
+      "payments": [
+        {
+          "id": "sample-advance-tax",
+          "kind": "advanceTax",
+          "date": "2026-12-15",
+          "amount": 5000,
+          "source": { "kind": "manual", "importedOn": "2027-01-04" }
+        }
+      ]
+    },
+    "jobSwitch": {
+      "profile": {
+        "roles": ["Sample role"],
+        "skills": ["Sample skill"],
+        "minFixedAnnual": 2000000,
+        "remotePreferred": true,
+        "officeCities": ["Sampletown"]
+      },
+      "current": { "fixedAnnual": 1500000, "noticeDays": 60 },
+      "leads": [
+        {
+          "id": "sample-lead",
+          "company": "Sample Company",
+          "role": "Sample role",
+          "workMode": "remote",
+          "link": "https://example.com/jobs/1",
+          "status": "shortlisted",
+          "foundOn": "2027-01-02"
+        }
+      ]
+    },
+    "sourceNote": ""
+  },
+  "healthWorkspace": {
+    "startDate": "2027-01-04",
+    "durationDays": 100,
+    "sourceTitle": "Sample 100-day routine",
+    "habits": [
+      {
+        "id": "sample-walk",
+        "title": "Morning walk",
+        "time": "06:30",
+        "category": "Movement",
+        "weekdays": [],
+        "enabled": true,
+        "durationMinutes": 30,
+        "detail": "",
+        "requiresClinicalConfirmation": false
+      },
+      {
+        "id": "sample-strength",
+        "title": "Strength session",
+        "time": "07:15",
+        "category": "Movement",
+        "weekdays": [2, 5],
+        "enabled": true,
+        "durationMinutes": 45,
+        "detail": "",
+        "requiresClinicalConfirmation": false
+      }
+    ],
+    "milestones": [
+      {
+        "id": "sample-checkup",
+        "title": "Yearly check-up",
+        "dayOffset": 13,
+        "time": "09:00",
+        "detail": "",
+        "completed": false,
+        "requiresClinicalConfirmation": false
+      }
+    ],
+    "referenceSections": [{"id": "sample-food", "title": "Food", "body": "Invented note."}],
+    "sourceDate": "",
+    "sourceNotes": "",
+    "logs": [],
+    "archivedCycles": []
+  },
+  "propertyReview": {
+    "status": "Review pending",
+    "asOf": "2027-01-04",
+    "summary": "An invented review.",
+    "reportSections": [
+      {
+        "id": "sample-title-section",
+        "title": "Title",
+        "body": "The deed chain has not been read yet.",
+        "status": "To verify",
+        "sourceURLs": []
+      }
+    ],
+    "comparables": [
+      {
+        "id": "sample-comparable",
+        "title": "House on the next road",
+        "askingPrice": 5200000,
+        "areaSqFt": 1000,
+        "areaBasis": "Not confirmed",
+        "sourceURL": "https://example.com/listing",
+        "checkedAt": "2027-01-04",
+        "caveats": ""
+      }
+    ],
+    "valuationInputs": {
+      "landAreaSqFt": 1000,
+      "landRatePerSqFt": 2000,
+      "buildingAreaSqFt": 900,
+      "replacementRatePerSqFt": 2500,
+      "depreciationPercent": 0,
+      "furnitureResidual": 0,
+      "sourceNote": "",
+      "asOf": ""
+    },
+    "scope": "",
+    "officialProjectName": "",
+    "officialPromoter": "",
+    "individualAuthorityStatus": "",
+    "marketedAreaBasis": "",
+    "measuredBuildingAreaBasis": ""
+  },
+  "homeStatus": {
+    "asOf": "2027-01-04",
+    "headline": "Loan sanctioned, registration next",
+    "phases": [
+      { "id": "search", "title": "Choose the house", "status": "Done", "date": "2026-12-01", "summary": "" },
+      { "id": "loan", "title": "Home loan", "status": "In progress", "summary": "" },
+      { "id": "move", "title": "Move in", "status": "Upcoming", "summary": "" }
+    ],
+    "ownership": [
+      {
+        "id": "sample-owner",
+        "label": "Seller named in the draft",
+        "value": "Sample Builders",
+        "source": "Sale agreement",
+        "status": "Reported"
+      }
+    ],
+    "documents": [
+      {
+        "id": "sale-agreement",
+        "title": "Sale agreement",
+        "kind": "agreement",
+        "date": "2026-12-15",
+        "location": "Sample sale agreement.pdf",
+        "status": "Reported",
+        "bundledFile": "Sample sale agreement.pdf"
+      },
+      {
+        "id": "loan-letter",
+        "title": "Loan sanction letter",
+        "kind": "loan",
+        "date": "2026-12-20",
+        "location": "Sample loan letter.pdf",
+        "status": "Reported",
+        "bundledFile": "Sample loan letter.pdf"
+      }
+    ],
+    "loan": {
+      "lender": "Sample Bank",
+      "scheme": "Home loan",
+      "sanctionedOn": "2026-12-20",
+      "sanctionedAmount": 3000000,
+      "annualRate": 9,
+      "rateBasis": "Floating",
+      "tenureMonths": 180,
+      "moratoriumMonths": 0,
+      "emi": 30428,
+      "firstEMIDate": "2027-02-05",
+      "draws": [
+        {
+          "id": "sample-draw-1",
+          "plannedDate": "2026-12-28",
+          "amount": 1000000,
+          "status": "drawn",
+          "drawnOn": "2026-12-28"
+        },
+        { "id": "sample-draw-2", "plannedDate": "2027-03-01", "amount": 2000000, "status": "planned" }
+      ],
+      "drawRequirements": ["The builder's demand letter"],
+      "account": {
+        "asOf": "2026-12-31",
+        "outstanding": 1000000,
+        "interest": [{"id": "sample-interest-dec", "appliedOn": "2026-12-31", "amount": 740}]
+      }
+    },
+    "construction": {
+      "builder": "Sample Builders",
+      "agreementDate": "2026-12-15",
+      "contractAmount": 2000000,
+      "durationNote": "Six months from the agreement",
+      "targetDate": "2027-06-15",
+      "signedByAllParties": true,
+      "stages": [
+        {
+          "id": "sample-stage-plinth",
+          "title": "Plinth",
+          "amount": 500000,
+          "condition": "Plinth complete",
+          "status": "complete"
+        },
+        {
+          "id": "sample-stage-roof",
+          "title": "Roof",
+          "amount": 800000,
+          "condition": "Roof slab cast",
+          "status": "inProgress"
+        }
+      ],
+      "paymentIDs": ["sample-booking"]
+    },
+    "questions": [
+      {
+        "id": "sample-question",
+        "title": "Ask when the second release is due",
+        "dueDate": "2027-02-01",
+        "drawID": "sample-draw-2",
+        "detail": "",
+        "resolved": false
+      }
+    ]
+  },
+  "meetingPreparation": {
+    "referenceBrief": [
+      {
+        "id": "sample-brief",
+        "title": "What was agreed on the phone",
+        "summary": "Price and date, not yet in writing.",
+        "asOf": "2027-01-02",
+        "status": "Reported",
+        "source": "My note"
+      }
+    ],
+    "nextAction": "Take the draft agreement.",
+    "lenderRouteNotes": [],
+    "liquidityTokenGuidance": [],
+    "agreementAnnexureDraft": [],
+    "outcome": "",
+    "recommendedSnags": []
+  },
+  "moveIn": {
+    "month": "2027-06",
+    "city": "Sampletown",
+    "items": [
+      {
+        "id": "sample-fridge",
+        "category": "Kitchen",
+        "title": "Refrigerator",
+        "budgetINR": 30000,
+        "status": "shortlisted",
+        "needs": "At most 70 cm wide",
+        "chosenOptionID": "sample-fridge-a",
+        "options": [
+          {
+            "id": "sample-fridge-a",
+            "name": "Sample model",
+            "priceINR": 28000,
+            "seller": "Sample Store",
+            "url": "https://example.com/fridge",
+            "checkedOn": "2027-01-03",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "sample-bed",
+        "category": "Bedroom",
+        "title": "Bed and mattress",
+        "budgetINR": 25000,
+        "status": "toResearch"
+      }
+    ]
+  },
+  "meetingNotes": ""
 }

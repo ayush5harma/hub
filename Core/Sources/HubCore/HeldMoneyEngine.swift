@@ -353,7 +353,7 @@ public enum HeldMoneyEngine {
                 guard let open = table.slabs.last, open.upTo == nil else { throw fail("rate slabs: the last must be open") }
                 var lower = 0.0
                 for slab in table.slabs.dropLast() {
-                    guard let upTo = slab.upTo, upTo.isFinite, upTo > lower else { throw fail("rate slabs order") }
+                    guard let upTo = slab.upTo, AmountLimit.holds(upTo), upTo > lower else { throw fail("rate slabs order") }
                     lower = upTo
                 }
                 guard table.slabs.allSatisfy({ $0.ratePercent.isFinite && (0...100).contains($0.ratePercent) }) else { throw fail("rate") }
@@ -361,7 +361,7 @@ public enum HeldMoneyEngine {
             var paymentIDs = Set<String>()
             for payment in entry.payments {
                 guard !payment.id.isEmpty, paymentIDs.insert(payment.id).inserted, HeldDay.number(payment.date) != nil,
-                      payment.amount.isFinite, payment.amount > 0 else { throw fail("payment") }
+                      AmountLimit.holds(payment.amount), payment.amount > 0 else { throw fail("payment") }
             }
             if let statement = entry.statement {
                 guard let from = HeldDay.number(statement.periodFrom), let to = HeldDay.number(statement.periodTo), from <= to,
@@ -369,10 +369,10 @@ public enum HeldMoneyEngine {
                 try lastFour(statement.accountLast4, fail)
                 var day = Int.min
                 for row in statement.balances {
-                    guard let next = HeldDay.number(row.date), next > day, row.balance.isFinite else { throw fail("statement balances") }
+                    guard let next = HeldDay.number(row.date), next > day, AmountLimit.holds(row.balance) else { throw fail("statement balances") }
                     day = next
                 }
-                guard statement.interestCredits.allSatisfy({ HeldDay.number($0.date) != nil && $0.amount.isFinite && $0.amount >= 0 }) else {
+                guard statement.interestCredits.allSatisfy({ HeldDay.number($0.date) != nil && AmountLimit.holds($0.amount) && $0.amount >= 0 }) else {
                     throw fail("statement interest credits")
                 }
             }

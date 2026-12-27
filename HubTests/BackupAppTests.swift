@@ -128,7 +128,7 @@ import HubCore
         let fresh = PlanStore(directory: data)
         XCTAssertNotEqual(fresh.data.generalNotes, "Kept \(id)")
 
-        try engine.restore(engine.open(file, password: password))
+        try engine.restore(engine.open(file, password: password), accepting: Set(BackupAddressChange.Connection.allCases))
         XCTAssertEqual(try files(), filesBefore)
         XCTAssertEqual(defaults.persistentDomain(forName: suite) as NSDictionary?, settingsBefore)
         let expected = password == nil ? secretsBefore.filter { $0.account == "url" } : secretsBefore
@@ -174,7 +174,7 @@ import HubCore
         try HubBridgeSettings.clear(keychain: hub)
         XCTAssertNil(try hub.read("token"))
 
-        try engine.restore(engine.open(file, password: "a long password"))
+        try engine.restore(engine.open(file, password: "a long password"), accepting: [.bridge])
         XCTAssertEqual(try hub.read("token"), "a token")
         XCTAssertEqual(try hub.read("url"), "https://hub.example")
     }

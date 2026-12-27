@@ -196,7 +196,8 @@ class ReleaseTests(Scratch):
         self.out = self.tmp / "out"
         self.log = self.tmp / "calls.log"
         (self.source / "scripts").mkdir(parents=True)
-        shutil.copy(TOOL, self.source / "scripts/hub_profile.py")
+        for name in ("hub_profile.py", "plan_schema.py", "hub_identity.py"):
+            shutil.copy(TOOL.parent / name, self.source / "scripts" / name)
         shutil.copytree(TEMPLATE, self.source / "template/profile")
         # As the real generator does: the public project first, then the one that carries the profile.
         self.write("scripts/generate_project.py", """import pathlib, sys
@@ -222,7 +223,8 @@ printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CF
         self.build_json()
 
     def build_json(self, **change) -> None:
-        settings = {"bundleId": "org.example.hub", "widget": True, "device": {"udid": "UDID-EXAMPLE"},
+        settings = {"bundleId": "org.example.hub", "team": "ABCDE12345", "widget": True,
+                    "device": {"udid": "UDID-EXAMPLE"},
                     "signing": {"identity": "Example Identity", "appProfile": "signing/app.mobileprovision",
                                 "widgetProfile": "signing/widget.mobileprovision",
                                 "appEntitlements": "signing/app.plist", "widgetEntitlements": "signing/widget.plist"}}

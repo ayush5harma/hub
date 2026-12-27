@@ -26,7 +26,8 @@ const H = {
 };
 function world(leads = [], inbox = [], headers = H, uuid = () => crypto.randomUUID()) {
   const sheets = {Leads: new Sheet([headers.Leads, ...leads]), Agenda: new Sheet([headers.Agenda]), Inbox: new Sheet([headers.Inbox, ...inbox])};
-  const props = {}; let locked = 0;
+  // As just after "Allow a phone to connect" in the sheet menu.
+  const props = {CLAIM_UNTIL: String(Date.now() + 600000)}; let locked = 0;
   const ctx = {
     SpreadsheetApp: {getActiveSpreadsheet: () => ({getSheetByName: n => sheets[n] || null, getName: () => 'Hub ledger', getUrl: () => 'https://docs.google.com/spreadsheets/d/EXAMPLE/edit'}), flush() {}},
     PropertiesService: {getScriptProperties: () => ({getProperty: k => props[k] || null, setProperty: (k, v) => { props[k] = v; }, deleteProperty: k => { delete props[k]; }})},

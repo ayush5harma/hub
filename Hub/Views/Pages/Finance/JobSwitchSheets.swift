@@ -491,7 +491,7 @@ private struct JobFitSections: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("finance.jobSwitch.detail.fit.rating")
             } else if model.resumeStamp != nil {
-                Button(lead.fit == nil ? "Rate now" : "Rate again") { Task { await model.rate([lead.id]) } }
+                Button(lead.fit == nil ? JobFitText.sendForThisJob : JobFitText.sendAgainForThisJob) { Task { await model.rate([lead.id]) } }
                     .frame(minHeight: HubTheme.Size.minimumTarget)
                     .accessibilityIdentifier("finance.jobSwitch.detail.fit.rate")
                 if model.unanswered.contains(lead.id) {

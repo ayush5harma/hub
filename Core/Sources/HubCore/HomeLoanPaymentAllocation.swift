@@ -21,7 +21,7 @@ public struct HomeLoanPaymentAllocation: Equatable, Sendable {
     static let slackDays = 3
 
     public init(payments: [HomeLoanPayment], interest: [HomeLoanInterestEntry]) {
-        func paise(_ value: Double) -> Int { Int((value * 100).rounded()) }
+        func paise(_ value: Double) -> Int { Int(saturating: (value * 100).rounded()) }
         let ordered = payments.enumerated().sorted { ($0.element.paidOn, $0.offset) < ($1.element.paidOn, $1.offset) }.map(\.element)
         guard let first = ordered.first, let start = HeldDay.number(first.paidOn) else { return }
         let floor = HeldDay.text(start - Self.slackDays)

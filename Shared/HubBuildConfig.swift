@@ -26,8 +26,10 @@ public enum HubBuildConfig {
     public static let updateRepository: String? =
         updateRepository(plist: Bundle.main.object(forInfoDictionaryKey: "HubUpdateRepository") as? String)
 
-    /// No HubUpdateRepository key, or one that did not expand, means the published repository; an empty
-    /// value turns the check off, which is why `text` is not used here.
+    /// Info.plist carries the build setting HUB_UPDATE_REPOSITORY: the published repository in the public
+    /// project, and in a build of your own nothing, unless build.json's updateRepository names one. An empty
+    /// value turns the check off, which is why `text` is not used here; a plist without the key (not one this
+    /// project builds) means the published repository.
     static func updateRepository(plist value: String?) -> String? {
         guard let value, !value.contains("$(") else { return "ayush5harma/hub" }
         return value.isEmpty ? nil : value

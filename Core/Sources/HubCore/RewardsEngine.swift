@@ -318,7 +318,7 @@ public enum RewardsEngine {
     }
 
     static func format(_ v: Double) -> String {
-        v == v.rounded() ? String(Int(v)) : String(format: "%.2f", v)
+        v == v.rounded() ? String(Int(saturating: v)) : String(format: "%.2f", v)
     }
 
     // MARK: credited lines
@@ -433,7 +433,7 @@ public enum RewardsEngine {
         let spend = CardImporter.paise(milestoneSpend(milestone, ruleSet: ruleSet, transactions: inWindow))
         var hits = spend >= milestone.thresholdINR ? 1 : 0
         if hits == 1, let step = milestone.repeatEveryINR, step > 0 {
-            hits += Int(((spend - milestone.thresholdINR) / step).rounded(.down))
+            hits += Int(saturating: ((spend - milestone.thresholdINR) / step).rounded(.down))
         }
         var maxed = false
         if let cap = milestone.maxPerPeriod, hits >= cap { hits = cap; maxed = true }

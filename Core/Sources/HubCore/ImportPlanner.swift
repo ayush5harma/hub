@@ -319,7 +319,7 @@ public enum ImportPlanner {
     }
 
     /// For ids: one day's payment of one sum.
-    static func key(_ date: String, _ amount: Double) -> String { "\(date):\(Int((amount * 100).rounded()))" }
+    static func key(_ date: String, _ amount: Double) -> String { "\(date):\(Int(saturating: (amount * 100).rounded()))" }
 }
 
 extension FinanceWorkspace {
