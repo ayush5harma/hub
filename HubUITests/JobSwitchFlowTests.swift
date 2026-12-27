@@ -159,6 +159,9 @@ final class JobSwitchFlowTests: XCTestCase {
         app.bringClear(figures)
         XCTAssertEqual(figures.value as? String, "0", "Figures are not shared until switched on")
         figures.switches.firstMatch.tap()
+        // Before the next scroll: the line about the tab is already there, saying it is empty.
+        let sharing = expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: figures)
+        XCTAssertEqual(XCTWaiter().wait(for: [sharing], timeout: 10), .completed, "The figures switch did not turn on")
         XCTAssertTrue(app.reveal(state), "The sync should say what it wrote")
         assertShows(state, "figures in the Snapshot tab")
         XCTAssertTrue(app.reveal(figures))
