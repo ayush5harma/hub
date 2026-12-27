@@ -5,6 +5,7 @@
   "_dataFolder": "dataFolder and keychainServicePrefix: where the app keeps its files and names its saved secrets. Defaults Hub and hub. Changing either on an installed app makes what it saved unreachable.",
   "_groups": "appKeychainGroup and sharedKeychainGroup: written with the team prefix. Default <team>.<bundleId> and <team>.<bundleId>.shared. They must differ.",
   "_widget": "widget: true builds the Home Screen widget; it needs a team.",
+  "_updateRepository": "updateRepository: the GitHub repository, owner/name, whose releases your copy offers as updates. Empty: your copy checks nothing and shows no update settings.",
   "_unused": "signing and device are read by the release script, not by the generator. features is reserved.",
 
   "bundleId": "com.example.hub",
@@ -15,6 +16,7 @@
   "appKeychainGroup": "ABCDE12345.com.example.hub",
   "sharedKeychainGroup": "ABCDE12345.com.example.hub.shared",
   "widget": true,
+  "updateRepository": "",
   "signing": {
     "identity": "Apple Development: Example Person (ABCDE12345)",
     "appProfile": "signing/app.mobileprovision",

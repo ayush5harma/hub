@@ -20,8 +20,10 @@
         <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
         <key>CFBundleURLSchemes</key><array><string>hub</string></array>
     </dict></array>
-    <!-- A build may add HubUpdateRepository ("owner/repository") to look for updates in another repository,
-         or with an empty string to look for none; without the key it is the published one. -->
+    <!-- "owner/repository" whose GitHub releases are offered as updates. The generator writes the published
+         one into Hub.xcodeproj and, into a build of your own, build.json's updateRepository; empty means no
+         update check and no settings for one. -->
+    <key>HubUpdateRepository</key><string>$(HUB_UPDATE_REPOSITORY)</string>
     <!-- The names this build carries (scripts/generate_project.py; read by HubBuildConfig and
          BackupInventory): the folder under Application Support, and the Keychain service prefix. -->
     <key>HubDataFolder</key><string>$(HUB_DATA_FOLDER)</string>
