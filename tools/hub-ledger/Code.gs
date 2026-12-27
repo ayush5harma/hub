@@ -9,14 +9,17 @@
  * a sign-in flow inside the app; a bound web app needs one deploy and no
  * Google sign-in on the phone.
  *
- * Why a claimed key: the deploy dialog only hands out a URL, so the first app
- * that calls "claim" receives a random key, and every later call must present
- * it. The key never passes through a clipboard. "Hub ledger > Reset
- * connection" in the sheet menu forgets the key so a new phone can claim.
+ * Why a claimed key: the deploy dialog only hands out a URL, so the app that
+ * calls "claim" receives a random key, and every later call must present it.
+ * The key never passes through a clipboard. The web app is open to anyone who
+ * has the URL, so a claim is taken only for CLAIM_MINUTES after the owner
+ * chooses "Hub ledger > Allow a phone to connect" (2026-12-27). "Reset
+ * connection" forgets the key so a new phone can claim.
  */
 
 var VERSION = 1;
 var MAX_ROWS = 2000;
+var CLAIM_MINUTES = 10;
 var WORK_MODES = ['remote', 'hybrid', 'office', 'unknown'];
 var STATUSES = ['new', 'shortlisted', 'applied', 'interviewing', 'offer', 'rejected', 'skipped'];
 var INBOX_KINDS = ['task', 'bill', 'date', 'note'];
@@ -70,8 +73,10 @@ function handle_(req) {
   try {
     if (req.op === 'claim') {
       if (props.getProperty('KEY')) throw fail_('already_claimed', 'This ledger is already connected to an app. Use Hub ledger > Reset connection in the sheet, then connect again.');
+      if (!(Date.now() < Number(props.getProperty('CLAIM_UNTIL')))) throw fail_('not_open', 'In the sheet, choose Hub ledger > Allow a phone to connect, then connect again within ' + CLAIM_MINUTES + ' minutes.');
       var fresh = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
       props.setProperty('KEY', fresh);
+      props.deleteProperty('CLAIM_UNTIL');
       return {ok: true, version: VERSION, key: fresh, sheet: sheetInfo_()};
     }
     var key = props.getProperty('KEY');
@@ -222,9 +227,9 @@ function writeLeads_(t, leads, today, by) {
       t.tab.cols.forEach(function (c) { line[t.at[c[0]]] = safe_(text_(lead[c[0]])); });
       line[t.at.workMode] = word_(text_(lead.workMode), WORK_MODES) || 'unknown';
       line[t.at.status] = word_(text_(lead.status), STATUSES) || 'new';
-      line[t.at.foundOn] = text_(lead.foundOn) || today;
+      line[t.at.foundOn] = safe_(text_(lead.foundOn) || today);
       line[t.at.updatedOn] = today;
-      line[t.at.updatedBy] = by;
+      line[t.at.updatedBy] = safe_(by);
       appended.push(line);
       rowOf[id] = -1;
     }
@@ -336,6 +341,7 @@ function json_(obj) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Hub ledger')
     .addItem('Connection status', 'hubLedgerStatus')
+    .addItem('Allow a phone to connect', 'hubLedgerAllow')
     .addItem('Reset connection', 'hubLedgerReset')
     .addToUi();
 }
@@ -345,10 +351,15 @@ function hubLedgerStatus() {
   SpreadsheetApp.getUi().alert(has ? 'An app is connected to this ledger.' : 'No app is connected yet. Paste the web app address into Hub to connect.');
 }
 
+function hubLedgerAllow() {
+  PropertiesService.getScriptProperties().setProperty('CLAIM_UNTIL', String(Date.now() + CLAIM_MINUTES * 60000));
+  SpreadsheetApp.getUi().alert('For ' + CLAIM_MINUTES + ' minutes an app with the web app address can connect. Connect from Hub now.');
+}
+
 function hubLedgerReset() {
   var ui = SpreadsheetApp.getUi();
   var answer = ui.alert('Reset connection', 'The connected app will stop syncing until it is connected again. Continue?', ui.ButtonSet.OK_CANCEL);
   if (answer !== ui.Button.OK) return;
   PropertiesService.getScriptProperties().deleteProperty('KEY');
-  ui.alert('Done. Connect again from Hub.');
+  ui.alert('Done. Choose Allow a phone to connect, then connect again from Hub.');
 }
