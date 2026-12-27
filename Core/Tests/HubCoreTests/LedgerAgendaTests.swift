@@ -51,6 +51,22 @@ import Foundation
         #expect(items.allSatisfy { $0.detail.isEmpty })
     }
 
+    /// The app's list leaves these rows out while the line is open, so the assistants' agenda does too.
+    @Test func whatAnOpenRoadmapLineStandsForIsNotListedASecondTime() {
+        var plan = Self.plan()
+        plan.financeWorkspace?.roadmap?.events[0].covers = [
+            RoadmapCover(kind: .cardDue, sourceID: "x"), RoadmapCover(kind: .question, sourceID: "q"),
+            RoadmapCover(kind: .task, sourceID: "t1"), RoadmapCover(kind: .checkpoint, sourceID: "m"),
+            RoadmapCover(kind: .jobStep, sourceID: "1"),
+        ]
+        func listed() -> [String] {
+            LedgerAgenda.items(plan: plan, cards: Self.cards, today: "2026-12-26", includeAmounts: false).map(\.item)
+        }
+        #expect(listed() == ["Pause SIPs", "Last day"])
+        plan.financeWorkspace?.roadmap?.events[0].status = .done
+        #expect(listed().count == 6)
+    }
+
     @Test func amountsAppearOnlyWhenAsked() {
         let items = LedgerAgenda.items(plan: Self.plan(), cards: Self.cards, today: "2026-12-26", includeAmounts: true)
         #expect(items[0].detail == "Rs 1,23,456")
