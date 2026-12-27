@@ -366,6 +366,9 @@ private final class FlakyLedger: LedgerTransport, @unchecked Sendable {
             XCTAssertEqual(model.leftInSheet, LedgerSnapshot.leftBehindNotice, failure)
             XCTAssertFalse(model.isConnected, failure)
             XCTAssertNil(secrets.key(), failure)
+            // The notice is read from the saved plan, so closing Hub does not lose it.
+            let relaunched = try self.model(PlanStore(directory: folder))
+            XCTAssertEqual(relaunched.leftInSheet, LedgerSnapshot.leftBehindNotice, "\(failure), after a relaunch")
             ledger.fail(with: nil); ledger.useOldScript(false); ledger.report(problem: nil)
             await model.connect(to: address.absoluteString)
             XCTAssertNil(model.leftInSheet)

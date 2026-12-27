@@ -257,10 +257,18 @@ final class PlanStore {
             guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
                 throw StoreError.message("\(name).json is missing.")
             }
-            let plan = try PlanData.read(Data(contentsOf: url)).plan
-            try PlanValidation.validate(plan)
-            return (plan, policy == .personal)
+            return (try seedPlan(Data(contentsOf: url)), policy == .personal)
         }
+    }
+
+    /// A bundled plan as a launch may start from it. Its ledger state was written on another phone: what
+    /// goes to a sheet is chosen on this one (`LedgerState.keepSharing`), so none of it is taken, and a
+    /// connection the Keychain kept through a reinstall starts as a new one, which owes the tab a clear.
+    static func seedPlan(_ bytes: Data) throws -> PlanData {
+        var plan = try PlanData.read(bytes).plan
+        try PlanValidation.validate(plan)
+        plan.ledger = nil
+        return plan
     }
 
     var financeWorkspace: FinanceWorkspace {

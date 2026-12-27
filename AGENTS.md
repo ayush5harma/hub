@@ -89,7 +89,8 @@ taught it, so read the code it points at before altering that behaviour.
   opens from the sheet's menu.
 - Sharing the headline figures (the sheet's Snapshot tab) is off by default,
   only the person on the phone turns it on (whatever takes the plan's place
-  goes through `LedgerState.keepSharing`), and it writes only figures the
+  goes through `LedgerState.keepSharing`; a plan built into the app starts with
+  no ledger state at all, `PlanStore.seedPlan`), and it writes only figures the
   screens already show: never documents, account or card numbers, addresses,
   body measurements or medication names
   (`Core/Sources/HubCore/LedgerSnapshot.swift`).

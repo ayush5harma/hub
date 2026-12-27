@@ -68,6 +68,18 @@ import HubCore
         XCTAssertTrue(cards.workspace.profiles.isEmpty)
     }
 
+    func testABundledPlansSharingNeverStartsOnThisPhone() throws {
+        var plan = try PlanStore.seed(for: .example).plan
+        var state = LedgerState.newConnection
+        state.shareAgenda = true
+        state.includeAmounts = true
+        state.setSnapshotSharing(true)
+        plan.ledger = state
+        let seeded = try PlanStore.seedPlan(JSONEncoder().encode(plan))
+        XCTAssertNil(seeded.ledger, "a plan built into the app says nothing about what this phone shares")
+        XCTAssertEqual(seeded.tasks.count, plan.tasks.count, "the rest of the plan is taken as it is")
+    }
+
     func testAnUnreadableSavedPlanBlocksEveryWriteUntilItIsSetAside() throws {
         let directory = folder()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

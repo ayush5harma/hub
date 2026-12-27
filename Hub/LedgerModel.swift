@@ -52,8 +52,11 @@ final class LedgerModel {
     private(set) var scriptIsOld = false
     /// Why the script did not write or empty the Snapshot tab at the last sync that asked it to.
     private(set) var snapshotProblem: String?
-    /// Set by a disconnect that could not empty the Snapshot tab, until the next connection.
-    private(set) var leftInSheet: String?
+    /// After a disconnect that could not empty the Snapshot tab, until the next connection. Read from the
+    /// saved plan, where the owed clear is kept, so a relaunch still says it.
+    var leftInSheet: String? {
+        !isConnected && store.data.ledger?.snapshotNeedsClearing == true ? LedgerSnapshot.leftBehindNotice : nil
+    }
 
     @ObservationIgnored private let store: PlanStore
     @ObservationIgnored private let cards: CardsStore
@@ -109,7 +112,6 @@ final class LedgerModel {
             isConnected = true
             problem = nil
             needsReconnect = false
-            leftInSheet = nil
             forgetSnapshot()
             if !reconnecting { store.restartLedger() }
             _ = try await transport.send(.ping(key: key), to: url)
@@ -141,8 +143,9 @@ final class LedgerModel {
         needsReconnect = false
         lastAttempt = nil
         forgetSnapshot()
-        leftInSheet = left
         store.endLedger()
+        // With the key gone only a new connection can empty the tab; the owed clear stays in the plan.
+        if left != nil { store.startLedger() }
     }
 
     /// What to tell the person when figures may stay behind; nil when there were none or the script says
