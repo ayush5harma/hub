@@ -186,7 +186,8 @@ final class PlanStore {
         return url
     }
 
-    private func replaceSaved(with plan: PlanData) throws {
+    private func replaceSaved(with replacement: PlanData) throws {
+        let plan = replacement.keepingSharing(of: data)
         try PlanValidation.validate(plan)
         try encoder.encode(plan).write(to: stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         isLoading = true; data = plan; isLoading = false
@@ -420,13 +421,13 @@ final class PlanStore {
     var jobLeads: [JobLead] { data.financeWorkspace?.jobSwitch?.leads ?? [] }
 
     func startLedger() {
-        if data.ledger == nil { data.ledger = LedgerState() }
+        if data.ledger == nil { data.ledger = .newConnection }
     }
 
     /// For a new connection. A plan imported or restored may carry another connection's state, whose switches
     /// and links say nothing about this sheet; only the edits still owed are kept.
     func restartLedger() {
-        var fresh = LedgerState()
+        var fresh = LedgerState.newConnection
         fresh.changes = data.ledger?.changes ?? [:]
         data.ledger = fresh
     }
@@ -529,13 +530,7 @@ final class PlanStore {
         let source = try? Self.seed(for: policy)
         var incoming = source.map { Self.addingMissingHubModules(to: decoded, from: $0.plan, seedIsPersonal: $0.isPersonal) } ?? decoded
         incoming.pendingPatches = nil
-        // The figures' switch is this phone's: a file can neither turn it on nor lose a clear still owed.
-        if incoming.ledger != nil || data.ledger?.shareSnapshot == true || data.ledger?.snapshotNeedsClearing == true {
-            var ledger = incoming.ledger ?? LedgerState()
-            ledger.shareSnapshot = data.ledger?.shareSnapshot ?? false
-            ledger.snapshotNeedsClearing = data.ledger?.snapshotNeedsClearing ?? false
-            incoming.ledger = ledger
-        }
+        incoming = incoming.keepingSharing(of: data)
         try PlanValidation.validate(incoming)
         let backup = directory.appendingPathComponent("before-import-\(UUID().uuidString).json")
         try encoder.encode(data).write(to: backup, options: [.atomic, .completeFileProtection])

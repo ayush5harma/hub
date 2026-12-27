@@ -55,9 +55,9 @@ import Foundation
         #expect(changed.ledger == plan.ledger)
     }
 
-    @Test func aNewConnectionOwesBothTabsAClear() {
+    @Test func aNewConnectionOwesTheSnapshotTabAClear() {
         let state = LedgerState.newConnection
-        #expect(Self.choices(state) == [false, false, false, true, true])
-        #expect(state.agenda { [] } == [] && state.snapshot { [] } == [])
+        #expect(Self.choices(state) == [false, false, false, false, true])
+        #expect(state.agenda { [] } == nil && state.snapshot { [] } == [])
     }
 }

@@ -25,6 +25,9 @@ public enum LedgerSnapshot {
     private static let maxText = 200
     public static let olderScriptNotice = "The sheet's script is older than this app, so the figures were not written. "
         + "Paste the new Code.gs into the sheet and deploy a new version."
+    /// After a disconnect that could not empty the tab: the phone can no longer reach the sheet.
+    public static let leftBehindNotice = "Hub could not empty the sheet's Snapshot tab, so any figures written there are "
+        + "still in it. Deleting the Snapshot tab in the sheet removes them."
 
     /// `cards` as they are saved; `areas` are the parts of the app left switched on, and a part that is
     /// switched off is not written.

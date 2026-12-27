@@ -74,11 +74,10 @@ public struct LedgerState: Codable, Equatable, Sendable {
         snapshotNeedsClearing = try c.decodeIfPresent(Bool.self, forKey: .snapshotNeedsClearing) ?? false
     }
 
-    /// A connection this phone has no record of. Every switch is off, so a tab an earlier connection
-    /// filled is owed a clear; one empty send costs nothing where there was none.
+    /// A connection this phone has no record of. The figures' switch is off, so a Snapshot tab an earlier
+    /// connection filled is owed a clear; one empty send costs nothing where there was none.
     public static var newConnection: LedgerState {
         var state = LedgerState()
-        state.agendaNeedsClearing = true
         state.snapshotNeedsClearing = true
         return state
     }

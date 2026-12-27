@@ -50,6 +50,10 @@ final class LedgerModel {
     private(set) var snapshotWritten: Int?
     /// The last snapshot was not written because the sheet's script predates it.
     private(set) var scriptIsOld = false
+    /// Why the script did not write or empty the Snapshot tab at the last sync that asked it to.
+    private(set) var snapshotProblem: String?
+    /// Set by a disconnect that could not empty the Snapshot tab, until the next connection.
+    private(set) var leftInSheet: String?
 
     @ObservationIgnored private let store: PlanStore
     @ObservationIgnored private let cards: CardsStore
@@ -60,6 +64,7 @@ final class LedgerModel {
     @ObservationIgnored private var lastAttempt: Date?
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var syncing = false
+    @ObservationIgnored private var disconnecting = false
     @ObservationIgnored private var again = false
     /// Raised on every connect and disconnect, so an answer to an earlier connection is dropped.
     @ObservationIgnored private var connection = 0
@@ -104,6 +109,7 @@ final class LedgerModel {
             isConnected = true
             problem = nil
             needsReconnect = false
+            leftInSheet = nil
             forgetSnapshot()
             if !reconnecting { store.restartLedger() }
             _ = try await transport.send(.ping(key: key), to: url)
@@ -121,16 +127,38 @@ final class LedgerModel {
         await connect(to: address)
     }
 
-    func disconnect() {
+    /// The address and key are the only way to empty the Snapshot tab, so that is tried before they go.
+    func disconnect() async {
+        guard !disconnecting else { return }
+        disconnecting = true
+        defer { disconnecting = false }
+        waiting?.cancel()
+        let left = await emptySnapshot()
         do { try secrets.clear() } catch { return fail(error) }
         connection += 1
-        waiting?.cancel()
         isConnected = false
         problem = nil
         needsReconnect = false
         lastAttempt = nil
         forgetSnapshot()
+        leftInSheet = left
         store.endLedger()
+    }
+
+    /// What to tell the person when figures may stay behind; nil when there were none or the script says
+    /// the tab is empty.
+    private func emptySnapshot() async -> String? {
+        guard let state = store.data.ledger, state.shareSnapshot || state.snapshotNeedsClearing else { return nil }
+        // Off first, so a sync from here on sends the clear and never the rows.
+        store.updateLedger { $0.setSnapshotSharing(false) }
+        // A sync already out may be carrying the figures; the clear has to follow it.
+        while syncing { try? await Task.sleep(for: .milliseconds(50)) }
+        guard store.data.ledger?.snapshotNeedsClearing == true else { return nil }
+        guard let url = secrets.address().flatMap(LedgerAddress.url), let key = secrets.key() else {
+            return LedgerSnapshot.leftBehindNotice
+        }
+        let answer = try? await transport.send(.sync(key: key, today: HealthEngine.dateString(now()), snapshot: []), to: url)
+        return answer?.wrote?.snapshotRows == nil ? LedgerSnapshot.leftBehindNotice : nil
     }
 
     /// After a restore changed what the Keychain holds: an answer still on its way belongs to the old data.
@@ -146,6 +174,7 @@ final class LedgerModel {
 
     private func forgetSnapshot() {
         snapshotWritten = nil
+        snapshotProblem = nil
         scriptIsOld = false
     }
 
@@ -170,8 +199,9 @@ final class LedgerModel {
         }
     }
 
+    /// The sample's figures and leads are invented and must never reach the sheet.
     func sync() async {
-        guard isConnected else { return }
+        guard isConnected, !disconnecting, !store.isSample else { return }
         guard !syncing else { return again = true }
         syncing = true
         isBusy = true
@@ -232,8 +262,9 @@ final class LedgerModel {
         if let agenda { store.updateLedger { $0.agendaSent(agenda) } }
         let written = answer.wrote?.snapshotRows
         if let snapshot { store.updateLedger { $0.snapshotSent(snapshot, written: written) } }
-        scriptIsOld = store.data.ledger?.scriptIgnoredSnapshot(sent: snapshot, written: written) ?? false
-        if snapshot != nil { snapshotWritten = written }
+        let problem = answer.snapshotProblem.map { LedgerText.shown($0, max: 300) }
+        scriptIsOld = store.data.ledger?.scriptIgnoredSnapshot(sent: snapshot, written: written, problem: problem) ?? false
+        if snapshot != nil { snapshotWritten = written; snapshotProblem = problem }
     }
 
     /// A sync answer has both lists; anything less is not this script's, and never a silent success.
