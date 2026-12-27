@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "updatedOn": "2026-11-15",
+  "ruleSets": [
+    {
+      "schemaVersion": 1,
+      "productKey": "axis-airtel",
+      "issuer": "Axis Bank",
+      "product": "Airtel Axis Bank Credit Card",
+      "network": "mastercard",
+      "rewardCurrency": "cashback",
+      "pointValue": null,
+      "effectiveFrom": "2026-04-12",
+      "verifiedOn": "2026-11-15",
+      "status": "verified",
+      "creditLagDays": 31,
+      "sources": [
+        {
+          "url": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf",
+          "title": "Terms and conditions for cashback, Airtel Axis Bank Credit Card",
+          "checkedOn": "2026-11-15"
+        },
+        {
+          "url": "https://www.axis.bank.in/docs/default-source/default-document-library/terms-and-conditions-for-airtel-cbcc-cvp.pdf",
+          "title": "Airtel Axis Bank Credit Card terms and conditions (card features)",
+          "checkedOn": "2026-11-15"
+        }
+      ],
+      "earn": [
+        {
+          "id": "base",
+          "label": "Base 1%",
+          "priority": 0,
+          "isBase": true,
+          "match": {},
+          "rate": 0.01,
+          "caps": [],
+          "creditedTo": "statement",
+          "countsTowardBase": true,
+          "sourceUrl": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf",
+          "note": "1% on all eligible spends."
+        },
+        {
+          "id": "airtel-thanks-airtel",
+          "label": "Airtel bills via Airtel Thanks 25%",
+          "priority": 20,
+          "isBase": false,
+          "match": { "merchants": ["airtel"], "categories": ["telecom", "entertainment"], "paidVia": ["airtel-thanks"] },
+          "rate": 0.25,
+          "caps": [ { "period": "cycle", "kind": "multipleOfRule", "ruleId": "base", "multiple": 2, "perMerchant": false,
+                      "note": "Capped at 2x the base cashback of the same cycle." } ],
+          "creditedTo": "statement",
+          "countsTowardBase": true,
+          "sourceUrl": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf",
+          "note": "Airtel mobile, broadband, WiFi and DTH paid through Airtel Thanks. DTH is matched as telecom or entertainment."
+        },
+        {
+          "id": "airtel-thanks-utility",
+          "label": "Utilities via Airtel Thanks 10%",
+          "priority": 20,
+          "isBase": false,
+          "match": { "categories": ["utilities"], "paidVia": ["airtel-thanks"] },
+          "rate": 0.10,
+          "caps": [ { "period": "cycle", "kind": "multipleOfRule", "ruleId": "base", "multiple": 1, "perMerchant": false,
+                      "note": "Capped at 1x the base cashback of the same cycle." } ],
+          "creditedTo": "statement",
+          "countsTowardBase": true,
+          "sourceUrl": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf"
+        },
+        {
+          "id": "partner-zomato-blinkit",
+          "label": "Zomato, Blinkit 10% value back",
+          "priority": 15,
+          "isBase": false,
+          "match": { "merchants": ["zomato", "blinkit"] },
+          "rate": 0.10,
+          "minTxnINR": 499,
+          "caps": [ { "period": "month", "kind": "absolute", "amountINR": 200, "perMerchant": true,
+                      "note": "Rs 200 per partner per month." } ],
+          "creditedTo": "partner-wallet",
+          "countsTowardBase": true,
+          "stacks": true,
+          "sourceUrl": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf",
+          "note": "Value back to the partner's wallet on orders of Rs 499 or more, ON TOP of base 1%: observed on statements, Sep 2026, a cycle's 'Base 1%' credit equalled exactly 1% of that cycle's Zomato and Blinkit spend while the 10% value back went to the partner wallet separately. So the spend also counts in the base total that sets the Airtel caps."
+        },
+        {
+          "id": "partner-district",
+          "label": "District movies 10% value back",
+          "priority": 15,
+          "isBase": false,
+          "match": { "merchants": ["district"] },
+          "rate": 0.10,
+          "caps": [ { "period": "month", "kind": "absolute", "amountINR": 200, "perMerchant": true,
+                      "note": "Rs 200 per partner per month." } ],
+          "creditedTo": "partner-wallet",
+          "countsTowardBase": false,
+          "sourceUrl": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf",
+          "note": "Value back to the District wallet, replacing base 1%: observed on statements, Sep 2026, District spend earned no base credit in a cycle where Zomato and Blinkit spend did."
+        },
+        {
+          "id": "telecom-utility-elsewhere",
+          "label": "Telecom and utilities outside Airtel Thanks",
+          "priority": 10,
+          "isBase": false,
+          "match": { "categories": ["telecom", "utilities"] },
+          "rate": 0,
+          "caps": [],
+          "creditedTo": "statement",
+          "countsTowardBase": false,
+          "sourceUrl": "https://www.axis.bank.in/docs/default-source/default-document-library/credit-cards/terms-and-conditions-for-cashback-for-airtel-axis-bank-credit-card.pdf",
+          "note": "Telecom and utility bills paid any other way earn nothing."
+        }
+      ],
+      "exclusions": ["cash", "fuel", "rent", "wallet", "jewellery", "insurance", "education", "government"],
+      "cardCaps": [],
+      "milestones": [],
+      "fees": [],
+      "notes": [
+        "Excluded per the terms: cash, fuel, rent, wallet loads, jewellery, insurance, education, government. Gift cards and tolls are also excluded but have no category of their own; such rows need the owner to mark them wallet or government.",
+        "Cashback is credited about the 7th-8th of the following month with a label naming the month (e.g. 'Cashback credit Sep26-Base 1%:17'). Base 1% is earned on Zomato and Blinkit spend as well, with their 10% value back credited to the partner wallet on top (observed on statements, Sep 2026). District value back stays modelled as replacing base: the same Sep 2026 cycle's base credit left its District spend out.",
+        "Annual fee Rs 500 + GST (not modelled as a spend fee)."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "amazon-icici",
+      "issuer": "ICICI Bank",
+      "product": "Amazon Pay ICICI Bank Credit Card",
+      "network": "visa",
+      "rewardCurrency": "cashback",
+      "pointValue": null,
+      "effectiveFrom": null,
+      "verifiedOn": null,
+      "status": "unverified",
+      "creditLagDays": 4,
+      "sources": [
+        { "url": "https://www.icici.bank.in/managed-assets/docs/personal/cards/tc-for-amazon-pay-credit-card.pdf", "title": "Amazon Pay ICICI Bank Credit Card terms and conditions (updated 13 Jan 2026)", "checkedOn": "2026-11-15" },
+        { "url": "https://www.icici.bank.in/terms-condition/tnc-for-amazon-pay", "title": "Amazon Pay ICICI Bank Credit Card most important terms and conditions (10 Jul 2026)", "checkedOn": "2026-11-15" }
+      ],
+      "earn": [
+        {
+          "id": "amazon",
+          "label": "Amazon.in 5%",
+          "priority": 20,
+          "match": { "merchants": ["amazon"] },
+          "rate": 0.05,
+          "creditedTo": "amazon-pay-balance",
+          "sourceUrl": "https://www.icici.bank.in/managed-assets/docs/personal/cards/tc-for-amazon-pay-credit-card.pdf",
+          "note": "5% for Prime members; 3% without Prime."
+        },
+        {
+          "id": "amazon-pay",
+          "label": "Payments via Amazon Pay 2%",
+          "priority": 15,
+          "match": { "paidVia": ["amazon-pay"] },
+          "rate": 0.02,
+          "creditedTo": "amazon-pay-balance",
+          "sourceUrl": "https://www.icici.bank.in/managed-assets/docs/personal/cards/tc-for-amazon-pay-credit-card.pdf",
+          "note": "Payments made through Amazon Pay, bill payments included. Digitally fulfilled categories on Amazon also earn 2%, but rows cannot tell them from other Amazon orders, so Amazon orders are valued at the 5% rule."
+        },
+        {
+          "id": "international",
+          "label": "International spend earns nothing",
+          "priority": 30,
+          "match": { "international": true },
+          "rate": 0,
+          "creditedTo": "amazon-pay-balance",
+          "sourceUrl": "https://www.icici.bank.in/managed-assets/docs/personal/cards/tc-for-amazon-pay-credit-card.pdf",
+          "note": "International spend earns no cashback from 11 Oct 2025."
+        },
+        {
+          "id": "bills-outside-amazon",
+          "label": "Utility and telecom bills outside Amazon earn nothing",
+          "priority": 10,
+          "match": { "categories": ["utilities", "telecom"] },
+          "rate": 0,
+          "creditedTo": "amazon-pay-balance",
+          "sourceUrl": "https://www.icici.bank.in/managed-assets/docs/personal/cards/tc-for-amazon-pay-credit-card.pdf",
+          "note": "Utilities paid outside Amazon earn nothing from 11 Oct 2025; telecom bills are treated the same. Paid through Amazon Pay, the 2% rule applies instead."
+        },
+        {
+          "id": "base",
+          "label": "Other eligible 1%",
+          "priority": 0,
+          "isBase": true,
+          "match": {},
+          "rate": 0.01,
+          "creditedTo": "amazon-pay-balance",
+          "sourceUrl": "https://www.icici.bank.in/managed-assets/docs/personal/cards/tc-for-amazon-pay-credit-card.pdf"
+        }
+      ],
+      "exclusions": ["education", "rent", "fuel", "jewellery", "government", "emi"],
+      "cardCaps": [],
+      "milestones": [],
+      "fees": [],
+      "notes": [
+        "Cashback goes to the Amazon Pay balance within 2 working days after the cycle ends and is not printed on the statement, so credited-vs-expected cannot be checked from statements. It is rounded down, which is not modelled.",
+        "The 5% rate assumes Prime; without Prime it is 3%.",
+        "Excluded: education, international spend and utilities paid outside Amazon (all from 11 Oct 2025), rent (from 18 Jun 2024), fuel, gold (jewellery), tax (government) and EMI."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "icici-coral",
+      "issuer": "ICICI Bank",
+      "product": "ICICI Bank Coral Credit Card (RuPay)",
+      "network": "rupay",
+      "rewardCurrency": "points",
+      "pointValue": { "cashINR": null, "bestINR": null, "note": "ICICI's documents do not state a value per point." },
+      "effectiveFrom": null,
+      "verifiedOn": null,
+      "status": "unverified",
+      "creditLagDays": null,
+      "sources": [
+        { "url": "https://www.icici.bank.in/personal-banking/cards/credit-card/coral-credit-card", "title": "ICICI Bank Coral Credit Card", "checkedOn": "2026-11-15" },
+        { "url": "https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/revamp-page-images/docs/pdf/mitc_cc.pdf", "title": "ICICI Bank credit cards most important terms and conditions (updated 6 Nov 2026)", "checkedOn": "2026-11-15" }
+      ],
+      "earn": [
+        { "id": "retail", "label": "2 RP per Rs 100", "priority": 0, "isBase": true, "match": {}, "pointsPer": 2, "perINR": 100, "creditedTo": "points",
+          "sourceUrl": "https://www.icici.bank.in/personal-banking/cards/credit-card/coral-credit-card" },
+        { "id": "utilities-insurance", "label": "1 RP per Rs 100 on utilities, insurance and government", "priority": 10,
+          "match": { "categories": ["utilities", "insurance", "government"] }, "pointsPer": 1, "perINR": 100, "creditedTo": "points",
+          "sourceUrl": "https://www.icici.bank.in/personal-banking/cards/credit-card/coral-credit-card", "note": "Government payments count as utilities from 5 Feb 2024." }
+      ],
+      "exclusions": ["cash", "rent", "wallet", "fuel"],
+      "cardCaps": [],
+      "milestones": [
+        {
+          "id": "annual-spend",
+          "label": "Yearly spend milestone",
+          "period": "card-year",
+          "thresholdINR": 200000,
+          "repeatEveryINR": 100000,
+          "maxPerPeriod": 9,
+          "reward": { "kind": "points", "points": 2000, "note": "2,000 RP at Rs 2 lakh." },
+          "repeatReward": { "kind": "points", "points": 1000, "note": "1,000 RP per further Rs 1 lakh." },
+          "eligibleExcludes": [],
+          "sourceUrl": "https://www.icici.bank.in/personal-banking/cards/credit-card/coral-credit-card",
+          "note": "Up to 10,000 RP per anniversary year (2,000 + 8 x 1,000): set the card's anniversary."
+        }
+      ],
+      "fees": [],
+      "notes": [
+        "UPI spends on the RuPay card earn under the card's normal structure.",
+        "The terms list per-cycle limits of 40,000 on utilities, 40,000 on insurance and 20,000 on groceries without saying whether they are rupees of spend or points, so they are not modelled as caps.",
+        "Points expire after 36 months.",
+        "No value per point is stated, so the card is unranked in Which card until one is set."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "hdfc-diners-privilege",
+      "issuer": "HDFC Bank",
+      "product": "HDFC Bank Diners Club Privilege Credit Card",
+      "network": "diners",
+      "rewardCurrency": "points",
+      "pointValue": { "cashINR": null, "bestINR": null, "note": "Redemption values are not confirmed by HDFC's documents; a search summary quoted Rs 0.20 per point as statement cash and Rs 0.50 on SmartBuy travel." },
+      "effectiveFrom": "2026-05-15",
+      "verifiedOn": null,
+      "status": "unverified",
+      "creditLagDays": null,
+      "sources": [
+        { "url": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/common/Credit-Cards/Diners-Privilege-Product-Feature-Change.pdf", "title": "Diners Club Privilege product feature change", "checkedOn": "2026-11-15" },
+        { "url": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf", "title": "Diners Club Privilege terms and conditions (June 2026)", "checkedOn": "2026-11-15" },
+        { "url": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/personal-mitc/mitc-in-english.pdf", "title": "HDFC Bank credit cards most important terms and conditions (v4.18, 11 Nov 2026)", "checkedOn": "2026-11-15" },
+        { "url": "https://www.hdfc.bank.in/credit-cards/diners-privilege-credit-card", "title": "HDFC Bank Diners Club Privilege Credit Card", "checkedOn": "2026-11-15" }
+      ],
+      "earn": [
+        { "id": "base", "label": "4 RP per Rs 200", "priority": 0, "isBase": true, "match": {}, "pointsPer": 4, "perINR": 200, "creditedTo": "points",
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/common/Credit-Cards/Diners-Privilege-Product-Feature-Change.pdf", "note": "From 15 May 2026." },
+        { "id": "swiggy-zomato-5x", "label": "Swiggy and Zomato 5X: extra 16 RP per Rs 200", "priority": 0,
+          "match": { "merchants": ["swiggy", "zomato"] }, "pointsPer": 16, "perINR": 200, "creditedTo": "points", "stacks": true,
+          "caps": [ { "period": "month", "kind": "absolute", "points": 2500, "perMerchant": false,
+                      "note": "The extra 4X is capped at 2,500 RP per calendar month.", "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/common/Credit-Cards/Diners-Privilege-Product-Feature-Change.pdf" } ],
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/common/Credit-Cards/Diners-Privilege-Product-Feature-Change.pdf", "note": "5X in all (20 RP per Rs 200): the base 4 RP plus this extra 4X." },
+        { "id": "utilities", "label": "Utilities 4 RP per Rs 200, capped", "priority": 10, "match": { "categories": ["utilities"] },
+          "pointsPer": 4, "perINR": 200, "creditedTo": "points",
+          "caps": [ { "period": "month", "kind": "absolute", "points": 2000, "perMerchant": false, "note": "2,000 RP per month.", "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" } ],
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" },
+        { "id": "telecom", "label": "Telecom 4 RP per Rs 200, capped", "priority": 10, "match": { "categories": ["telecom"] },
+          "pointsPer": 4, "perINR": 200, "creditedTo": "points",
+          "caps": [ { "period": "month", "kind": "absolute", "points": 2000, "perMerchant": false, "note": "2,000 RP per month.", "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" } ],
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" },
+        { "id": "insurance", "label": "Insurance 4 RP per Rs 200, capped", "priority": 10, "match": { "categories": ["insurance"] },
+          "pointsPer": 4, "perINR": 200, "creditedTo": "points",
+          "caps": [ { "period": "month", "kind": "absolute", "points": 2000, "perMerchant": false, "note": "2,000 RP per month.", "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" } ],
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" },
+        { "id": "groceries", "label": "Groceries 4 RP per Rs 200, capped", "priority": 10, "match": { "categories": ["groceries"] },
+          "pointsPer": 4, "perINR": 200, "creditedTo": "points",
+          "caps": [ { "period": "month", "kind": "absolute", "points": 2000, "perMerchant": false, "note": "2,000 RP per month.", "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" } ],
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" }
+      ],
+      "exclusions": ["fuel", "rent", "government", "wallet", "emi"],
+      "cardCaps": [ { "period": "cycle", "kind": "absolute", "points": 50000, "perMerchant": false, "note": "50,000 RP per statement cycle.", "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/personal-banking/discover-products/cards/credit-cards/diners-privilege-credit-card/pdf/diners-privilege-tnc-2026.pdf" } ],
+      "milestones": [
+        {
+          "id": "quarterly-voucher",
+          "label": "Rs 1.5 lakh in a quarter",
+          "period": "quarter",
+          "thresholdINR": 150000,
+          "reward": { "kind": "voucher", "valueINR": 1500, "note": "Rs 1,500 voucher." },
+          "eligibleExcludes": [],
+          "sourceUrl": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/common/Credit-Cards/Diners-Privilege-Product-Feature-Change.pdf",
+          "note": "Net spend per calendar quarter."
+        }
+      ],
+      "fees": [],
+      "notes": [
+        "No points on fuel, rent, government, wallet loads, EMI or online skill gaming (which has no category of its own: mark such rows as other).",
+        "Points are valid for 2 years.",
+        "SmartBuy advertises up to 10X, but no rule text says on what, so it is not modelled.",
+        "Cash redemption carries a Rs 50 + GST fee (not modelled).",
+        "Diners is not accepted everywhere: the advisor only suggests it where the owner has flagged it accepted.",
+        "No value per point is confirmed, so the card is unranked in Which card until one is set."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "indusind-pinnacle",
+      "issuer": "IndusInd Bank",
+      "product": "IndusInd Bank Pinnacle Credit Card",
+      "network": "unknown",
+      "rewardCurrency": "points",
+      "pointValue": { "cashINR": 0.75, "bestINR": null, "note": "Rs 0.75 per point as a cash credit, at most 7,500 RP a month, with a Rs 149 fee per cash redemption from 1 Apr 2025." },
+      "effectiveFrom": null,
+      "verifiedOn": null,
+      "status": "unverified",
+      "creditLagDays": null,
+      "sources": [
+        { "url": "https://www.indusind.bank.in/in/en/personal/cards/credit-card/pinnacle-world-credit-card.html", "title": "IndusInd Bank Pinnacle World Credit Card", "checkedOn": "2026-11-15" },
+        { "url": "https://www.indusind.bank.in/in/en/personal/revision-indusInd-bank-credit-card-rewards-program.html", "title": "Revision of the IndusInd Bank credit card rewards program", "checkedOn": "2026-11-15" },
+        { "url": "https://www.indusind.bank.in/content/dam/indusind-corporate/credit-cards/MITC_Premium.pdf", "title": "IndusInd Bank premium credit cards most important terms and conditions", "checkedOn": "2026-11-15" }
+      ],
+      "earn": [
+        { "id": "online", "label": "2.5 RP per Rs 100 online", "priority": 5, "match": { "channels": ["online"] }, "pointsPer": 2.5, "perINR": 100, "creditedTo": "points",
+          "sourceUrl": "https://www.indusind.bank.in/in/en/personal/cards/credit-card/pinnacle-world-credit-card.html" },
+        { "id": "online-travel", "label": "1.5 RP per Rs 100 on online travel and airlines", "priority": 7,
+          "match": { "categories": ["travel"], "channels": ["online"] }, "pointsPer": 1.5, "perINR": 100, "creditedTo": "points",
+          "sourceUrl": "https://www.indusind.bank.in/in/en/personal/cards/credit-card/pinnacle-world-credit-card.html" },
+        { "id": "pos", "label": "1 RP per Rs 100 in store", "priority": 0, "isBase": true, "match": {}, "pointsPer": 1, "perINR": 100, "creditedTo": "points",
+          "sourceUrl": "https://www.indusind.bank.in/in/en/personal/cards/credit-card/pinnacle-world-credit-card.html", "note": "Also the rate on standing instructions, which rows do not mark." },
+        { "id": "utilities", "label": "0.70 RP per Rs 100 on utilities, insurance, government, education and rent", "priority": 10,
+          "match": { "categories": ["utilities", "insurance", "government", "education", "rent"] },
+          "pointsPer": 0.7, "perINR": 100, "creditedTo": "points", "sourceUrl": "https://www.indusind.bank.in/in/en/personal/revision-indusInd-bank-credit-card-rewards-program.html",
+          "note": "The revised categories only (rent from 20 Jan 2022); everything else keeps the rates above." },
+        { "id": "rent", "label": "Rent 0.70 RP per Rs 100, capped", "priority": 11, "match": { "categories": ["rent"] },
+          "pointsPer": 0.7, "perINR": 100, "creditedTo": "points",
+          "caps": [ { "period": "cycle", "kind": "absolute", "points": 500, "perMerchant": false,
+                      "note": "500 RP per cycle on rent paid through third parties; applied to all rent rows, which do not say how rent was paid.",
+                      "sourceUrl": "https://www.indusind.bank.in/in/en/personal/revision-indusInd-bank-credit-card-rewards-program.html" } ],
+          "sourceUrl": "https://www.indusind.bank.in/in/en/personal/revision-indusInd-bank-credit-card-rewards-program.html" }
+      ],
+      "exclusions": ["fuel"],
+      "cardCaps": [ { "period": "month", "kind": "absolute", "points": 7500, "perMerchant": false, "note": "7,500 RP per month.", "sourceUrl": "https://www.indusind.bank.in/in/en/personal/revision-indusInd-bank-credit-card-rewards-program.html" } ],
+      "milestones": [],
+      "fees": [
+        { "id": "utility-fee", "label": "1% + GST on utility spend above Rs 25,000 a cycle", "match": { "categories": ["utilities"] }, "percent": 1, "gstOnFee": true,
+          "monthlyThresholdINR": 25000, "sourceUrl": "https://www.indusind.bank.in/content/dam/indusind-corporate/credit-cards/MITC_Premium.pdf", "note": "Charged on utility spend above Rs 25,000 per statement cycle." }
+      ],
+      "notes": [
+        "Points are earned only on spend up to the credit limit in a cycle (not modelled).",
+        "Fuel earns nothing since 1 Apr 2018.",
+        "Card network not known."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "idfc-wealth",
+      "issuer": "IDFC FIRST Bank",
+      "product": "IDFC FIRST Wealth Credit Card",
+      "network": "unknown",
+      "rewardCurrency": "points",
+      "pointValue": { "cashINR": 0.25, "bestINR": null, "note": "1 RP = Rs 0.25." },
+      "effectiveFrom": "2026-06-18",
+      "verifiedOn": null,
+      "status": "unverified",
+      "creditLagDays": null,
+      "sources": [
+        { "url": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/FIRST-Wealth-Credit-Card-Communication-May-26.pdf", "title": "FIRST Wealth Credit Card rewards change (May 2026)", "checkedOn": "2026-11-15" },
+        { "url": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/Wealth-CC-Rewards-Structure-TnC-28-05-25-copy.pdf", "title": "FIRST Wealth Credit Card rewards structure terms and conditions", "checkedOn": "2026-11-15" },
+        { "url": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/Wealth-1-Credit-Card.pdf", "title": "FIRST Wealth Credit Card features", "checkedOn": "2026-11-15" },
+        { "url": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/Key_Fact_Statement_Document.pdf", "title": "IDFC FIRST Bank credit card key fact statement", "checkedOn": "2026-11-15" }
+      ],
+      "earn": [
+        { "id": "base-3x", "label": "3X: 3 RP per Rs 200", "priority": 0, "isBase": true, "match": {},
+          "pointsPer": 3, "perINR": 200, "creditedTo": "points", "sourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/FIRST-Wealth-Credit-Card-Communication-May-26.pdf",
+          "note": "Everything not listed below, per Rs 200 since 18 Jan 2026." },
+        { "id": "accelerated-10x", "label": "10X dining and travel: 10 RP per Rs 200", "priority": 10, "match": { "categories": ["dining", "travel"] },
+          "pointsPer": 10, "perINR": 200, "creditedTo": "points", "sourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/FIRST-Wealth-Credit-Card-Communication-May-26.pdf",
+          "note": "From the first transaction, from 18 Jun 2026. Railway bookings earn 1X but are categorised as travel here: mark them utilities or other." },
+        { "id": "accelerated-10x-international", "label": "10X international: 10 RP per Rs 200", "priority": 10, "match": { "international": true },
+          "pointsPer": 10, "perINR": 200, "creditedTo": "points", "sourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/FIRST-Wealth-Credit-Card-Communication-May-26.pdf" },
+        { "id": "low-1x", "label": "1X insurance and utilities: 1 RP per Rs 200", "priority": 5, "match": { "categories": ["insurance", "utilities"] },
+          "pointsPer": 1, "perINR": 200, "creditedTo": "points", "sourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/FIRST-Wealth-Credit-Card-Communication-May-26.pdf",
+          "note": "Railways and FASTag also earn 1X; they have no category of their own." },
+        { "id": "upi-1x", "label": "UPI 1X: 1 RP per Rs 200", "priority": 6, "match": { "channels": ["upi-scan", "upi-online"] },
+          "pointsPer": 1, "perINR": 200, "creditedTo": "points", "sourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/credit-card/FIRST-Wealth-Credit-Card-Communication-May-26.pdf",
+          "note": "UPI earns 1X up to Rs 2,000 per transaction and 3X above it; a rule cannot carry an upper amount, so UPI is valued at 1X." }
+      ],
+      "exclusions": ["fuel", "emi", "cash"],
+      "cardCaps": [],
+      "milestones": [],
+      "fees": [
+        { "id": "utility-fee", "label": "1% on utility spend above Rs 20,000 a cycle", "match": { "categories": ["utilities"] }, "percent": 1, "gstOnFee": true,
+          "monthlyThresholdINR": 20000, "sourceUrl": "https://www.idfcfirst.bank.in/content/dam/idfcfirstbank/pdf/Key_Fact_Statement_Document.pdf", "note": "Charged on utility spend above Rs 20,000 per statement cycle; GST at 18% applies to card fees by law." },
+        { "id": "third-party-service-fee", "label": "Service fee on fuel, utility, education and rent via third-party apps",
+          "match": { "categories": ["fuel", "utilities", "education", "rent"], "paidVia": ["airtel-thanks", "amazon-pay", "upi"] },
+          "percent": null, "gstOnFee": true, "note": "Printed on statements; the rate is not stated." }
+      ],
+      "notes": [
+        "Points are earned only on spend up to the credit limit in a cycle (not modelled).",
+        "Missing a cycle's minimum due forfeits that cycle's points.",
+        "Points earned from the July 2026 cycle expire after 24 months."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "kiwi-neon",
+      "issuer": "YES Bank",
+      "product": "Kiwi (YES Bank Klick RuPay credit card, Neon)",
+      "network": "rupay",
+      "rewardCurrency": "cashback",
+      "pointValue": null,
+      "effectiveFrom": null,
+      "verifiedOn": null,
+      "status": "unverified",
+      "creditLagDays": null,
+      "sources": [
+        { "url": "https://gokiwi.in/rewards-policy_v2", "title": "Kiwi rewards policy", "checkedOn": "2026-11-15" },
+        { "url": "https://gokiwi.in/neon/neon2/", "title": "Kiwi Neon", "checkedOn": "2026-11-15" },
+        { "url": "https://gokiwi.in/helpcenter/rewards/6d1/", "title": "Kiwi help centre: rewards", "checkedOn": "2026-11-15" },
+        { "url": "https://www.yes.bank.in/sites/web/content/published/api/v1.1/assets/CONTAA57595B2EF245259C4C623B1F7D33B3/native/ybl_mitc_pdf.pdf?download=false", "title": "YES Bank credit cards most important terms and conditions", "checkedOn": "2026-11-15" }
+      ],
+      "earn": [
+        { "id": "upi-scan", "label": "UPI scan and pay 2%", "priority": 10, "match": { "channels": ["upi-scan"] }, "rate": 0.02,
+          "creditedTo": "partner-wallet", "sourceUrl": "https://gokiwi.in/rewards-policy_v2", "note": "Neon rate; credited in the Kiwi app." },
+        { "id": "upi-online", "label": "Online 0.5%", "priority": 10, "match": { "channels": ["upi-online", "online"] }, "rate": 0.005,
+          "creditedTo": "partner-wallet", "sourceUrl": "https://gokiwi.in/rewards-policy_v2" }
+      ],
+      "exclusions": ["government", "utilities", "telecom", "fuel", "insurance", "rent", "wallet", "education", "jewellery"],
+      "cardCaps": [ { "period": "month", "kind": "percentOfLimit", "percent": 1, "perMerchant": false,
+                      "note": "1% of the credit limit per month; milestone cashback is outside the cap.", "sourceUrl": "https://gokiwi.in/rewards-policy_v2" } ],
+      "milestones": [
+        { "id": "boost-3", "label": "Top-up to 3% at Rs 50,000", "period": "card-year", "thresholdINR": 50000,
+          "reward": { "kind": "rate-boost", "rate": 0.03 }, "sourceUrl": "https://gokiwi.in/rewards-policy_v2",
+          "note": "3% in all on the membership year's eligible spend, net of Neon cashback already earned; paid on the last day of the following month." },
+        { "id": "boost-4", "label": "Top-up to 4% at Rs 1 lakh", "period": "card-year", "thresholdINR": 100000,
+          "reward": { "kind": "rate-boost", "rate": 0.04 }, "sourceUrl": "https://gokiwi.in/rewards-policy_v2",
+          "note": "4% in all on the membership year's eligible spend, net of cashback already earned." },
+        { "id": "boost-5", "label": "Top-up to 5% at Rs 1.5 lakh", "period": "card-year", "thresholdINR": 150000,
+          "reward": { "kind": "rate-boost", "rate": 0.05 }, "sourceUrl": "https://gokiwi.in/rewards-policy_v2",
+          "note": "5% in all on the membership year's eligible spend, net of cashback already earned." }
+      ],
+      "fees": [
+        { "id": "utility-fee", "label": "1% + GST on utility spend above Rs 25,000", "match": { "categories": ["utilities"] }, "percent": 1, "gstOnFee": true,
+          "monthlyThresholdINR": 25000, "sourceUrl": "https://www.yes.bank.in/sites/web/content/published/api/v1.1/assets/CONTAA57595B2EF245259C4C623B1F7D33B3/native/ybl_mitc_pdf.pdf?download=false", "note": "YES Bank charges it when the previous month's utility spend was above Rs 25,000." }
+      ],
+      "notes": [
+        "Neon costs Rs 999 + tax a year. Milestones run on the membership year: set the card's anniversary.",
+        "Cashback is earned only in multiples of Rs 100 per transaction from 1 Jun 2025 (not modelled).",
+        "Rewards are Kiwis at Rs 0.25 each (at least 500 to redeem); the rates above are their rupee value.",
+        "Exclusions follow the merchant codes: government, utilities (4812-4900, telecom included), fuel (5541/5542), insurance (6300/6381), rent (6513) and wallet (6540); YES lists Klick as earning nothing on insurance, education, railways, tolls, ferry and jewellery.",
+        "YES Bank statements print 0 points: cashback is only visible in the Kiwi app, so credited-vs-expected cannot be checked from statements.",
+        "Earning on in-store card spends is not stated."
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "sbi-debit",
+      "issuer": "State Bank of India",
+      "product": "SBI debit card",
+      "network": "unknown",
+      "rewardCurrency": "cashback",
+      "status": "unverified",
+      "earn": [],
+      "notes": ["Debit card used to pay card bills; no earn rules."]
+    },
+    {
+      "schemaVersion": 1,
+      "productKey": "indusind-debit",
+      "issuer": "IndusInd Bank",
+      "product": "IndusInd debit card",
+      "network": "unknown",
+      "rewardCurrency": "cashback",
+      "status": "unverified",
+      "earn": [],
+      "notes": ["Debit card used to pay card bills; no earn rules."]
+    }
+  ]
+}

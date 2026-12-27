@@ -1,0 +1,78 @@
+# Build output
+.DS_Store
+.build/
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.ipa
+*.xcarchive
+__pycache__/
+*.pyc
+
+# Your own data never goes into this repository. It lives in a profile folder outside it (README,
+# "Where your data lives"). These rules are the first guard; scripts/public-tree-check.sh is the second
+# and also fails on a file that was added with `git add -f`.
+PersonalDocuments/
+PersonalResume/
+Private/
+
+# Seeds: a plan, cards, a resume or a site plan of yours.
+PersonalPlan.json
+CardsPersonal.json
+PersonalResume*
+PropertyPlan.jpg
+plan.json
+cards.json
+
+# Walkthrough videos and documents. The demo clip is already tracked; nothing else of these kinds is.
+*.mp4
+*.mov
+*.m4v
+*.pdf
+!**/Resources/DemoWalkthrough.mp4
+
+# Profiles and build identity. `Hub.local.json` is your bundle id and team; the other names are the files
+# of a profile folder, in case one is copied in here.
+Hub.local.json
+profile.json
+build.json
+public-tree.json
+connection.json
+*.mobileprovision
+*.provisionprofile
+*.p12
+*.p8
+*.pfx
+*.pem
+*.cer
+*.key
+.env*
+*token*.json
+
+# Backups saved from the phone.
+*.hubbackup
+
+# Bank statements. The exceptions are the fictional fixtures written by scripts/make_statement_fixture.py,
+# scripts/make_loan_statement_fixture.py and scripts/make_tax_import_fixture.py.
+*statement*.xlsx
+!Core/Tests/HubCoreTests/Fixtures/ExampleSavingsStatement.xlsx
+!Core/Tests/HubCoreTests/Fixtures/ExampleLoanStatement.xlsx
+!Core/Tests/HubCoreTests/Fixtures/ExampleTaxBankStatement.xlsx
+
+# The template profile is invented data that ships with the repository, so the names above are allowed there.
+!template/**/PersonalPlan.json
+!template/**/CardsPersonal.json
+!template/**/profile.json
+!template/**/build.json
+!template/**/public-tree.json
+!template/**/connection.json
+
+# A build with a private identity (scripts/generate_project.py).
+*-local.xcodeproj/
+.hub-local/
+
+# Invented files that are meant to be tracked.
+!**/Resources/DemoResume.pdf
+!template/**/Sample*.pdf
+!template/**/resume/resume.pdf

@@ -1,0 +1,59 @@
+{
+  "maskTerms" : [
+
+  ],
+  "profiles" : [
+    {
+      "acceptedSpendTypes" : [
+
+      ],
+      "active" : true,
+      "chasingMilestoneIds" : [
+
+      ],
+      "creditLimitINR" : 100000,
+      "datesEstimated" : true,
+      "dueOffsetDays" : 20,
+      "hasStoredPassword" : false,
+      "id" : "sample-everyday",
+      "isDebit" : false,
+      "issuer" : "Sample Bank",
+      "last4" : "0000",
+      "network" : "visa",
+      "nickname" : "Everyday card",
+      "plannedBills" : [
+
+      ],
+      "productKey" : "sample-everyday",
+      "statementDay" : 5
+    },
+    {
+      "acceptedSpendTypes" : [
+
+      ],
+      "active" : true,
+      "chasingMilestoneIds" : [
+
+      ],
+      "creditLimitINR" : 200000,
+      "datesEstimated" : true,
+      "dueOffsetDays" : 20,
+      "hasStoredPassword" : false,
+      "id" : "sample-travel",
+      "isDebit" : false,
+      "issuer" : "Example Bank",
+      "last4" : "1111",
+      "network" : "mastercard",
+      "nickname" : "Travel card",
+      "plannedBills" : [
+
+      ],
+      "productKey" : "sample-travel",
+      "statementDay" : 18
+    }
+  ],
+  "schemaVersion" : 1,
+  "transactions" : [
+
+  ]
+}

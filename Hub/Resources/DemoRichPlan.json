@@ -1,0 +1,2334 @@
+{
+ "schemaVersion": 2,
+ "title": "Home Purchase · Fictional demo",
+ "asOf": "2026-09-01",
+ "propertyName": "Fictional villa 7",
+ "propertyAddress": "7 Example Lane, Sample Nagar (fictional)",
+ "mapURL": "https://maps.apple.com/",
+ "meetingDate": "2026-10-02",
+ "advertisedPlotSqFt": 1000,
+ "approvedPlotSqM": 90,
+ "inputs": {
+  "price": 11500000,
+  "requestedLoan": 8000000,
+  "annualRate": 8.4,
+  "years": 20,
+  "bankAcceptedCost": null,
+  "bankValuation": null,
+  "sanctionedLoan": null,
+  "stampValue": 11500000,
+  "stampDuty": 862500,
+  "registrationFee": 345000,
+  "gst": null,
+  "otherFees": 40000,
+  "mortgageCharges": null,
+  "renovationBudget": null,
+  "renovationLoan": null,
+  "renovationRate": null,
+  "renovationYears": null,
+  "alreadyPaid": 200000,
+  "tokenRequested": 200000,
+  "sellerResident": null,
+  "registeredAgreement": false,
+  "isPromoterSale": null,
+  "bankCash": 650000,
+  "emergencyReserve": 450000,
+  "operatingReserve": 150000,
+  "cardDues": 38000,
+  "taxReserve": null,
+  "otherCommitted": null,
+  "confirmedAdditionalCash": 0,
+  "confirmedNetRedemptions": 0,
+  "monthlyNetIncome": 190000,
+  "monthlySpending": 72000,
+  "otherMonthlyEMIs": 0,
+  "monthlySIPs": 25000,
+  "expectedMonthlySurplus": null,
+  "closingDate": "2027-01-29",
+  "offsetBalance": 0,
+  "offsetRate": 9,
+  "alternativeAfterTaxYield": 0,
+  "annualOffsetFees": 0,
+  "inputNotes": "Fictional amounts for the demo seed. GST and mortgage charges are left unknown on purpose."
+ },
+ "banks": [
+  {
+   "id": "demo-bank-a",
+   "name": "Example Bank A",
+   "product": "Home loan, floating",
+   "rate": 8.4,
+   "offsetRate": null,
+   "quotedOn": "2026-11-07",
+   "status": "Provider snapshot",
+   "servicing": "Branch in Sample Nagar",
+   "structure": "Plot and construction in stages",
+   "costs": "0.5% processing, capped",
+   "questions": [
+    "Is the rate linked to an external benchmark?"
+   ],
+   "sourceURLs": [
+    "https://example.com/bank-a"
+   ],
+   "notes": "Fictional quote."
+  },
+  {
+   "id": "demo-bank-b",
+   "name": "Example Bank B",
+   "product": "Home loan with offset",
+   "rate": 8.75,
+   "offsetRate": 8.75,
+   "quotedOn": "2026-11-12",
+   "status": "Reported",
+   "servicing": "Online",
+   "structure": "Single disbursal",
+   "costs": "Flat fee",
+   "questions": [],
+   "sourceURLs": [],
+   "notes": "Fictional quote; offset account available."
+  }
+ ],
+ "evidence": [
+  {
+   "id": "demo-ev-title",
+   "title": "Title search report",
+   "summary": "Fictional: 30-year chain reviewed, no encumbrance shown.",
+   "status": "Document verified",
+   "asOf": "2026-11-04",
+   "source": "Fictional advocate",
+   "url": null,
+   "important": true
+  },
+  {
+   "id": "demo-ev-map",
+   "title": "Approved layout plan",
+   "summary": "Fictional: plot 7 matches the approved layout.",
+   "status": "Reported",
+   "asOf": "2026-10-27",
+   "source": "Fictional builder",
+   "url": null,
+   "important": false
+  },
+  {
+   "id": "demo-ev-rate",
+   "title": "Guideline value",
+   "summary": "Fictional: rate per sq m still to be confirmed.",
+   "status": "Pending",
+   "asOf": "2026-11-14",
+   "source": "To confirm",
+   "url": null,
+   "important": true
+  }
+ ],
+ "holdings": [
+  {
+   "id": "demo-hold-fund",
+   "name": "Example index fund",
+   "value": 820000,
+   "invested": 700000,
+   "asOf": "2026-11-01",
+   "status": "Provider snapshot",
+   "source": "Fictional fund statement",
+   "note": "Long-term; not for the purchase.",
+   "access": "anytime",
+   "plannedUse": "Sell 1 Apr, goes to the loan"
+  },
+  {
+   "id": "demo-hold-fd",
+   "name": "Example fixed deposit",
+   "value": 500000,
+   "invested": 480000,
+   "asOf": "2026-11-01",
+   "status": "Provider snapshot",
+   "source": "Fictional bank statement",
+   "note": "",
+   "access": "locked",
+   "availableOn": "2027-05-31"
+  },
+  {
+   "id": "demo-hold-pf",
+   "name": "Example provident fund",
+   "value": 640000,
+   "asOf": "2026-08-28",
+   "status": "Document verified",
+   "source": "Fictional passbook",
+   "note": "",
+   "access": "locked"
+  },
+  {
+   "id": "demo-hold-gold",
+   "name": "Example gold bond",
+   "value": 150000,
+   "asOf": "2026-11-01",
+   "status": "Reported",
+   "source": "Fictional note",
+   "note": ""
+  }
+ ],
+ "lots": [
+  {
+   "id": "demo-lot-1",
+   "instrument": "Example index fund",
+   "folio": "DEMO-001",
+   "acquiredOn": "2024-12-16",
+   "units": 1200,
+   "unitCost": 250,
+   "taxClass": "Equity / equity-oriented fund",
+   "exitLoadPercent": 0,
+   "exitLoadDays": 0,
+   "sttPercent": 0.001
+  },
+  {
+   "id": "demo-lot-2",
+   "instrument": "Example index fund",
+   "folio": "DEMO-001",
+   "acquiredOn": "2026-04-30",
+   "units": 900,
+   "unitCost": 330,
+   "taxClass": "Equity / equity-oriented fund",
+   "exitLoadPercent": 1,
+   "exitLoadDays": 365,
+   "sttPercent": 0.001
+  }
+ ],
+ "tasks": [
+  {
+   "id": "example-task",
+   "stage": "meeting",
+   "title": "Import your private plan",
+   "detail": "Evidence → Import plan. Review the confirmation; existing edits are backed up locally. Keep personal exports private.",
+   "required": true,
+   "complete": false,
+   "dueDate": "",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-docs",
+   "stage": "meeting",
+   "title": "Collect the fictional document set",
+   "detail": "Sale deed chain, layout approval, tax receipts.",
+   "required": true,
+   "complete": true,
+   "dueDate": "2026-10-27",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-title",
+   "stage": "Title & inspection",
+   "title": "Advocate's title opinion",
+   "detail": "Fictional: report received.",
+   "required": true,
+   "complete": true,
+   "dueDate": "2026-11-04",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-inspect",
+   "stage": "Title & inspection",
+   "title": "Structural inspection",
+   "detail": "Fictional engineer visit.",
+   "required": true,
+   "complete": true,
+   "dueDate": "2026-11-22",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-agree",
+   "stage": "Sale agreement",
+   "title": "Draft agreement with refund clause",
+   "detail": "Fictional: refund if the loan is not sanctioned.",
+   "required": true,
+   "complete": true,
+   "dueDate": "2026-12-04",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-sanction",
+   "stage": "Loan sanction",
+   "title": "Sanction letter from Example Bank A",
+   "detail": "Fictional.",
+   "required": true,
+   "complete": true,
+   "dueDate": "2026-12-26",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-mutation",
+   "stage": "After purchase",
+   "title": "Apply for the property tax mutation",
+   "detail": "Fictional: municipal office, with a copy of the registered deed.",
+   "required": true,
+   "complete": false,
+   "dueDate": "2026-11-13",
+   "notes": "",
+   "link": {
+    "title": "Check the case status",
+    "url": "https://example.com/case-status",
+    "note": "Fictional case DEMO-0042/2026"
+   },
+   "liveCheck": {
+    "kind": "mpRCMSApplicationStatus",
+    "reference": "DEMO-APP-0042",
+    "lastResult": {
+     "checkedAt": "2026-11-14T05:30:00Z",
+     "status": "InProces",
+     "caseNumber": "DEMO-0042/2026",
+     "court": "Fictional revenue court, Example tehsil",
+     "filedOn": "2026-11-06"
+    }
+   }
+  },
+  {
+   "id": "demo-task-land",
+   "stage": "After purchase",
+   "title": "Check the land record shows your name",
+   "detail": "Fictional: the land records portal lists the plot's owners; the name should appear after the mutation.",
+   "required": true,
+   "complete": false,
+   "dueDate": "2026-11-28",
+   "notes": "",
+   "liveCheck": {
+    "kind": "mpBhulekhOwnerRecord",
+    "reference": "123/4",
+    "landRecord": {
+     "villageID": 900001,
+     "place": "Fictional village, Example tehsil",
+     "surveys": [
+      {
+       "surveyNo": "123/4"
+      }
+     ],
+     "lookFor": [
+      "Test Person Example"
+     ]
+    },
+    "lastResult": {
+     "checkedAt": "2026-11-14T05:30:00Z",
+     "status": "notListed",
+     "ownerListed": false,
+     "ownerCount": 3,
+     "area": "0.0917",
+     "landUse": "Agriculture",
+     "recordDigest": "00112233445566ff"
+    }
+   }
+  },
+  {
+   "id": "demo-task-bills",
+   "stage": "Funds & payments",
+   "title": "Send the slab bills to the bank",
+   "detail": "Fictional: the bank asks for bills before the next draw.",
+   "required": true,
+   "complete": false,
+   "dueDate": "2026-11-25",
+   "notes": "",
+   "reminderID": "DEMO-REMINDER-0001"
+  },
+  {
+   "id": "demo-task-insure",
+   "stage": "After purchase",
+   "title": "Insure the house under construction",
+   "detail": "Fictional: a builder's all-risk cover or a home policy.",
+   "required": false,
+   "complete": false,
+   "dueDate": "2026-12-11",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-inspect-final",
+   "stage": "Possession & repairs",
+   "title": "Book the possession inspection",
+   "detail": "Fictional: an engineer walks the house before the keys.",
+   "required": true,
+   "complete": false,
+   "dueDate": "2027-06-22",
+   "notes": ""
+  },
+  {
+   "id": "demo-task-old-offer",
+   "stage": "Sale agreement",
+   "title": "Compare the second offer",
+   "detail": "Fictional: no longer applies after registration.",
+   "required": false,
+   "complete": false,
+   "dueDate": "",
+   "notes": "",
+   "retired": true
+  }
+ ],
+ "snags": [
+  {
+   "id": "demo-snag-1",
+   "room": "Kitchen",
+   "issue": "Fictional: tap leaks at the joint",
+   "agreedFix": "Replace the cartridge",
+   "responsible": "Fictional builder",
+   "dueDate": "2026-12-16",
+   "status": "Builder agreed",
+   "notes": "",
+   "photoNames": []
+  },
+  {
+   "id": "demo-snag-2",
+   "room": "Bedroom 2",
+   "issue": "Fictional: hairline crack above the window",
+   "agreedFix": "",
+   "responsible": "",
+   "dueDate": "",
+   "status": "Open",
+   "notes": "Ask the engineer.",
+   "photoNames": []
+  }
+ ],
+ "furniture": [
+  {
+   "id": "demo-furn-1",
+   "name": "Modular kitchen",
+   "disposition": "Included",
+   "condition": "Good",
+   "agreedValue": 150000,
+   "confirmed": true,
+   "notes": null
+  },
+  {
+   "id": "demo-furn-2",
+   "name": "Wardrobes (2)",
+   "disposition": "To confirm",
+   "condition": "Inspect",
+   "agreedValue": null,
+   "confirmed": false,
+   "notes": "Fictional."
+  }
+ ],
+ "payments": [
+  {
+   "id": "demo-pay-token",
+   "title": "Token",
+   "date": "2026-10-19",
+   "grossAmount": 200000,
+   "tdsWithheld": 0,
+   "paid": true,
+   "receipt": "Fictional receipt 001",
+   "note": ""
+  },
+  {
+   "id": "demo-pay-agreement",
+   "title": "On agreement",
+   "date": "2026-10-23",
+   "grossAmount": 1300000,
+   "tdsWithheld": 13000,
+   "paid": true,
+   "receipt": "Fictional receipt 002",
+   "note": "Fictional."
+  },
+  {
+   "id": "demo-pay-registration",
+   "title": "On registration",
+   "date": "2026-10-29",
+   "grossAmount": 4500000,
+   "tdsWithheld": 45000,
+   "paid": true,
+   "receipt": "Fictional receipt 003",
+   "note": "Fictional; mostly the loan."
+  },
+  {
+   "id": "demo-pay-stage-1",
+   "title": "Construction: foundation",
+   "date": "2026-10-30",
+   "grossAmount": 600000,
+   "tdsWithheld": 0,
+   "paid": true,
+   "receipt": "Fictional builder receipt 01",
+   "note": "Fictional."
+  },
+  {
+   "id": "demo-pay-stage-2",
+   "title": "Construction: ground floor slab",
+   "date": "2026-12-06",
+   "grossAmount": 480000,
+   "tdsWithheld": 0,
+   "paid": false,
+   "receipt": "",
+   "note": "Fictional; due when the slab is cast."
+  }
+ ],
+ "meetingPreparation": {
+  "referenceBrief": [
+   {
+    "id": "example-meeting-reference",
+    "title": "Example discussion checklist",
+    "summary": "Ask for the current documents and record which points remain unverified.",
+    "asOf": "2026-09-01",
+    "status": "Scenario",
+    "source": "Demonstration plan",
+    "url": null
+   }
+  ],
+  "lenderRouteNotes": [],
+  "liquidityTokenGuidance": [],
+  "agreementAnnexureDraft": [],
+  "outcome": "",
+  "nextAction": "",
+  "recommendedSnags": []
+ },
+ "meetingNotes": "Fictional: the seller agreed the price in writing and to leave the kitchen fittings.",
+ "negotiationTarget": 11200000,
+ "maximumOffer": 11800000,
+ "selectedBankID": "",
+ "generalNotes": "Fictional demonstration data for screenshots. Not a real plan.",
+ "financeWorkspace": {
+  "bankCash": 500000,
+  "asOf": "2026-11-01",
+  "sourceNote": "Fictional example snapshot.",
+  "cards": [
+   {
+    "id": "demo-card-a",
+    "name": "Example Rewards card",
+    "outstanding": 24000,
+    "dueDate": "2026-11-25",
+    "note": "Fictional."
+   },
+   {
+    "id": "demo-card-b",
+    "name": "Example Travel card",
+    "outstanding": 14000,
+    "dueDate": "2026-12-07",
+    "note": "Fictional."
+   }
+  ],
+  "repayment": {
+   "jobSwitchDelayMonths": 6,
+   "incrementAllocationPercent": 100,
+   "isSanctioned": false,
+   "principal": 8000000,
+   "annualRate": 8.5,
+   "termMonths": 240,
+   "firstPaymentDate": "2026-12-31",
+   "monthlyExtra": 10000,
+   "baselineNetIncome": 150000,
+   "targetNetIncome": 190000,
+   "debtFreeGoal": "2035-12",
+   "jobSwitchMonth": "2027-06"
+  },
+  "roadmap": {
+   "asOf": "2026-11-01",
+   "title": "Money roadmap",
+   "openingBalance": {
+    "amount": 500000,
+    "asOf": "2026-11-01",
+    "source": "Fictional example account"
+   },
+   "reserveFloor": 200000,
+   "reserveNote": "Example floor: three months of costs",
+   "assumptions": [
+    {
+     "id": "a-salary",
+     "text": "Example salary arrives on the second-last working day.",
+     "status": "confirmed",
+     "source": "Fictional payslip",
+     "title": "Salary arrives late in the month"
+    },
+    {
+     "id": "a-tax",
+     "text": "Example advance tax amount is not yet computed.",
+     "status": "toConfirm",
+     "source": "To confirm with an adviser",
+     "title": "Advance tax not yet worked out"
+    }
+   ],
+   "events": [
+    {
+     "id": "e-premium",
+     "date": "2026-11-03",
+     "title": "Example insurance premium",
+     "kind": "insurance",
+     "direction": "outflow",
+     "amount": 10000,
+     "status": "planned",
+     "source": "Fictional policy",
+     "remind": false
+    },
+    {
+     "id": "e-emi-nov",
+     "date": "2026-11-10",
+     "title": "Example loan EMI",
+     "kind": "emi",
+     "direction": "outflow",
+     "time": "09:30",
+     "amount": 42000,
+     "status": "planned",
+     "source": "Fictional loan terms",
+     "remind": true
+    },
+    {
+     "id": "e-salary-nov",
+     "date": "2026-11-27",
+     "title": "Example salary",
+     "kind": "salary",
+     "direction": "inflow",
+     "amount": 100000,
+     "status": "planned",
+     "source": "Fictional payslip",
+     "remind": false
+    },
+    {
+     "id": "e-tax-dec",
+     "date": "2026-12-15",
+     "title": "Example advance tax",
+     "kind": "tax",
+     "direction": "outflow",
+     "status": "toConfirm",
+     "note": "Amount not computed yet",
+     "remind": true
+    },
+    {
+     "id": "e-emi-dec",
+     "date": "2026-12-10",
+     "title": "Example loan EMI",
+     "kind": "emi",
+     "direction": "outflow",
+     "time": "09:30",
+     "amount": 42000,
+     "status": "planned",
+     "remind": true
+    },
+    {
+     "id": "e-build-dec",
+     "date": "2026-12-20",
+     "title": "Example construction stage",
+     "kind": "construction",
+     "direction": "outflow",
+     "amount": 400000,
+     "status": "toConfirm",
+     "source": "Fictional agreement",
+     "remind": true
+    },
+    {
+     "id": "e-salary-dec",
+     "date": "2026-12-29",
+     "title": "Example salary",
+     "kind": "salary",
+     "direction": "inflow",
+     "amount": 100000,
+     "status": "planned",
+     "remind": false
+    },
+    {
+     "id": "e-emi-jan",
+     "date": "2027-01-10",
+     "title": "Example loan EMI",
+     "kind": "emi",
+     "direction": "outflow",
+     "time": "09:30",
+     "amount": 42000,
+     "status": "planned",
+     "remind": true
+    },
+    {
+     "id": "e-review-jan",
+     "date": "2027-01-15",
+     "title": "Example quarterly money review",
+     "kind": "review",
+     "direction": "neutral",
+     "status": "planned",
+     "remind": false
+    },
+    {
+     "id": "e-salary-jan",
+     "date": "2027-01-28",
+     "title": "Example salary",
+     "kind": "salary",
+     "direction": "inflow",
+     "amount": 100000,
+     "status": "planned",
+     "remind": false
+    },
+    {
+     "id": "adv-tax-mar",
+     "date": "2027-03-15",
+     "title": "Pay the advance tax balance",
+     "kind": "tax",
+     "direction": "outflow",
+     "amount": 30000,
+     "status": "toConfirm",
+     "source": "Fictional estimate",
+     "remind": true,
+     "action": {
+      "why": "Paying by the date avoids interest on an example shortfall.",
+      "steps": [
+       "Open the example tax portal",
+       "Pay as advance tax",
+       "Upload the receipt under Tax"
+      ],
+      "link": "hub://tax"
+     }
+    },
+    {
+     "id": "demo-tax-proofs",
+     "date": "2026-12-20",
+     "title": "Example: send investment proofs to payroll",
+     "kind": "tax",
+     "direction": "neutral",
+     "status": "planned",
+     "source": "Fictional note",
+     "note": "Fictional demo entry.",
+     "remind": false
+    },
+    {
+     "id": "demo-prepay-0",
+     "date": "2026-11-11",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 25000,
+     "status": "done",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-1",
+     "date": "2027-06-04",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 300000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-2",
+     "date": "2027-01-05",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-3",
+     "date": "2027-02-04",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-4",
+     "date": "2027-03-06",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-5",
+     "date": "2027-04-05",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-6",
+     "date": "2027-05-05",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-7",
+     "date": "2027-06-04",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-8",
+     "date": "2027-07-04",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-9",
+     "date": "2027-08-03",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-10",
+     "date": "2027-09-02",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-11",
+     "date": "2027-10-02",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-12",
+     "date": "2027-11-01",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-13",
+     "date": "2027-12-01",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-14",
+     "date": "2027-12-31",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-15",
+     "date": "2028-01-30",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-16",
+     "date": "2028-02-29",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-17",
+     "date": "2028-03-30",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-18",
+     "date": "2028-04-29",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-19",
+     "date": "2028-05-29",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-20",
+     "date": "2028-06-28",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-21",
+     "date": "2028-07-28",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-22",
+     "date": "2028-08-27",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-23",
+     "date": "2028-09-26",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-24",
+     "date": "2028-10-26",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "demo-prepay-25",
+     "date": "2028-11-25",
+     "title": "Loan prepayment",
+     "kind": "prepayment",
+     "direction": "outflow",
+     "amount": 20000,
+     "status": "planned",
+     "source": "Fictional plan"
+    },
+    {
+     "id": "do-epf",
+     "date": "2026-11-11",
+     "title": "Opt into the provident fund at work",
+     "kind": "deadline",
+     "direction": "neutral",
+     "status": "planned",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Your employer adds an example ₹1,800 a month that you lose by staying out.",
+      "steps": [
+       "Open the example payroll portal",
+       "Choose Provident fund and opt in",
+       "Save the acknowledgement"
+      ],
+      "link": "https://example.com/payroll"
+     }
+    },
+    {
+     "id": "do-deposit",
+     "date": "2026-11-17",
+     "title": "Check the fixed deposit will not renew",
+     "kind": "deadline",
+     "direction": "neutral",
+     "status": "toConfirm",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Keeps an example ₹2,00,000 free for the construction stage.",
+      "steps": [
+       "Open the deposit in the bank app",
+       "Set maturity to credit the savings account"
+      ]
+     }
+    },
+    {
+     "id": "do-sips",
+     "date": "2026-11-20",
+     "title": "Pause three monthly fund investments",
+     "kind": "deadline",
+     "direction": "neutral",
+     "status": "planned",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Keeps an example ₹25,000 a month in the bank for three months.",
+      "steps": [
+       "Pause each of the three investments for three months",
+       "Note the month they restart"
+      ]
+     }
+    },
+    {
+     "id": "do-cover",
+     "date": "2026-11-22",
+     "title": "Buy term and health cover",
+     "kind": "deadline",
+     "direction": "outflow",
+     "status": "planned",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Protects the household if income stops while the loan runs.",
+      "steps": [
+       "Compare two quotes for each",
+       "Declare health history in full",
+       "Pay the first premium"
+      ]
+     },
+     "amount": 32000
+    },
+    {
+     "id": "do-interest",
+     "date": "2026-11-29",
+     "title": "Pay two months of loan interest by hand",
+     "kind": "deadline",
+     "direction": "outflow",
+     "status": "planned",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Stops unpaid interest being added to an example loan.",
+      "steps": [
+       "Open the loan account",
+       "Pay the interest shown for both months"
+      ],
+      "link": "hub://repayment"
+     },
+     "amount": 9800
+    },
+    {
+     "id": "do-losses",
+     "date": "2026-12-20",
+     "title": "Book two losses before the tax year ends",
+     "kind": "deadline",
+     "direction": "neutral",
+     "status": "planned",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Sets an example ₹40,000 of losses against this year's gains.",
+      "steps": [
+       "Open the holdings",
+       "Sell the two holdings showing a loss",
+       "Keep the contract notes"
+      ],
+      "link": "hub://tax"
+     }
+    },
+    {
+     "id": "do-statement",
+     "date": "2026-11-04",
+     "title": "Download last year's tax statement",
+     "kind": "deadline",
+     "direction": "neutral",
+     "status": "done",
+     "source": "Fictional adviser note",
+     "remind": false,
+     "action": {
+      "why": "Needed to check what has already been taxed.",
+      "steps": [
+       "Sign in to the example tax portal",
+       "Download the statement"
+      ]
+     }
+    }
+   ]
+  },
+  "heldMoney": [
+   {
+    "id": "held-1",
+    "person": "Example Relative",
+    "accountLabel": "Example savings",
+    "accountLast4": "0042",
+    "principal": 200000,
+    "heldFrom": "2026-09-02",
+    "taxRatePercent": 31.2,
+    "rateTables": [
+     {
+      "effectiveFrom": "2025-10-12",
+      "slabs": [
+       {
+        "upTo": 100000,
+        "ratePercent": 3.0
+       },
+       {
+        "ratePercent": 3.5
+       }
+      ]
+     }
+    ],
+    "payments": [],
+    "statement": {
+     "importedOn": "2026-11-13",
+     "periodFrom": "2026-09-02",
+     "periodTo": "2026-11-12",
+     "accountLast4": "0042",
+     "balances": [
+      {
+       "date": "2026-09-02",
+       "balance": 350000
+      },
+      {
+       "date": "2026-09-27",
+       "balance": 420000
+      },
+      {
+       "date": "2026-10-17",
+       "balance": 310000
+      },
+      {
+       "date": "2026-11-04",
+       "balance": 380000
+      }
+     ],
+     "interestCredits": []
+    },
+    "note": "Fictional demo entry."
+   }
+  ],
+  "taxYear": {
+   "year": "2026-27",
+   "regime": "new",
+   "salary": {
+    "taxableIncome": 2400000,
+    "taxForYear": 312000,
+    "taxCutToDate": 208000,
+    "asOfMonth": "2026-11",
+    "source": {
+     "kind": "document:payrollStatement",
+     "importedOn": "2026-12-01"
+    }
+   },
+   "payslips": [],
+   "lines": [
+    {
+     "id": "bank:example:4321:savingsInterest",
+     "kind": "savingsInterest",
+     "label": "Example Bank savings ending 4321",
+     "entries": [
+      {
+       "date": "2026-06-30",
+       "amount": 6000
+      },
+      {
+       "date": "2026-09-30",
+       "amount": 7000
+      }
+     ],
+     "source": {
+      "kind": "document:bankStatement",
+      "importedOn": "2026-12-01"
+     },
+     "through": "2026-11-30",
+     "expectedMore": 9000
+    },
+    {
+     "id": "bank:example:deposit",
+     "kind": "depositInterest",
+     "label": "Example Bank fixed deposit",
+     "entries": [
+      {
+       "date": "2026-09-30",
+       "amount": 40000
+      }
+     ],
+     "source": {
+      "kind": "document:bankStatement",
+      "importedOn": "2026-12-01"
+     },
+     "expectedMore": 20000
+    },
+    {
+     "id": "ais:dividend:example",
+     "kind": "dividend",
+     "label": "Example Company Limited",
+     "entries": [
+      {
+       "date": "2026-08-12",
+       "amount": 12000
+      }
+     ],
+     "source": {
+      "kind": "document:annualInformationStatement",
+      "importedOn": "2026-12-01"
+     }
+    },
+    {
+     "id": "broker:example:short",
+     "kind": "equityShortTerm",
+     "label": "Example Broker, sold within a year",
+     "entries": [
+      {
+       "date": "2026-11-30",
+       "amount": 30000
+      }
+     ],
+     "source": {
+      "kind": "document:brokerGains",
+      "importedOn": "2026-12-01"
+     }
+    },
+    {
+     "id": "broker:example:long",
+     "kind": "equityLongTerm",
+     "label": "Example Broker, held over a year",
+     "entries": [
+      {
+       "date": "2026-11-30",
+       "amount": 205000
+      }
+     ],
+     "source": {
+      "kind": "document:brokerGains",
+      "importedOn": "2026-12-01"
+     }
+    },
+    {
+     "id": "hand:line-1",
+     "kind": "otherInterest",
+     "label": "Example savings certificate",
+     "entries": [
+      {
+       "date": "2026-10-01",
+       "amount": 15000
+      }
+     ],
+     "source": {
+      "kind": "manual",
+      "importedOn": "2026-12-01"
+     }
+    }
+   ],
+   "payments": [
+    {
+     "id": "ais:advance:2026-09-14",
+     "kind": "advanceTax",
+     "date": "2026-09-14",
+     "amount": 10000,
+     "source": {
+      "kind": "document:annualInformationStatement",
+      "importedOn": "2026-12-01"
+     }
+    }
+   ],
+   "documents": [
+    {
+     "id": "payrollStatement",
+     "kind": "payrollStatement",
+     "title": "Example payroll statement, November 2026",
+     "periodTo": "2026-11-30",
+     "importedOn": "2026-12-01"
+    },
+    {
+     "id": "annualInformationStatement",
+     "kind": "annualInformationStatement",
+     "title": "Example AIS",
+     "periodTo": "2026-09-30",
+     "importedOn": "2026-12-01"
+    },
+    {
+     "id": "bankStatement:example:4321",
+     "kind": "bankStatement",
+     "title": "Example Bank statement to 30 November",
+     "periodTo": "2026-11-30",
+     "importedOn": "2026-12-01"
+    },
+    {
+     "id": "brokerGains:example",
+     "kind": "brokerGains",
+     "title": "Example Broker gains to 30 November",
+     "periodTo": "2026-11-30",
+     "importedOn": "2026-12-01"
+    }
+   ]
+  },
+  "jobSwitch": {
+   "profile": {
+    "roles": [
+     "Platform Engineer",
+     "Backend Engineer"
+    ],
+    "skills": [
+     "Swift",
+     "Kubernetes",
+     "PostgreSQL"
+    ],
+    "minFixedAnnual": 3000000,
+    "targetFixedAnnual": 3600000,
+    "remotePreferred": true,
+    "officeCities": [
+     "Example City"
+    ],
+    "officeExtraAnnual": 300000,
+    "exclude": [
+     "Example Staffing"
+    ]
+   },
+   "current": {
+    "fixedAnnual": 2400000,
+    "bonusAnnual": 200000,
+    "monthlyInHand": 150000,
+    "joinedOn": "2026-04-30",
+    "noticeDays": 60,
+    "paybackAmount": 100000,
+    "paybackUntil": "2027-03-16",
+    "source": "Fictional offer letter"
+   },
+   "leads": [
+    {
+     "id": "demo-lead-1",
+     "company": "Example Cloudworks",
+     "role": "Platform Engineer",
+     "payText": "32-38 lakh",
+     "workMode": "remote",
+     "location": "India",
+     "link": "https://example.com/careers/1",
+     "source": "example.com",
+     "foundOn": "2026-11-15",
+     "status": "new",
+     "note": "Fictional: asks for Kubernetes.",
+     "fit": {
+      "score": 58,
+      "level": "stretch",
+      "basis": "pasted",
+      "matches": [
+       "Kubernetes, named in the note saved with this job"
+      ],
+      "gaps": [
+       "The note asks for on-call experience the resume does not show"
+      ],
+      "summary": "Fictional: the platform work fits in part; only the saved note was read.",
+      "ratedOn": "2026-11-15",
+      "resumeStamp": "c2c1f3f0cafb"
+     }
+    },
+    {
+     "id": "demo-lead-2",
+     "company": "Sample Ledger Labs",
+     "role": "Backend Engineer",
+     "payText": null,
+     "workMode": "hybrid",
+     "location": "Example City",
+     "link": "https://example.com/careers/2",
+     "source": "example.com",
+     "foundOn": "2026-11-14",
+     "status": "shortlisted",
+     "note": "Fictional: pay not stated.",
+     "fit": {
+      "score": 82,
+      "level": "strong",
+      "basis": "listing",
+      "matches": [
+       "Six years of backend work",
+       "PostgreSQL in production"
+      ],
+      "gaps": [
+       "Kafka is asked for and not shown"
+      ],
+      "summary": "Fictional: a close match for the backend role; streaming is the gap.",
+      "ratedOn": "2026-11-15",
+      "resumeStamp": "c2c1f3f0cafb"
+     }
+    },
+    {
+     "id": "demo-lead-3",
+     "company": "Demo Freight Systems",
+     "role": "Senior Engineer",
+     "payText": "34 lakh",
+     "workMode": "office",
+     "location": "Sample Nagar",
+     "link": "https://example.com/careers/3",
+     "source": "example.com",
+     "foundOn": "2026-11-13",
+     "status": "interviewing",
+     "note": "Fictional: first round with the team.",
+     "nextDate": "2026-11-20",
+     "fit": {
+      "score": 55,
+      "level": "stretch",
+      "basis": "title",
+      "matches": [
+       "Senior backend experience"
+      ],
+      "gaps": [],
+      "summary": "Fictional: only the title was available, so this is a cautious guess.",
+      "ratedOn": "2026-11-15",
+      "resumeStamp": "c2c1f3f0cafb"
+     }
+    },
+    {
+     "id": "demo-lead-4",
+     "company": "Placeholder Analytics",
+     "role": "Backend Engineer",
+     "payText": "30 lakh",
+     "workMode": "remote",
+     "location": "India",
+     "link": "https://example.com/careers/4",
+     "source": "example.com",
+     "foundOn": "2026-11-12",
+     "status": "applied",
+     "note": "Fictional: sent the form."
+    },
+    {
+     "id": "demo-lead-5",
+     "company": "Fictional Orbit Works",
+     "role": "Senior Backend Engineer",
+     "payText": "36-44 lakh",
+     "workMode": "remote",
+     "location": "India",
+     "link": "https://example.com/careers/5",
+     "source": "example.com",
+     "foundOn": "2026-11-11",
+     "status": "new",
+     "note": "Fictional: asks for Swift services and PostgreSQL."
+    }
+   ],
+   "updatedOn": "2026-11-15"
+  }
+ },
+ "homeStatus": {
+  "asOf": "2026-11-01",
+  "headline": "Fictional plot registered, loan part drawn, ground floor slab under way.",
+  "phases": [
+   {
+    "id": "purchase",
+    "title": "Purchase",
+    "status": "Done",
+    "date": "2026-10-29",
+    "summary": "Fictional plot 7 registered in the buyer's name."
+   },
+   {
+    "id": "loan",
+    "title": "Loan",
+    "status": "Done",
+    "date": "2026-09-22",
+    "summary": "Example Bank A sanctioned 80 lakh; draws follow the build."
+   },
+   {
+    "id": "construction",
+    "title": "Construction",
+    "status": "In progress",
+    "date": "2027-06-30",
+    "summary": "Foundation done; the ground floor slab is next."
+   },
+   {
+    "id": "handover",
+    "title": "Handover",
+    "status": "Upcoming",
+    "date": "2027-06-30",
+    "summary": "Keys and completion papers on the agreement's target."
+   },
+   {
+    "id": "repayment",
+    "title": "Repayment",
+    "status": "Upcoming",
+    "date": "2027-10-11",
+    "summary": "First EMI after the interest-only year."
+   }
+  ],
+  "ownership": [
+   {
+    "id": "plot",
+    "label": "Plot",
+    "value": "Fictional plot 7, 112 sq m, east facing",
+    "source": "Fictional sale deed",
+    "status": "Document verified"
+   },
+   {
+    "id": "owner",
+    "label": "Owner on the deed",
+    "value": "Example Buyer, full share",
+    "source": "Fictional sale deed",
+    "status": "Document verified"
+   },
+   {
+    "id": "guideline",
+    "label": "Guideline value",
+    "value": "₹21 L",
+    "source": "Fictional registration receipt",
+    "status": "Document verified"
+   },
+   {
+    "id": "covenant",
+    "label": "Covenants",
+    "value": "Elevation and gate as per the layout",
+    "source": "Fictional sale deed",
+    "status": "Reported"
+   },
+   {
+    "id": "mutation",
+    "label": "Mutation and property tax",
+    "value": "Not applied yet",
+    "source": "Fictional checklist",
+    "status": "Pending"
+   }
+  ],
+  "documents": [
+   {
+    "id": "deed",
+    "title": "Sale deed",
+    "kind": "deed",
+    "reference": "DEMO-DEED-0007",
+    "date": "2026-10-29",
+    "location": "Files: Fictional house folder/1. Sale deed.pdf",
+    "status": "Document verified"
+   },
+   {
+    "id": "mortgage",
+    "title": "Registered mortgage",
+    "kind": "mortgage",
+    "reference": "DEMO-MORT-0007",
+    "date": "2026-10-29",
+    "location": "Files: Fictional house folder/2. Mortgage.pdf",
+    "status": "Document verified"
+   },
+   {
+    "id": "sanction",
+    "title": "Sanction letter and key facts",
+    "kind": "loan",
+    "reference": "DEMO-LOAN-77",
+    "date": "2026-09-22",
+    "location": "Files: Fictional house folder/3. Sanction.pdf",
+    "status": "Provider snapshot",
+    "bundledFile": "Demo sanction letter.pdf"
+   },
+   {
+    "id": "valuation",
+    "title": "Valuation report",
+    "kind": "report",
+    "reference": null,
+    "date": "2026-10-17",
+    "location": "Photos album: Fictional house papers",
+    "status": "Reported",
+    "note": "Photographed pages only."
+   },
+   {
+    "id": "agreement",
+    "title": "Construction agreement",
+    "kind": "agreement",
+    "reference": null,
+    "date": "2026-10-20",
+    "location": "Photos album: Fictional house papers",
+    "status": "Reported",
+    "note": "Builder's signature not seen."
+   },
+   {
+    "id": "walk-video",
+    "title": "Walkthrough video",
+    "kind": "other",
+    "reference": null,
+    "date": "2026-11-06",
+    "location": "Photos album: Fictional house papers",
+    "status": "Reported",
+    "bundledFile": "DemoWalkthrough.mp4"
+   }
+  ],
+  "loan": {
+   "lender": "Example Bank A",
+   "scheme": "Fictional home loan, plot and construction",
+   "sanctionedOn": "2026-09-22",
+   "sanctionedAmount": 8000000,
+   "annualRate": 8.4,
+   "rateBasis": "Fictional floating rate: benchmark plus a fixed spread, reset quarterly",
+   "rateLink": {
+    "benchmark": "EBLR",
+    "spreadOverRepo": 2.4,
+    "sources": [
+     "https://www.centralbank.example/",
+     "https://www.bank.example/rates"
+    ]
+   },
+   "tenureMonths": 240,
+   "moratoriumMonths": 12,
+   "emi": 76250,
+   "firstEMIDate": "2027-10-11",
+   "apr": 8.7,
+   "sanctionValidUntil": "2027-04-22",
+   "prepaymentNote": "Fictional: no charge on prepayment from own funds.",
+   "draws": [
+    {
+     "id": "draw-1",
+     "plannedDate": "2026-09-28",
+     "amount": 4000000,
+     "status": "drawn",
+     "drawnOn": "2026-09-29",
+     "note": "Fictional: released to the seller ahead of registration."
+    },
+    {
+     "id": "draw-2",
+     "plannedDate": "2026-11-05",
+     "amount": 700000,
+     "status": "unconfirmed",
+     "note": "Fictional: no bank message seen."
+    },
+    {
+     "id": "draw-3",
+     "plannedDate": "2026-11-28",
+     "amount": 1000000,
+     "status": "planned"
+    },
+    {
+     "id": "draw-4",
+     "plannedDate": "2027-03-15",
+     "amount": 1000000,
+     "status": "planned"
+    },
+    {
+     "id": "draw-5",
+     "plannedDate": "2027-06-15",
+     "amount": 1300000,
+     "status": "planned"
+    }
+   ],
+   "drawRequirements": [
+    "Stage certificate from the architect",
+    "Bills or invoices for the stage",
+    "Margin money for the stage paid in"
+   ],
+   "account": {
+    "asOf": "2026-10-31",
+    "outstanding": 4028536.99,
+    "source": "Fictional loan account statement",
+    "interest": [
+     {
+      "id": "interest-1",
+      "appliedOn": "2026-09-30",
+      "amount": 1841.1,
+      "paidOn": "2026-10-03"
+     },
+     {
+      "id": "interest-2",
+      "appliedOn": "2026-10-31",
+      "amount": 28536.99
+     }
+    ]
+   }
+  },
+  "construction": {
+   "builder": "Fictional Builders",
+   "agreementDate": "2026-10-20",
+   "contractAmount": 2400000,
+   "durationNote": "Eight months from the agreement; no start date written",
+   "targetDate": "2027-06-30",
+   "signedByAllParties": false,
+   "stages": [
+    {
+     "id": "stage-1",
+     "title": "Foundation",
+     "amount": 600000,
+     "condition": "Foundation and plinth complete",
+     "status": "complete"
+    },
+    {
+     "id": "stage-2",
+     "title": "Ground floor slab",
+     "amount": 480000,
+     "condition": "Ground floor slab cast",
+     "status": "inProgress",
+     "note": "Fictional: shuttering started."
+    },
+    {
+     "id": "stage-3",
+     "title": "First floor slab",
+     "amount": 720000,
+     "condition": "First floor slab cast",
+     "status": "notStarted"
+    },
+    {
+     "id": "stage-4",
+     "title": "Finishing and fittings",
+     "amount": 480000,
+     "condition": "Plaster, flooring and fittings complete",
+     "status": "notStarted"
+    },
+    {
+     "id": "stage-5",
+     "title": "Handover",
+     "amount": 120000,
+     "condition": "Keys handed over with completion papers",
+     "status": "notStarted"
+    }
+   ],
+   "paymentIDs": [
+    "demo-pay-stage-1",
+    "demo-pay-stage-2"
+   ],
+   "lastProgress": "Fictional: plinth beams done; ground floor shuttering started.",
+   "lastProgressDate": "2026-11-12"
+  },
+  "questions": [
+   {
+    "id": "q-draw-2",
+    "title": "Was the second draw released?",
+    "detail": "Fictional: the schedule shows it 11 days ago and no bank message was seen. Ask the branch.",
+    "dueDate": "2026-11-14",
+    "resolved": false
+   },
+   {
+    "id": "q-receipts",
+    "title": "Collect receipts for payments made to individuals",
+    "detail": "Fictional: the bank asks for bills and payment to the builder.",
+    "dueDate": "2026-11-20",
+    "resolved": false
+   },
+   {
+    "id": "q-signature",
+    "title": "Get the builder's signature on the agreement",
+    "detail": "Fictional: the bank wants the signed original.",
+    "resolved": false
+   },
+   {
+    "id": "q-guideline",
+    "title": "Confirm the guideline value on the receipt",
+    "detail": "Fictional: matched the registration receipt.",
+    "dueDate": "2026-11-06",
+    "resolved": true
+   }
+  ]
+ },
+ "moveIn": {
+  "month": "2027-03",
+  "city": "Example City",
+  "refreshPrompt": "For each category below, find current prices for delivery in Example City in the possession month. Read each price on the seller's own page. For every option give the name, the price in INR, the seller, an https link, any sale or bank offer, and whether the price was read on the seller's page. Recommend one option per category within its budget, and say what to check before buying.",
+  "items": [
+   {
+    "id": "mi-geyser-bath",
+    "category": "Geyser",
+    "title": "Bathroom geyser, 15 L",
+    "status": "shortlisted",
+    "budgetINR": 12000,
+    "chosenOptionID": "mi-geyser-bath-a",
+    "note": "Wall-mounted, high efficiency rating",
+    "options": [
+     {
+      "id": "mi-geyser-bath-a",
+      "name": "Example Heater 15 L",
+      "priceINR": 11490,
+      "seller": "Example Appliances",
+      "url": "https://example.com/move-in/heater-15",
+      "saleNote": "Festive offer until the month ends",
+      "checkedOn": "2026-11-10",
+      "verified": true
+     },
+     {
+      "id": "mi-geyser-bath-b",
+      "name": "Sample Geyser Pro 15",
+      "priceINR": 10990,
+      "seller": "Sample Electronics",
+      "url": "https://example.com/move-in/geyser-pro-15",
+      "checkedOn": "2026-11-10",
+      "verified": false
+     }
+    ],
+    "seenAt": 45,
+    "houseNote": "Only the wall bracket and the pipes are there; no geyser is fitted."
+   },
+   {
+    "id": "mi-geyser-kitchen",
+    "category": "Geyser",
+    "title": "Kitchen instant geyser, 3 L",
+    "status": "toResearch",
+    "budgetINR": 5000,
+    "options": [
+     {
+      "id": "mi-geyser-kitchen-a",
+      "name": "Demo Instant 3 L",
+      "priceINR": 4290,
+      "seller": "Example Appliances",
+      "url": "https://example.com/move-in/instant-3",
+      "checkedOn": "2026-11-10",
+      "verified": true
+     }
+    ]
+   },
+   {
+    "id": "mi-chimney",
+    "category": "Chimney",
+    "title": "Kitchen chimney, 60 cm",
+    "status": "inHouse",
+    "budgetINR": 15000,
+    "chosenOptionID": "mi-chimney-a",
+    "note": "Auto-clean; ducting to the outer wall",
+    "options": [
+     {
+      "id": "mi-chimney-a",
+      "name": "Example Auto-clean 60",
+      "priceINR": 14990,
+      "seller": "Example Appliances",
+      "url": "https://example.com/move-in/chimney-60",
+      "checkedOn": "2026-11-08",
+      "verified": true
+     },
+     {
+      "id": "mi-chimney-b",
+      "name": "Sample Filterless 60",
+      "priceINR": 16490,
+      "seller": "Sample Electronics",
+      "url": "https://example.com/move-in/filterless-60",
+      "saleNote": "Card offer: 10% off",
+      "checkedOn": "2026-11-08",
+      "verified": true
+     }
+    ],
+    "seenAt": 25,
+    "houseNote": "A chimney is already fitted above the hob, so there is nothing to buy."
+   },
+   {
+    "id": "mi-fridge",
+    "category": "Refrigerator",
+    "title": "Double-door refrigerator",
+    "status": "bought",
+    "budgetINR": 35000,
+    "chosenOptionID": "mi-fridge-a",
+    "options": [
+     {
+      "id": "mi-fridge-a",
+      "name": "Example Frost-free 340 L",
+      "priceINR": 33990,
+      "seller": "Example Appliances",
+      "url": "https://example.com/move-in/fridge-340",
+      "checkedOn": "2026-11-05",
+      "verified": true
+     }
+    ]
+   },
+   {
+    "id": "mi-washer",
+    "category": "Washing machine",
+    "title": "Front-load washing machine, 7 kg",
+    "status": "toResearch",
+    "note": "Fits the utility niche",
+    "options": [
+     {
+      "id": "mi-washer-a",
+      "name": "Sample Wash 7",
+      "priceINR": 27990,
+      "seller": "Sample Electronics",
+      "url": "https://example.com/move-in/wash-7",
+      "checkedOn": "2026-11-09",
+      "verified": false
+     }
+    ]
+   },
+   {
+    "id": "mi-desk",
+    "category": "Standing desk",
+    "title": "Electric standing desk",
+    "status": "shortlisted",
+    "budgetINR": 25000,
+    "chosenOptionID": "mi-desk-b",
+    "options": [
+     {
+      "id": "mi-desk-a",
+      "name": "Example Lift Desk",
+      "priceINR": 22999,
+      "seller": "Example Furniture",
+      "url": "https://example.com/move-in/lift-desk",
+      "checkedOn": "2026-11-07",
+      "verified": true
+     },
+     {
+      "id": "mi-desk-b",
+      "name": "Demo Dual Motor Desk",
+      "seller": "Example Furniture",
+      "url": "https://example.com/move-in/dual-motor",
+      "saleNote": "Price on request",
+      "verified": false
+     }
+    ]
+   },
+   {
+    "id": "mi-curtains",
+    "category": "Curtains and blinds",
+    "title": "Living room curtains",
+    "status": "toResearch",
+    "budgetINR": 8000,
+    "note": "Blackout lining",
+    "options": [],
+    "seenAt": 5,
+    "houseNote": "Both living room windows have no curtain rods."
+   },
+   {
+    "id": "mi-sofa",
+    "category": "Sofa",
+    "title": "Three-seat sofa",
+    "status": "toResearch",
+    "budgetINR": 40000,
+    "options": [
+     {
+      "id": "mi-sofa-a",
+      "name": "Sample Comfort 3-seater",
+      "priceINR": 38500,
+      "seller": "Example Furniture",
+      "url": "https://example.com/move-in/comfort-3",
+      "saleNote": "Clearance sale",
+      "checkedOn": "2026-11-06",
+      "verified": true
+     }
+    ]
+   },
+   {
+    "id": "mi-dining",
+    "category": "Dining table",
+    "title": "Four-seat dining table",
+    "status": "toResearch",
+    "options": []
+   },
+   {
+    "id": "mi-lamp-demo",
+    "category": "Lighting",
+    "title": "Bedside lamp",
+    "status": "toResearch",
+    "budgetINR": 2500,
+    "needs": "Warm light, fits a 40 cm bedside table",
+    "options": [],
+    "research": {
+     "state": "pending"
+    }
+   },
+   {
+    "id": "mi-rug-demo",
+    "category": "Rugs",
+    "title": "Living room rug",
+    "status": "toResearch",
+    "budgetINR": null,
+    "needs": "About 160 x 230 cm",
+    "options": [],
+    "research": {
+     "state": "researching",
+     "source": "hub",
+     "on": "2026-11-16"
+    }
+   },
+   {
+    "id": "mi-shoe-rack-demo",
+    "category": "Storage",
+    "title": "Shoe rack",
+    "status": "toResearch",
+    "budgetINR": 4000,
+    "needs": "Fits beside the main door, 90 cm wide at most",
+    "options": [
+     {
+      "id": "mi-shoe-rack-demo-apple-value",
+      "name": "Sample Fold Rack 3-tier",
+      "priceINR": 1800,
+      "seller": "Online marketplaces",
+      "saleNote": "Apple Intelligence suggestion, no live price. Value pick: Light and cheap",
+      "verified": false,
+      "source": "privateCloud"
+     },
+     {
+      "id": "mi-shoe-rack-demo-apple-best",
+      "name": "Example Steel Shoe Cabinet",
+      "priceINR": 3500,
+      "seller": "Furniture stores",
+      "saleNote": "Apple Intelligence suggestion, no live price. Best pick: Closed doors keep dust out",
+      "verified": false,
+      "source": "privateCloud"
+     },
+     {
+      "id": "mi-shoe-rack-demo-apple-premium",
+      "name": "Demo Wooden Bench Rack",
+      "priceINR": 6900,
+      "seller": "Furniture stores",
+      "saleNote": "Apple Intelligence suggestion, no live price. Premium pick: Doubles as a seat",
+      "verified": false,
+      "source": "privateCloud"
+     }
+    ],
+    "research": {
+     "state": "suggested",
+     "source": "privateCloud",
+     "on": "2026-11-15"
+    }
+   },
+   {
+    "id": "mi-iron-demo",
+    "category": "Appliances",
+    "title": "Steam iron",
+    "status": "toResearch",
+    "budgetINR": 3000,
+    "options": [
+     {
+      "id": "mi-iron-demo-example-steam-1600",
+      "name": "Example Steam 1600",
+      "priceINR": 2290,
+      "seller": "Example Appliances",
+      "url": "https://example.com/iron-1600",
+      "checkedOn": "2026-11-14",
+      "verified": true,
+      "source": "hub"
+     },
+     {
+      "id": "mi-iron-demo-sample-glide",
+      "name": "Sample Glide Pro",
+      "priceINR": 2899,
+      "seller": "Example Mart",
+      "url": "https://example.com/glide-pro",
+      "saleNote": "Fictional festive offer",
+      "checkedOn": "2026-11-14",
+      "verified": true,
+      "source": "hub"
+     }
+    ],
+    "research": {
+     "state": "checked",
+     "source": "hub",
+     "on": "2026-11-14",
+     "note": "Example Steam 1600 covers the need for less."
+    }
+   },
+   {
+    "id": "mi-planter-demo",
+    "category": "Balcony",
+    "title": "Balcony planters",
+    "status": "toResearch",
+    "budgetINR": null,
+    "options": [],
+    "research": {
+     "state": "failed",
+     "on": "2026-11-13",
+     "failures": 1,
+     "note": "Apple Intelligence is not available right now. Connect the Hub to use Claude."
+    }
+   }
+  ],
+  "walkthrough": {
+   "file": "DemoWalkthrough.mp4",
+   "recordedOn": "2026-11-06",
+   "note": "Fictional clip: a test pattern stands in for the house.",
+   "rooms": [
+    {
+     "id": "living",
+     "name": "Living room",
+     "startSeconds": 0,
+     "present": [
+      "Ceiling fan",
+      "Two windows",
+      "Switch boards"
+     ],
+     "missing": [
+      "Curtain rods",
+      "Light fittings"
+     ],
+     "itemIDs": [
+      "mi-curtains",
+      "mi-sofa",
+      "mi-dining"
+     ]
+    },
+    {
+     "id": "kitchen",
+     "name": "Kitchen",
+     "startSeconds": 20,
+     "present": [
+      "Chimney",
+      "Gas hob",
+      "Sink and tap"
+     ],
+     "missing": [
+      "Refrigerator",
+      "Water purifier point"
+     ],
+     "itemIDs": [
+      "mi-chimney",
+      "mi-fridge",
+      "mi-geyser-kitchen"
+     ]
+    },
+    {
+     "id": "bathroom",
+     "name": "Bathroom",
+     "startSeconds": 40,
+     "present": [
+      "Wall bracket for a geyser",
+      "Shower mixer"
+     ],
+     "missing": [
+      "Geyser",
+      "Exhaust fan"
+     ],
+     "itemIDs": [
+      "mi-geyser-bath"
+     ]
+    },
+    {
+     "id": "bedroom",
+     "name": "Bedroom",
+     "startSeconds": 60,
+     "present": [
+      "Built-in wardrobe",
+      "Window with grille"
+     ],
+     "missing": [
+      "Curtain rods",
+      "Bedside sockets"
+     ],
+     "itemIDs": [
+      "mi-desk"
+     ]
+    }
+   ]
+  }
+ },
+ "propertyReview": {
+  "status": "Reviewed",
+  "asOf": "2026-10-17",
+  "scope": "Desk review of the fictional papers.",
+  "summary": "Fictional: layout and title matched; the built-up area is still to be measured.",
+  "officialProjectName": "Sample Nagar Residency (fictional)",
+  "officialPromoter": "Example Developers (fictional)",
+  "individualAuthorityStatus": "Fictional: the seller holds the plot in their own name.",
+  "approvedPlotSqM": 111.48,
+  "marketedAreaSqFt": 1450,
+  "marketedAreaBasis": "Builder's super built-up figure",
+  "measuredBuildingAreaSqFt": null,
+  "measuredBuildingAreaBasis": "",
+  "reportSections": [
+   {
+    "id": "layout",
+    "title": "Layout approval",
+    "body": "Fictional: plot 7 is on the approved layout.",
+    "status": "Checked",
+    "sourceURLs": [
+     "https://example.com/layout"
+    ]
+   },
+   {
+    "id": "authority",
+    "title": "Right to sell",
+    "body": "Fictional: title chain ends with the seller.",
+    "status": "Checked",
+    "sourceURLs": []
+   }
+  ],
+  "comparables": [
+   {
+    "id": "demo-comp-1",
+    "title": "Fictional plot on the same road",
+    "askingPrice": 11900000,
+    "soldPrice": null,
+    "areaSqFt": 1200,
+    "areaBasis": "Plot",
+    "sourceURL": "https://example.com/listing",
+    "checkedAt": "2026-10-07",
+    "caveats": "Asking price only."
+   }
+  ],
+  "valuationInputs": {
+   "sourceNote": "",
+   "asOf": ""
+  }
+ },
+ "decisionWorkspace": {
+  "tokenOptions": [
+   {
+    "id": "demo-token",
+    "title": "Seller's request",
+    "amount": 200000,
+    "refundable": true,
+    "refundTerms": "Fictional: refunded if the loan is refused.",
+    "status": "Reported"
+   }
+  ],
+  "protections": [
+   {
+    "id": "refundClause",
+    "kind": "refundClause",
+    "confirmed": true,
+    "evidence": "Fictional: in the receipt."
+   }
+  ],
+  "scenarios": [],
+  "bankTerms": [],
+  "meetingOutcome": "Fictional: price fixed, token paid against a written refund clause.",
+  "nextAction": "Fictional: sign the agreement and ask the bank for the sanction."
+ },
+ "healthWorkspace": {
+  "startDate": "2026-10-21",
+  "durationDays": 100,
+  "sourceTitle": "Fictional example sprint",
+  "sourceDate": "2026-10-14",
+  "sourceNotes": "Invented for screenshots; not a real plan.",
+  "habits": [
+   {
+    "id": "h1",
+    "title": "Strength training",
+    "time": "06:00",
+    "detail": "Fictional split: upper, lower, rest, repeat.",
+    "category": "Training",
+    "weekdays": [
+     2,
+     3,
+     5,
+     6
+    ],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 60
+   },
+   {
+    "id": "h2",
+    "title": "Morning walk",
+    "time": "07:15",
+    "detail": "Outdoors if the weather allows.",
+    "category": "Movement",
+    "weekdays": [],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 45
+   },
+   {
+    "id": "h3",
+    "title": "Weekly weigh-in",
+    "time": "06:45",
+    "detail": "Same scale, before breakfast; record it in Health.",
+    "category": "Check-in",
+    "weekdays": [
+     2
+    ],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 5
+   },
+   {
+    "id": "h4",
+    "title": "Afternoon walk",
+    "time": "14:30",
+    "detail": "A short one after lunch.",
+    "category": "Movement",
+    "weekdays": [],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 15
+   },
+   {
+    "id": "h5",
+    "title": "Evening walk",
+    "time": "18:30",
+    "detail": "An easy pace.",
+    "category": "Movement",
+    "weekdays": [],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 30
+   },
+   {
+    "id": "h6",
+    "title": "Clinic session",
+    "time": "07:00",
+    "detail": "Fictional example of a weekly care booking.",
+    "category": "Care",
+    "weekdays": [
+     7
+    ],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 180
+   },
+   {
+    "id": "h7",
+    "title": "Skin care",
+    "time": "08:00",
+    "detail": "Fictional example of a weekly care booking.",
+    "category": "Care",
+    "weekdays": [
+     1
+    ],
+    "enabled": true,
+    "requiresClinicalConfirmation": false,
+    "durationMinutes": 90
+   },
+   {
+    "id": "h8",
+    "title": "Fictional supplement review",
+    "time": "",
+    "detail": "Example only; confirm any real one with a clinician.",
+    "category": "Clinical review",
+    "weekdays": [],
+    "enabled": false,
+    "requiresClinicalConfirmation": true
+   }
+  ],
+  "milestones": [
+   {
+    "id": "m1",
+    "title": "Week 4 weigh-in",
+    "dayOffset": 27,
+    "time": "07:00",
+    "detail": "Compare against day 1 under the same conditions.",
+    "completed": false,
+    "requiresClinicalConfirmation": false
+   },
+   {
+    "id": "m2",
+    "title": "Fictional lipid panel",
+    "fixedDate": "2026-11-25",
+    "time": "09:00",
+    "detail": "Example clinical date. Confirm with a clinician.",
+    "completed": false,
+    "requiresClinicalConfirmation": true
+   },
+   {
+    "id": "m3",
+    "title": "Day 50 review",
+    "dayOffset": 49,
+    "time": "",
+    "detail": "Adjust the menu and training load.",
+    "completed": false,
+    "requiresClinicalConfirmation": false
+   },
+   {
+    "id": "m4",
+    "title": "Week 1 check-in",
+    "dayOffset": 6,
+    "time": "",
+    "detail": "Routine settled?",
+    "completed": true,
+    "requiresClinicalConfirmation": false
+   }
+  ],
+  "logs": [],
+  "referenceSections": [
+   {
+    "id": "r1",
+    "title": "Menu cycle",
+    "body": "Six-week fictional rotation: oats, eggs, dal, vegetables, curd. Swap freely."
+   },
+   {
+    "id": "r2",
+    "title": "Training",
+    "body": "Upper, lower, rest, repeat; walk every day."
+   }
+  ],
+  "archivedCycles": []
+ }
+}

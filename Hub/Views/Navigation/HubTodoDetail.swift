@@ -1,0 +1,386 @@
+import SwiftUI
+import HubCore
+
+/// The one page a to-do opens, from every list: what it is, why it matters, how to do it, and one
+/// button named for the act. Nothing here is cut to a line.
+struct HubTodoDetailPage: View {
+    let item: OverdueItem
+
+    @Environment(PlanStore.self) private var store
+    @Environment(CardsStore.self) private var cards
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    /// The day the money was released or paid, for the acts that record one.
+    @State private var day = ""
+    @State private var paying: HeldMoney?
+    @State private var repairing: SnagItem?
+    @State private var editing: RoadmapEvent?
+    @State private var reminding = false
+    @State private var problem: String?
+
+    private var today: String { HealthEngine.dateString(Date()) }
+    private var home: HomeStatus? { store.data.homeStatus }
+    private var draw: HomeDraw? { home?.loan?.draws.first { $0.id == item.sourceID } }
+    private var interest: HomeLoanInterestEntry? { home?.loan?.account?.interest.first { $0.id == item.sourceID } }
+    private var event: RoadmapEvent? { store.financeWorkspace.roadmap?.events.first { $0.id == item.sourceID } }
+    private var task: JourneyTask? { store.linkedTasks.map(\.task).first { $0.id == item.sourceID } }
+    private var question: HomeQuestion? { home?.questions.first { $0.id == item.sourceID } }
+    private var repair: SnagItem? { store.data.snags.first { $0.id == item.sourceID } }
+    private var milestone: HealthMilestone? { store.healthWorkspace.milestones.first { $0.id == item.sourceID } }
+    private var lead: JobLead? { store.financeWorkspace.jobSwitch?.leads.first { $0.id == item.sourceID } }
+    private var held: HeldMoney? { store.financeWorkspace.heldMoney?.first { $0.id == item.sourceID } }
+
+    var body: some View {
+        ScrollView {
+            HubPageColumn {
+                summary
+                ForEach(paragraphs, id: \.title) { paragraph in
+                    text(paragraph.title, paragraph.body)
+                }
+                if !steps.isEmpty { stepList }
+                if isOpen { act } else { closed }
+                links
+            }
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("To do")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard day.isEmpty else { return }
+            day = item.kind == .draw && !item.date.isEmpty && item.date <= today ? item.date : today
+        }
+        .sheet(item: $paying) { HeldMoneyPaymentSheet(entry: $0, today: today) }
+        .sheet(item: $editing) { RoadmapEventEditor(event: $0) }
+        .sheet(isPresented: $reminding) { RoadmapRemindersSheet() }
+        .sheet(item: $repairing) { repair in
+            NavigationStack {
+                SnagEditor(initial: repair) { edited in
+                    if let index = store.data.snags.firstIndex(where: { $0.id == edited.id }) {
+                        store.data.snags[index] = edited
+                    }
+                    repairing = nil
+                }
+            }
+        }
+        .alert("Could not save it", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+
+    // MARK: what it is
+
+    private var summary: some View {
+        let area = HubTodo.category(item.kind).area
+        let due = HubTodo.due(item, today: today)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(item.title)
+                .font(.title2.weight(.bold))
+                .accessibilityIdentifier("todo.detail.title")
+            HubVerdictLine(text: due.text, tone: due.isLate ? .overdue : .normal)
+            if let amount = HubTodo.amount(item) {
+                Text(amount)
+                    .font(.title3.monospacedDigit().weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+            Label("\(area.title), \(HubTodo.kindName(item.kind))", systemImage: HubAreaStyle.of(area).filledSymbol)
+                .font(HubType.supporting)
+                .foregroundStyle(HubTheme.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .hubCardSurface()
+        .padding(.top, HubTheme.Space.inner)
+    }
+
+    private struct Paragraph { let title: String; let body: String }
+
+    private var paragraphs: [Paragraph] {
+        [Paragraph(title: "What", body: what), Paragraph(title: "Why", body: why)].filter { !$0.body.isEmpty }
+    }
+
+    private func joined(_ parts: [String?]) -> String {
+        parts.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    private var what: String {
+        switch item.kind {
+        case .draw:
+            joined([draw.map { "The loan's release of \(HubFormat.fullRupees($0.amount)), planned for \(HubFormat.date($0.plannedDate))." },
+                    draw?.note] + asked)
+        case .loanInterest:
+            joined([interest.map { "Interest the bank added on \(HubFormat.date($0.appliedOn))." }, interest?.note])
+        case .question: joined([question?.detail])
+        case .constructionTarget:
+            joined([home?.construction.map { build in
+                let done = build.stages.filter { $0.status == .complete }.count
+                return build.stages.isEmpty ? "The day the build was to be finished."
+                    : "The day the build was to be finished. \(done) of \(build.stages.count) stages are complete."
+            }])
+        case .task: joined([task?.detail, task?.notes])
+        case .repair:
+            joined([repair?.room, repair?.issue, repair.map { $0.agreedFix.isEmpty ? "" : "Agreed fix: \($0.agreedFix)" },
+                    repair.map { $0.responsible.isEmpty ? "" : "Who does it: \($0.responsible)" }, repair?.notes])
+        case .roadmap: joined([event?.note] + asked)
+        case .tax: "The next advance tax instalment, worked from your figures on Tax this year."
+        case .checkpoint: joined([milestone?.detail])
+        case .cardDue: "The bill on your last statement for this card."
+        case .loanRate: "The rate Hub works with has not been checked for a while."
+        case .held:
+            joined([held.map { "Money you keep for \($0.person), with the interest it has earned them up to today." },
+                    held?.note])
+        case .jobStep: joined([lead.map { "\($0.role) at \($0.company)." }, lead?.note])
+        case .holdingsSort: "Some holdings do not say when they can be sold."
+        case .holdingsStale: "Some values are more than 45 days old, or have no date."
+        }
+    }
+
+    /// The question folded into this to-do, in its own words.
+    private var asked: [String?] {
+        item.merged.filter { $0.kind == .question }.map { ref in home?.questions.first { $0.id == ref.sourceID }?.detail }
+    }
+
+    private var why: String {
+        switch item.kind {
+        case .draw: "The loan balance and interest Hub shows depend on what the bank has released."
+        case .loanInterest: "It stays owing on the loan until it is marked paid."
+        case .question: "It stays open on House status until someone answers it."
+        case .constructionTarget: "The payments to the builder follow the stages."
+        case .task: task?.required == false ? "An optional step of the house plan." : "A step the house plan needs."
+        case .repair: "A repair is closed once you have checked it."
+        case .roadmap: event?.action?.why ?? ""
+        case .tax: "Tax paid after its date is charged interest."
+        case .checkpoint:
+            milestone?.requiresClinicalConfirmation == true ? "Confirm it with your clinician." : "A checkpoint of your sprint."
+        case .cardDue: "A missed due date means interest and a late fee."
+        case .loanRate: "The payoff and interest figures use this rate."
+        case .held: "It is their money, and the interest on it is theirs until it is paid."
+        case .jobStep: "You put this date on the lead."
+        case .holdingsSort: "Hub cannot count them as money you can use."
+        case .holdingsStale: "The totals use each value as of its date."
+        }
+    }
+
+    private var steps: [String] {
+        switch item.kind {
+        case .roadmap: event?.action?.steps ?? []
+        case .draw: ["Check the loan account for the release.", "Enter the day it was released, then confirm."]
+        case .loanInterest: ["Pay it from your bank.", "Enter the day you paid, then confirm."]
+        case .question: ["Ask whoever knows.", "Mark it answered here."]
+        case .tax: ["Pay it on the income tax site.", "Record the challan under Tax."]
+        case .cardDue: ["Pay it from your bank's app.", "Record the payment on the card."]
+        default: []
+        }
+    }
+
+    private func text(_ title: String, _ body: String) -> some View {
+        HubPageSection(title) {
+            Text(body)
+                .font(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .hubCardSurface()
+                .accessibilityIdentifier("todo.detail.\(title.lowercased())")
+        }
+    }
+
+    private var stepList: some View {
+        HubPageSection("How") {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("\(index + 1).").font(.body.monospacedDigit().weight(.semibold))
+                        Text(step).font(.body).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("todo.detail.step.\(index)")
+                }
+            }
+            .hubCardSurface()
+        }
+    }
+
+    // MARK: the one act
+
+    /// False once done here or elsewhere, so the button is not offered twice.
+    private var isOpen: Bool {
+        switch item.kind {
+        case .draw: draw.map { $0.status != .drawn } ?? false
+        case .loanInterest: home?.loan?.account?.unpaidInterest.contains { $0.id == item.sourceID } ?? false
+        case .question: question?.resolved == false
+        case .task: task?.isOpen ?? false
+        case .repair: repair.map { $0.status != .accepted } ?? false
+        case .roadmap: event?.status.isOpen ?? false
+        case .checkpoint: milestone?.completed == false
+        case .jobStep: lead?.nextDate != nil
+        case .held: held != nil
+        case .constructionTarget, .tax, .cardDue, .loanRate, .holdingsSort, .holdingsStale: true
+        }
+    }
+
+    @ViewBuilder private var act: some View {
+        VStack(spacing: HubTheme.Space.inner) {
+            switch item.kind {
+            case .draw:
+                dayField("Released on")
+                button("Yes, it was released") {
+                    store.setDrawStatus(item.sourceID, .drawn, on: day)
+                    answerMerged()
+                }
+            case .loanInterest:
+                dayField("Paid on")
+                button("I paid it") {
+                    guard var entry = interest else { return }
+                    entry.paidOn = day
+                    store.saveInterestEntry(entry)
+                    // The same payment written on the roadmap is made with it.
+                    for ref in item.merged where ref.kind == .roadmap { store.setRoadmapStatus(ref.sourceID, .done) }
+                }
+            case .question:
+                button("Mark answered") { store.setQuestionResolved(item.sourceID, true) }
+            case .task:
+                button("Mark done") {
+                    do { try store.setTaskComplete(item.sourceID, true) } catch { problem = error.localizedDescription }
+                }
+            case .roadmap:
+                button(event?.direction == .outflow && event?.amount != nil ? "I paid it" : "Mark done") {
+                    store.setRoadmapStatus(item.sourceID, .done)
+                    answerMerged()
+                }
+            case .checkpoint:
+                button("Mark done") { HealthActions.toggleCheckpoint(item.sourceID, in: store) }
+            case .jobStep:
+                button("Mark done") {
+                    guard let lead else { return }
+                    store.updateJobLead(id: lead.id, status: lead.status, note: lead.note, nextDate: nil, today: today)
+                }
+            case .held:
+                button("Record a payment", leaves: false) { paying = held }
+            case .repair:
+                if repair?.status == .repaired {
+                    button("Accept the repair") {
+                        guard var accepted = repair, let index = store.data.snags.firstIndex(where: { $0.id == accepted.id })
+                        else { return }
+                        accepted.status = .accepted
+                        store.data.snags[index] = accepted
+                    }
+                } else {
+                    button("Update the repair", leaves: false) { repairing = repair }
+                }
+            case .tax:
+                push("Record the payment") { TaxYearPage(today: today) }
+            case .cardDue:
+                push("Record it as paid") { CardDetailView(cardId: item.sourceID) }
+            case .constructionTarget:
+                push("Update the stages") { HubDestinations.category(.construction) }
+            case .loanRate:
+                push("Check the rate") { HubDestinations.category(.loanDraws) }
+            case .holdingsSort:
+                push("Sort the holdings") { HubDestinations.category(.holdings) }
+            case .holdingsStale:
+                push("Update the values") { HubDestinations.category(.holdings) }
+            }
+        }
+        .padding(.top, HubTheme.Space.section - HubTheme.Space.cardGap)
+    }
+
+    private var closed: some View {
+        VStack(spacing: HubTheme.Space.inner) {
+            Label("Done", systemImage: "checkmark.circle.fill")
+                .font(.headline)
+                .accessibilityIdentifier("todo.detail.closed")
+            if item.kind == .roadmap, event != nil {
+                Button { store.setRoadmapStatus(item.sourceID, .planned) } label: { Text("Back to planned") }
+                    .hubSecondary()
+                    .accessibilityIdentifier("todo.detail.planned")
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, HubTheme.Space.section - HubTheme.Space.cardGap)
+    }
+
+    private func answerMerged() {
+        for ref in item.merged where ref.kind == .question { store.setQuestionResolved(ref.sourceID, true) }
+    }
+
+    private func dayField(_ title: String) -> some View {
+        HubDateField(title, iso: $day, identifier: "todo.detail.date", clearable: false)
+            .hubCardSurface()
+    }
+
+    private func button(_ title: String, leaves: Bool = true, _ perform: @escaping () -> Void) -> some View {
+        Button {
+            perform()
+            if leaves && problem == nil { dismiss() }
+        } label: {
+            Text(title).frame(maxWidth: .infinity)
+        }
+        .hubPrimary()
+        .accessibilityIdentifier("todo.detail.act")
+    }
+
+    private func push<Destination: View>(_ title: String, @ViewBuilder to destination: @escaping () -> Destination) -> some View {
+        NavigationLink { destination() } label: { Text(title).frame(maxWidth: .infinity) }
+            .hubPrimary()
+            .accessibilityIdentifier("todo.detail.act")
+    }
+
+    // MARK: the rest
+
+    /// The record's own page and its web link, below the act.
+    @ViewBuilder private var links: some View {
+        HubRowGroup {
+            switch item.kind {
+            case .task:
+                HubListRow("Open the full to-do", symbol: "checklist", area: .home, identifier: "todo.detail.open",
+                           tap: .push { HomeTaskDetail(taskID: item.sourceID) })
+                if let link = task?.link, let url = URL(string: link.url) {
+                    web(link.title.isEmpty ? "Open the page" : link.title, url)
+                }
+            case .roadmap:
+                if let url = event?.action?.url { web("Open the link", url) }
+                if var asked = event, asked.status.isOpen, asked.date >= today {
+                    HubListRow("Remind me", symbol: "bell", identifier: "todo.detail.remind", tap: .action {
+                        // The preview sheet writes to Reminders; this only marks the item as asking for one.
+                        asked.remind = true
+                        store.saveRoadmapEvent(asked)
+                        reminding = true
+                    })
+                }
+                if event?.status.isOpen == true {
+                    HubListRow("Skip it", symbol: "minus.circle", identifier: "todo.detail.skip", tap: .action {
+                        store.setRoadmapStatus(item.sourceID, .skipped)
+                        dismiss()
+                    })
+                }
+                HubListRow("Change it", symbol: "pencil", identifier: "todo.detail.change", tap: .action { editing = event })
+                open(.roadmap)
+            case .held:
+                open(.heldMoney)
+            case .jobStep:
+                open(.jobSwitch)
+            case .draw, .loanInterest:
+                open(.loanDraws)
+            case .repair, .question, .checkpoint:
+                open(HubTodo.category(item.kind))
+            case .constructionTarget, .tax, .cardDue, .loanRate, .holdingsSort, .holdingsStale:
+                // The button above already opens the page.
+                EmptyView()
+            }
+        }
+        .padding(.top, HubTheme.Space.section - HubTheme.Space.cardGap)
+    }
+
+    private func open(_ category: HubCategory) -> some View {
+        HubListRow("Open \(category.title)", symbol: category.symbol, area: category.area, identifier: "todo.detail.open",
+                   tap: .push { HubDestinations.category(category) })
+    }
+
+    private func web(_ title: String, _ url: URL) -> some View {
+        HubListRow(title, symbol: "safari", identifier: "todo.detail.link", tap: .action {
+            if url.scheme?.lowercased() == "hub" { HubRouter.shared.open(url) } else { openURL(url) }
+        })
+    }
+}

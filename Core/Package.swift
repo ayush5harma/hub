@@ -1,0 +1,3 @@
+// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(name: "HubCore", platforms: [.iOS(.v18), .macOS(.v15)], products: [.library(name: "HubCore", targets: ["HubCore"])], targets: [.target(name: "HubCore", resources: [.copy("Resources/CardRulesCatalog.json"), .copy("Resources/CardsExample.json")]), .testTarget(name: "HubCoreTests", dependencies: ["HubCore"], resources: [.copy("Fixtures")])])

@@ -1,0 +1,20 @@
+{
+  "name": "Hub",
+  "identifier": "io.github.ayush5harma.hub.source",
+  "subtitle": "Home, money and health in one app",
+  "description": "The releases of Hub, an open-source iPhone app for buying and moving into a home, planning money and following a health sprint. India-first: rupees, Indian banks and the Indian tax year.",
+  "iconURL": "https://ayush5harma.github.io/hub/icon.png",
+  "website": "https://github.com/ayush5harma/hub",
+  "apps": [
+    {
+      "name": "Hub",
+      "bundleIdentifier": "io.github.ayush5harma.hub",
+      "developerName": "ayush5harma",
+      "subtitle": "Home, money and health",
+      "localizedDescription": "Hub keeps a home purchase, a money plan and a health sprint on your phone. It is India-first: rupees, Indian banks and brokers, and the 2026-27 tax year under the new regime. The land-record check is for Madhya Pradesh.\n\nThe download is unsigned: your sideloading app signs it with your own Apple account. It needs iOS 27 and has no Home Screen widget. Some features need a hub server you run yourself; the app is usable without one.",
+      "iconURL": "https://ayush5harma.github.io/hub/icon.png",
+      "category": "lifestyle",
+      "versions": []
+    }
+  ]
+}

@@ -1,0 +1,728 @@
+import Foundation
+import Observation
+@preconcurrency import EventKit
+import HubCore
+
+struct HubScheduleDestination: Identifiable {
+    let id: String
+    let title: String
+}
+struct HubSchedulePreviewRow: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let action: String
+    let detail: String
+    let revision: String
+}
+struct HubSchedulePreview: Identifiable {
+    let id = UUID()
+    let kind: String
+    let destination: String
+    let rows: [HubSchedulePreviewRow]
+    let createdAt: Date
+    var writableCount: Int { rows.filter { ["Create", "Update", "Replace future", "Remove future", "Complete"].contains($0.action) }.count }
+}
+
+enum HubScheduleError: LocalizedError {
+    case message(String)
+    var errorDescription: String? { if case .message(let text) = self { return text }; return nil }
+}
+
+/// All EventKit objects stay on the main actor. Fetch callbacks send only identifiers.
+@MainActor @Observable
+final class HubScheduleService {
+    static let shared = HubScheduleService()
+    // Internal rather than private: the card reminders (CardReminders.swift) reuse these helpers
+    // from their own file, so the same permission, list choice, schedule and backup rules apply.
+    let events = EKEventStore()
+    var clinicalItemsConfirmed = false
+    var reminderDestinations: [HubScheduleDestination] = []
+    var calendarDestinations: [HubScheduleDestination] = []
+    private var preparedReminders: ReminderPlan?
+    private var preparedCalendar: CalendarPlan?
+    private var preparedRoadmap: RoadmapPlan?
+    var preparedCards: CardRemindersPlan?
+
+    private struct ReminderOperation {
+        let milestoneID: String
+        let existing: EKReminder?
+        let due: Date
+        let row: HubSchedulePreviewRow
+    }
+    struct ReminderSchedule {
+        let due: DateComponents
+        let start: DateComponents?
+        let alarms: [EKAlarm]?
+    }
+    private struct ReminderPlan {
+        let preview: HubSchedulePreview
+        let workspace: HealthWorkspace
+        let selectedID: String
+        /// Nil records the explicit preview intent to create a new Hub Health destination.
+        let resolvedID: String?
+        let clinicalConfirmed: Bool
+        let operations: [ReminderOperation]
+    }
+    private struct RoadmapOperation {
+        let reminder: RoadmapReminder
+        let existing: EKReminder?
+    }
+    private struct RoadmapPlan {
+        let preview: HubSchedulePreview
+        let roadmap: FinanceRoadmap
+        let selectedID: String
+        /// Nil records the explicit preview intent to create a new Hub list.
+        let resolvedID: String?
+        let operations: [RoadmapOperation]
+        /// Hub-owned, still open reminders whose roadmap event is now done or skipped.
+        let completions: [EKReminder]
+    }
+    private struct CalendarPlan {
+        let preview: HubSchedulePreview
+        let workspace: HealthWorkspace
+        let selectedID: String
+        /// Nil records the explicit preview intent to create a new Hub Health destination.
+        let resolvedID: String?
+        let clinicalConfirmed: Bool
+        let additions: [HealthCalendarPlanner.RoutineAddition]
+        let removals: [EKEvent]
+        let milestones: [(HealthMilestone, EKEvent?, Date)]
+    }
+
+    func loadReminderDestinations(store: PlanStore) async throws {
+        try await permission(.reminder)
+        let writable = calendars(.reminder)
+        reminderDestinations = writable.map { HubScheduleDestination(id: $0.calendarIdentifier, title: "\($0.title) · \($0.source.title)") }
+        if store.connections.reminderListID.isEmpty, let selected = try preferred(.reminder, selectedID: "") {
+            store.connections.reminderListID = selected.calendarIdentifier
+        }
+    }
+    func loadCalendarDestinations(store: PlanStore) async throws {
+        try await permission(.event)
+        let writable = calendars(.event)
+        calendarDestinations = writable.map { HubScheduleDestination(id: $0.calendarIdentifier, title: "\($0.title) · \($0.source.title)") }
+        // Only the rule's own pick (the one iCloud "Calendar") is saved; with none, Automatic stays
+        // empty and the preview asks the owner to choose.
+        if store.connections.eventCalendarID.isEmpty, let selected = try preferred(.event, selectedID: "") {
+            store.connections.eventCalendarID = selected.calendarIdentifier
+        }
+    }
+    func permission(_ type: EKEntityType) async throws {
+        // Every reminder and calendar flow starts here. The sample must leave nothing behind.
+        guard !PlanStore.shared.isSample else {
+            throw HubScheduleError.message("This is sample data. Start with your own plan to add reminders or calendar events.")
+        }
+        let allowed: Bool = try await withCheckedThrowingContinuation { continuation in
+            let completion: @Sendable (Bool, (any Error)?) -> Void = { allowed, error in
+                if let error { continuation.resume(throwing: error) }
+                else { continuation.resume(returning: allowed) }
+            }
+            if type == .reminder { events.requestFullAccessToReminders(completion: completion) }
+            else { events.requestFullAccessToEvents(completion: completion) }
+        }
+        guard allowed else { throw HubScheduleError.message("Access was not granted. You can change Hub’s Reminders or Calendar access in iPhone Settings.") }
+    }
+    /// Writable lists or calendars, by title. For events the "Family" calendar is never one of
+    /// them (owner, 26 Nov 2026): HealthCalendarPlanner.eventDestinations holds the rule.
+    private func calendars(_ type: EKEntityType) -> [EKCalendar] {
+        let writable = events.calendars(for: type).filter(\.allowsContentModifications).sorted { $0.title < $1.title }
+        guard type == .event else { return writable }
+        let allowed = Set(HealthCalendarPlanner.eventDestinations(writable.map(candidate)).map(\.id))
+        return writable.filter { allowed.contains($0.calendarIdentifier) }
+    }
+    private func candidate(_ calendar: EKCalendar) -> HealthCalendarPlanner.CalendarCandidate {
+        HealthCalendarPlanner.CalendarCandidate(
+            id: calendar.calendarIdentifier, title: calendar.title,
+            isICloud: calendar.source.sourceType == .calDAV && calendar.source.title.localizedCaseInsensitiveContains("icloud"),
+            writable: calendar.allowsContentModifications)
+    }
+    func preferred(_ type: EKEntityType, selectedID: String) throws -> EKCalendar? {
+        let available = calendars(type)
+        if type == .event {
+            // The saved choice when still allowed, else only the iCloud "Calendar": never the system
+            // default, never Family, never a new calendar. nil leaves the choice to the owner.
+            let choice = try HealthCalendarPlanner.eventDestination(events.calendars(for: .event).map(candidate), savedID: selectedID)
+            return choice.flatMap { picked in available.first { $0.calendarIdentifier == picked.id } }
+        }
+        if !selectedID.isEmpty {
+            guard let selected = available.first(where: { $0.calendarIdentifier == selectedID }) else {
+                throw HubScheduleError.message("The selected destination is missing or read only. Choose an available list or calendar before previewing.")
+            }
+            return selected
+        }
+        if type == .reminder {
+            let master = available.filter { $0.title.localizedCaseInsensitiveContains("master plan") }
+            if master.count == 1 { return master[0] }
+            if master.count > 1 { throw HubScheduleError.message("Several Master Plan lists exist. Choose the intended list.") }
+        }
+        let owned = available.filter { $0.title == "Hub Health" }
+        if owned.count > 1 { throw HubScheduleError.message("Several Hub Health destinations exist. Choose the intended one.") }
+        return owned.first
+    }
+    private func createDestination(_ type: EKEntityType, resolveExisting: Bool = true) throws -> EKCalendar {
+        if resolveExisting, let existing = try preferred(type, selectedID: "") { return existing }
+        // Hub Health is retired as a calendar (owner, 26 Nov 2026); only a reminder list is ever made.
+        guard type == .reminder else {
+            throw HubScheduleError.message("No iCloud calendar named Calendar is available. Choose a calendar in Connections.")
+        }
+        let calendar = EKCalendar(for: type, eventStore: events)
+        calendar.title = "Hub Health"
+        let defaultSource = type == .reminder ? events.defaultCalendarForNewReminders()?.source : events.defaultCalendarForNewEvents?.source
+        guard let source = defaultSource ?? events.sources.first(where: { $0.sourceType == .local || $0.sourceType == .calDAV }) else {
+            throw HubScheduleError.message("No writable account is available. Create a list or calendar in Apple’s app and try again.")
+        }
+        calendar.source = source
+        try events.saveCalendar(calendar, commit: false)
+        return calendar
+    }
+    func reminderItems(in calendar: EKCalendar?) async throws -> [EKReminder] {
+        guard let calendar else { return [] }
+        let predicate = events.predicateForReminders(in: [calendar])
+        let ids: [String]? = await withCheckedContinuation { continuation in
+            events.fetchReminders(matching: predicate) { reminders in
+                continuation.resume(returning: reminders?.map(\.calendarItemIdentifier))
+            }
+        }
+        guard let ids else { throw HubScheduleError.message("Reminders could not be read. No changes were made.") }
+        return ids.compactMap { events.calendarItem(withIdentifier: $0) as? EKReminder }
+    }
+    private func marker(_ kind: String, _ id: String, cycle: String? = nil) -> URL {
+        HealthCalendarPlanner.marker(kind, id, cycle: cycle)
+    }
+    private func isRelative(_ milestone: HealthMilestone) -> Bool {
+        milestone.dayOffset != nil && (milestone.fixedDate?.isEmpty ?? true)
+    }
+    private func reminderMarker(_ milestone: HealthMilestone, workspace: HealthWorkspace) -> URL {
+        marker("milestone", milestone.id, cycle: isRelative(milestone) ? (workspace.cycleID ?? workspace.startDate) : nil)
+    }
+    private func ownsMilestoneURL(_ url: URL?, milestone: HealthMilestone) -> Bool {
+        guard let url else { return true } // An explicitly linked legacy reminder may predate Hub markers.
+        let base = marker("milestone", milestone.id).absoluteString
+        return url.absoluteString == base || url.absoluteString.hasPrefix(base + "/")
+    }
+    private func completedBeforeCurrentCycle(_ reminder: EKReminder, milestone: HealthMilestone, workspace: HealthWorkspace) -> Bool {
+        isRelative(milestone) && reminder.isCompleted && reminder.url != reminderMarker(milestone, workspace: workspace)
+            && ownsMilestoneURL(reminder.url, milestone: milestone)
+    }
+    func destination(_ type: EKEntityType, resolvedID: String?) throws -> EKCalendar {
+        if let resolvedID {
+            guard let calendar = try preferred(type, selectedID: resolvedID) else {
+                throw HubScheduleError.message("The previewed destination is no longer available. Preview again.")
+            }
+            return calendar
+        }
+        // An automatic destination is never resolved for a second time during a write.
+        return try createDestination(type, resolveExisting: false)
+    }
+    private func dueDate(_ date: String, time: String) -> Date? {
+        HealthCalendarPlanner.dueDate(date, time: time)
+    }
+    /// Checkpoints use one explicit schedule policy, including recovery from a partially rebased record.
+    /// No previous due date is needed: stale starts and absolute alerts are repaired on every apply.
+    func reminderSchedule(_ reminder: EKReminder, due: Date, isNew: Bool) throws -> ReminderSchedule {
+        var components = HealthEngine.calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: due)
+        components.calendar = HealthEngine.calendar
+        components.timeZone = HealthEngine.calendar.timeZone
+        guard isNew || !reminder.hasRecurrenceRules else {
+            throw HubScheduleError.message("This linked reminder repeats. Review its recurrence in Reminders; Hub will not reset it.")
+        }
+        let existing = isNew ? [] : (reminder.alarms ?? [])
+        guard !existing.contains(where: { $0.structuredLocation != nil || $0.proximity != .none }) else {
+            throw HubScheduleError.message("This reminder has a location alert. Its alerts, start and due dates are retained for review in Reminders.")
+        }
+        // Preserve relative offsets and all their alarm metadata. The preview explicitly replaces absolute time alerts.
+        var alarms = try existing.filter { $0.absoluteDate == nil }.map { alarm -> EKAlarm in
+            guard let copy = alarm.copy() as? EKAlarm else {
+                throw HubScheduleError.message("An alert could not be copied safely. The reminder was retained.")
+            }
+            return copy
+        }
+        // An existing zero-offset alert already supplies the due-time notification; avoid adding a duplicate.
+        if !alarms.contains(where: { $0.relativeOffset == 0 }) {
+            if let previous = existing.first(where: { $0.absoluteDate != nil }) {
+                guard let dueAlarm = previous.copy() as? EKAlarm else {
+                    throw HubScheduleError.message("A timed alert could not be copied safely. The reminder was retained.")
+                }
+                dueAlarm.absoluteDate = due
+                alarms.append(dueAlarm)
+            } else {
+                alarms.append(EKAlarm(absoluteDate: due))
+            }
+        }
+        return ReminderSchedule(due: components, start: components, alarms: alarms)
+    }
+    func row(_ id: String, _ title: String, _ action: String, _ detail: String, revision: String = "") -> HubSchedulePreviewRow {
+        HubSchedulePreviewRow(id: id, title: title, action: action, detail: detail, revision: revision)
+    }
+    func stamp(_ item: EKCalendarItem) -> String {
+        // Include the schedule itself: some providers do not reliably advance lastModifiedDate.
+        guard let bytes = try? JSONSerialization.data(withJSONObject: recordSnapshot(item), options: [.sortedKeys]) else {
+            return UUID().uuidString // Unreadable metadata makes a preview stale rather than permitting a write.
+        }
+        return bytes.base64EncodedString()
+    }
+
+    func previewHealthReminders(store: PlanStore) async throws -> HubSchedulePreview {
+        try await permission(.reminder)
+        try HealthEngine.validate(store.healthWorkspace)
+        let workspace = store.healthWorkspace
+        let calendar = try preferred(.reminder, selectedID: store.connections.reminderListID)
+        let reminders = try await reminderItems(in: calendar)
+        var rows: [HubSchedulePreviewRow] = []
+        var operations: [ReminderOperation] = []
+        for milestone in workspace.milestones {
+            if milestone.requiresClinicalConfirmation && !clinicalItemsConfirmed {
+                rows.append(row(milestone.id, milestone.title, "Skip", "Confirm current clinician instructions before including this item.")); continue
+            }
+            guard let day = HealthEngine.scheduledDate(for: milestone, in: workspace), let due = dueDate(day, time: milestone.time) else {
+                rows.append(row(milestone.id, milestone.title, "Skip", "A valid date has not been set.")); continue
+            }
+            let url = reminderMarker(milestone, workspace: workspace)
+            let marked = reminders.filter { $0.url == url }
+            let legacyMarked = reminders.filter { $0.url == marker("milestone", milestone.id) }
+            let identifierMatches = milestone.reminderID.map { id in
+                reminders.filter { $0.calendarItemIdentifier == id || $0.calendarItemExternalIdentifier == id }
+            } ?? []
+            if identifierMatches.count > 1 {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "The stored identifier matches several reminders. Resolve the ambiguity in Reminders.")); continue
+            }
+            let matchedID = identifierMatches.first
+            // A completed reminder from a prior cycle may coexist with the current cycle's marker.
+            let completedPriorCycle = matchedID.map {
+                completedBeforeCurrentCycle($0, milestone: milestone, workspace: workspace)
+            } ?? false
+            if let matchedID, let markedItem = marked.first, matchedID.calendarItemIdentifier != markedItem.calendarItemIdentifier, !completedPriorCycle {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "The saved identifier and Hub marker identify different reminders. Both were retained.")); continue
+            }
+            // A stored source identifier can resolve outside the selected list, but cannot be moved silently.
+            let elsewhere = milestone.reminderID.flatMap { events.calendarItem(withIdentifier: $0) as? EKReminder }
+            if let elsewhere, elsewhere.calendar.calendarIdentifier != calendar?.calendarIdentifier {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "The linked reminder is in another list. Select that list to reconcile it.")); continue
+            }
+            if marked.count > 1 {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "Multiple owned reminders match this milestone. Resolve the duplicates in Reminders.")); continue
+            }
+            if matchedID == nil && marked.isEmpty && legacyMarked.count > 1 {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "Several legacy Hub reminders match this milestone.")); continue
+            }
+            let linked = marked.first ?? matchedID ?? legacyMarked.first
+            if let linked = milestone.reminderID, !linked.isEmpty, marked.isEmpty && matchedID == nil && legacyMarked.isEmpty {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "The legacy reminder identifier was not found in this list. Skipped to avoid a duplicate.")); continue
+            }
+            if let linked, !ownsMilestoneURL(linked.url, milestone: milestone) {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "The linked reminder has another URL. Review its ownership before replacing it.")); continue
+            }
+            if let linked, linked.hasRecurrenceRules {
+                rows.append(row(milestone.id, milestone.title, "Conflict", "The linked reminder repeats. Its recurrence, alerts and dates are retained for review in Reminders.", revision: stamp(linked))); continue
+            }
+            let retainedPrior = linked.flatMap { item -> EKReminder? in
+                !milestone.completed && completedBeforeCurrentCycle(item, milestone: milestone, workspace: workspace) ? item : nil
+            }
+            let existing = retainedPrior == nil ? linked : nil
+            if let existing, existing.isCompleted {
+                rows.append(row(milestone.id, milestone.title, "Keep completed", "Historical completion is retained.", revision: stamp(existing))); continue
+            }
+            if existing == nil && milestone.completed {
+                rows.append(row(milestone.id, milestone.title, "Skip", "Already complete in Hub; no new reminder is needed.")); continue
+            }
+            if let existing {
+                do { _ = try reminderSchedule(existing, due: due, isNew: false) }
+                catch {
+                    rows.append(row(milestone.id, milestone.title, "Conflict", error.localizedDescription, revision: stamp(existing))); continue
+                }
+            }
+            let alertDetail = existing == nil ? " · Start and due set to this time, with an alert at due time." : " · Start and due reset to this time. Existing absolute time alerts are replaced by a due-time alert; other relative alert offsets are retained."
+            let detail = "\(day) \(milestone.time.isEmpty ? "09:00" : milestone.time) \(HubCalendar.timeZoneName)" + (retainedPrior == nil ? "" : " · Previous completed reminder retained; this cycle gets a new reminder.") + alertDetail
+            let revision = [existing, retainedPrior, completedPriorCycle ? matchedID : nil].compactMap { $0 }.map(stamp).sorted().joined(separator: ";")
+            let previewRow = row(milestone.id, milestone.title, existing == nil ? "Create" : "Update", detail, revision: revision)
+            rows.append(previewRow)
+            operations.append(ReminderOperation(milestoneID: milestone.id, existing: existing, due: due, row: previewRow))
+        }
+        let preview = HubSchedulePreview(kind: "Reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: Date())
+        preparedReminders = ReminderPlan(preview: preview, workspace: workspace, selectedID: store.connections.reminderListID, resolvedID: calendar?.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, operations: operations)
+        return preview
+    }
+
+    func syncHealthReminders(store: PlanStore, expectedPreviewID: UUID) async throws -> String {
+        guard var plan = preparedReminders, plan.preview.id == expectedPreviewID else { throw HubScheduleError.message("The approved reminder preview is no longer current. Preview again before applying.") }
+        guard plan.workspace == store.healthWorkspace, plan.selectedID == store.connections.reminderListID, plan.clinicalConfirmed == clinicalItemsConfirmed,
+              Date().timeIntervalSince(plan.preview.createdAt) < 600 else { throw HubScheduleError.message("The plan changed or this preview expired. Preview again.") }
+        let refreshed = try await previewHealthReminders(store: store)
+        guard let refreshedPlan = preparedReminders, refreshed.rows == plan.preview.rows,
+              refreshedPlan.resolvedID == plan.resolvedID, refreshedPlan.selectedID == plan.selectedID,
+              refreshedPlan.workspace == plan.workspace, refreshedPlan.clinicalConfirmed == plan.clinicalConfirmed else {
+            throw HubScheduleError.message("Reminders or the destination changed since the preview. Review a fresh preview before applying.")
+        }
+        plan = refreshedPlan
+        let backup = try saveBackup(kind: "reminders", records: plan.operations.compactMap(\.existing))
+        var next = store.healthWorkspace
+        var saved: [(String, EKReminder)] = []
+        var created = 0
+        do {
+            let calendar = try destination(.reminder, resolvedID: plan.resolvedID)
+            for operation in plan.operations {
+                guard let milestone = next.milestones.first(where: { $0.id == operation.milestoneID }) else { continue }
+                let reminder = operation.existing ?? EKReminder(eventStore: events)
+                if operation.existing == nil { reminder.calendar = calendar; created += 1 }
+                reminder.title = milestone.title
+                reminder.url = reminderMarker(milestone, workspace: plan.workspace)
+                reminder.notes = "Hub Health planning checkpoint. Not a confirmed appointment.\n" + milestone.detail
+                let schedule = try reminderSchedule(reminder, due: operation.due, isNew: operation.existing == nil)
+                reminder.dueDateComponents = schedule.due
+                reminder.startDateComponents = schedule.start
+                reminder.alarms = schedule.alarms
+                reminder.isCompleted = milestone.completed
+                try events.save(reminder, commit: false)
+                saved.append((milestone.id, reminder))
+            }
+            try events.commit()
+            for (id, reminder) in saved {
+                if let index = next.milestones.firstIndex(where: { $0.id == id }) { next.milestones[index].reminderID = reminder.calendarItemIdentifier }
+            }
+            store.healthWorkspace = next
+            store.connections.reminderListID = calendar.calendarIdentifier
+            store.connections.lastReminderSync = ISO8601DateFormatter().string(from: Date())
+        } catch { events.reset(); preparedReminders = nil; throw error }
+        preparedReminders = nil
+        let skipped = plan.preview.rows.count - saved.count
+        let message = "Saved \(saved.count) reminders (\(created) created, \(saved.count - created) updated); \(skipped) retained, skipped or conflicted. Backup: \(backup.lastPathComponent)."
+        store.connections.syncNote = message
+        return message
+    }
+
+    private func futureEvents(in calendar: EKCalendar?, now: Date, through end: Date) -> [EKEvent] {
+        guard let calendar else { return [] }
+        return events.events(matching: events.predicateForEvents(withStart: now, end: end, calendars: [calendar]))
+            .filter { $0.startDate >= now }.sorted { $0.startDate < $1.startDate }
+    }
+    func previewHealthCalendar(store: PlanStore) async throws -> HubSchedulePreview {
+        try await permission(.event)
+        let workspace = store.healthWorkspace
+        try HealthEngine.validate(workspace)
+        guard HealthEngine.date(workspace.startDate) != nil, let endString = HealthEngine.endDate(in: workspace), let lastDay = HealthEngine.date(endString),
+              let end = HealthEngine.calendar.date(byAdding: .day, value: 1, to: lastDay) else {
+            throw HubScheduleError.message("Choose a sprint start date before previewing Calendar.")
+        }
+        let now = Date()
+        guard let calendar = try preferred(.event, selectedID: store.connections.eventCalendarID) else {
+            throw HubScheduleError.message("No iCloud calendar named Calendar is available. Choose a calendar in Connections.")
+        }
+        // Include prior cycle tails, while bounding the read to this one selected calendar.
+        let horizon = max(end, HealthEngine.calendar.date(byAdding: .day, value: 366, to: now)!)
+        let existing = futureEvents(in: calendar, now: now, through: horizon)
+        // Routine decisions are pure (HealthCalendarPlanner); EventKit objects are only mapped in and out.
+        var firstOccurrence: [String: EKEvent] = [:]
+        // Every event is passed in: Hub's own by their marker, and the owner's repeating series so
+        // the planner can adopt one that is already the same block instead of adding a copy.
+        let occurrences = existing.map { event -> HealthCalendarPlanner.Occurrence in
+            if firstOccurrence[event.calendarItemIdentifier] == nil { firstOccurrence[event.calendarItemIdentifier] = event }
+            return HealthCalendarPlanner.Occurrence(seriesID: event.calendarItemIdentifier, marker: event.url?.absoluteString ?? "",
+                                                    notes: event.notes, title: event.title, start: event.startDate,
+                                                    weekdays: Self.repeatingWeekdays(event))
+        }
+        let routinePlan = HealthCalendarPlanner.routines(workspace: workspace, occurrences: occurrences, now: now) { id in
+            firstOccurrence[id].map(stamp) ?? UUID().uuidString
+        }
+        var rows = routinePlan.rows
+        let additions = routinePlan.additions
+        let removals = routinePlan.removals.compactMap { firstOccurrence[$0] }
+        var milestoneOperations: [(HealthMilestone, EKEvent?, Date)] = []
+        for milestone in workspace.milestones {
+            if milestone.completed { rows.append(row("event-\(milestone.id)", milestone.title, "Skip", "Completed checkpoint.")); continue }
+            if milestone.requiresClinicalConfirmation && !clinicalItemsConfirmed {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Skip", "Current clinical instructions need confirmation.")); continue
+            }
+            guard let day = HealthEngine.scheduledDate(for: milestone, in: workspace), let due = dueDate(day, time: milestone.time), due >= now else {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Skip", "No future checkpoint date.")); continue
+            }
+            let url = marker("milestone", milestone.id)
+            let marked = existing.filter { $0.url == url }
+            let linkedItems = milestone.calendarEventID.map { id -> [EKEvent] in
+                if let direct = events.event(withIdentifier: id) { return [direct] }
+                return events.calendarItems(withExternalIdentifier: id).compactMap { $0 as? EKEvent }
+            } ?? []
+            if linkedItems.count > 1 {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "The stored identifier matches several calendar events.")); continue
+            }
+            let byID = linkedItems.first
+            if let byID, let markedItem = marked.first, byID.calendarItemIdentifier != markedItem.calendarItemIdentifier {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Saved identifier and Hub marker identify different events. Both were retained.")); continue
+            }
+            if let byID, byID.calendar.calendarIdentifier != calendar.calendarIdentifier {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Linked event belongs to another calendar.")); continue
+            }
+            if marked.count > 1 {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Several owned events match this milestone.")); continue
+            }
+            let match = byID ?? marked.first
+            if let id = milestone.calendarEventID, !id.isEmpty, match == nil {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Legacy event identifier not found. Skipped to avoid a duplicate.")); continue
+            }
+            if let match, match.startDate < now || (match.url != nil && match.url != url) || match.hasRecurrenceRules {
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Linked event is past, recurring, or has another owner URL. It was retained.")); continue
+            }
+            rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", HealthCalendarPlanner.milestoneDetail(day: day), revision: match.map(stamp) ?? ""))
+            milestoneOperations.append((milestone, match, due))
+        }
+        rows.sort { $0.id < $1.id }
+        let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
+        preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removals: removals, milestones: milestoneOperations)
+        return preview
+    }
+
+    /// The days a repeating event falls on, for adoption: [] for daily, the listed days for weekly
+    /// (the start's own day when none are listed), nil for anything else.
+    private static func repeatingWeekdays(_ event: EKEvent) -> [Int]? {
+        guard let rule = event.recurrenceRules?.first, event.recurrenceRules?.count == 1, rule.interval == 1 else { return nil }
+        switch rule.frequency {
+        case .daily: return []
+        case .weekly:
+            if let days = rule.daysOfTheWeek, !days.isEmpty { return days.map(\.dayOfTheWeek.rawValue) }
+            return [HealthEngine.calendar.component(.weekday, from: event.startDate)]
+        default: return nil
+        }
+    }
+
+    func syncHealthCalendar(store: PlanStore, expectedPreviewID: UUID) async throws -> String {
+        guard var plan = preparedCalendar, plan.preview.id == expectedPreviewID, plan.workspace == store.healthWorkspace,
+              plan.selectedID == store.connections.eventCalendarID, plan.clinicalConfirmed == clinicalItemsConfirmed,
+              Date().timeIntervalSince(plan.preview.createdAt) < 600 else {
+            throw HubScheduleError.message("Preview the current calendar changes before applying them.")
+        }
+        let refreshed = try await previewHealthCalendar(store: store)
+        guard let refreshedPlan = preparedCalendar, refreshed.rows == plan.preview.rows,
+              refreshedPlan.resolvedID == plan.resolvedID, refreshedPlan.selectedID == plan.selectedID,
+              refreshedPlan.workspace == plan.workspace, refreshedPlan.clinicalConfirmed == plan.clinicalConfirmed else {
+            throw HubScheduleError.message("Calendar or the destination changed since the preview. Review a fresh preview before applying.")
+        }
+        plan = refreshedPlan
+        let backup = try saveBackup(kind: "calendar", records: plan.removals + plan.milestones.compactMap { $0.1 })
+        var next = store.healthWorkspace
+        var savedMilestones: [(String, EKEvent)] = []
+        do {
+            let calendar = try destination(.event, resolvedID: plan.resolvedID)
+            for old in plan.removals { try events.remove(old, span: .futureEvents, commit: false) }
+            for operation in plan.additions {
+                let event = EKEvent(eventStore: events)
+                event.calendar = calendar
+                event.title = operation.title
+                event.url = operation.marker
+                event.notes = operation.signature
+                event.timeZone = HealthEngine.calendar.timeZone
+                event.startDate = operation.start; event.endDate = operation.start.addingTimeInterval(TimeInterval(operation.minutes * 60))
+                event.alarms = HealthCalendarPlanner.routineAlarmOffsets.map { EKAlarm(relativeOffset: $0) }
+                let weekdays = (operation.habit.weekdays.isEmpty ? Array(1...7) : operation.habit.weekdays).compactMap { value -> EKRecurrenceDayOfWeek? in
+                    guard let day = EKWeekday(rawValue: value) else { return nil }
+                    return EKRecurrenceDayOfWeek(day)
+                }
+                event.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, daysOfTheWeek: weekdays, daysOfTheMonth: nil, monthsOfTheYear: nil, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: nil, end: EKRecurrenceEnd(end: operation.end))]
+                try events.save(event, span: .thisEvent, commit: false)
+            }
+            for (milestone, existing, due) in plan.milestones {
+                let event = existing ?? EKEvent(eventStore: events)
+                if existing == nil { event.calendar = calendar }
+                event.title = "Health checkpoint · \(milestone.title)"
+                event.url = marker("milestone", milestone.id)
+                event.notes = "Hub Health planning block. Not a booked appointment.\n" + milestone.detail
+                event.timeZone = HealthEngine.calendar.timeZone
+                event.startDate = due; event.endDate = due.addingTimeInterval(TimeInterval(HealthCalendarPlanner.milestoneMinutes * 60))
+                // Assigned, not appended: an updated block ends with exactly the planned alert.
+                event.alarms = HealthCalendarPlanner.milestoneAlarmOffsets.map { EKAlarm(relativeOffset: $0) }
+                try events.save(event, span: .thisEvent, commit: false)
+                savedMilestones.append((milestone.id, event))
+            }
+            try events.commit()
+            for (id, event) in savedMilestones {
+                if let index = next.milestones.firstIndex(where: { $0.id == id }) { next.milestones[index].calendarEventID = event.eventIdentifier }
+            }
+            store.healthWorkspace = next
+            store.connections.eventCalendarID = calendar.calendarIdentifier
+            store.connections.lastCalendarSync = ISO8601DateFormatter().string(from: Date())
+        } catch { events.reset(); preparedCalendar = nil; throw error }
+        preparedCalendar = nil
+        let count = plan.additions.count + plan.removals.count + savedMilestones.count
+        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removals.count) future series removed, \(savedMilestones.count) checkpoint blocks. Backup: \(backup.lastPathComponent)."
+        store.connections.syncNote = message
+        return message
+    }
+
+    func addReminder(title: String, due: Date?, section: String) async throws -> String {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { throw HubScheduleError.message("A reminder needs a title.") }
+        try await permission(.reminder)
+        let store = PlanStore.shared
+        let calendar = try preferred(.reminder, selectedID: store.connections.reminderListID) ?? createDestination(.reminder)
+        let reminder = EKReminder(eventStore: events)
+        reminder.calendar = calendar; reminder.title = title
+        reminder.notes = "Added to Hub · \(section) by your shortcut."
+        reminder.url = URL(string: "hub://section/\(section.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "today")")
+        if let due {
+            let schedule = try reminderSchedule(reminder, due: due, isNew: true)
+            reminder.dueDateComponents = schedule.due
+            reminder.alarms = schedule.alarms
+        }
+        do { try events.save(reminder, commit: false); try events.commit() }
+        catch { events.reset(); throw error }
+        store.connections.reminderListID = calendar.calendarIdentifier
+        return "Added ‘\(title)’ to \(calendar.title)."
+    }
+
+    private func recordSnapshot(_ item: EKCalendarItem) -> [String: Any] {
+        var result: [String: Any] = ["id": item.calendarItemIdentifier, "calendarID": item.calendar?.calendarIdentifier ?? "",
+            "lastModified": item.lastModifiedDate.map { $0.timeIntervalSince1970 as Any } ?? NSNull(),
+            "title": item.title ?? "", "notes": item.notes ?? "", "url": item.url?.absoluteString ?? ""]
+        if let reminder = item as? EKReminder {
+            result["completed"] = reminder.isCompleted
+            result["due"] = reminder.dueDateComponents?.description ?? ""
+            result["start"] = reminder.startDateComponents?.description ?? ""
+        }
+        result["alarms"] = item.alarms?.map { alarm -> [String: Any] in
+            var record: [String: Any] = ["relativeOffset": alarm.relativeOffset,
+                "absoluteDate": alarm.absoluteDate.map { $0.timeIntervalSince1970 as Any } ?? NSNull(),
+                "proximity": alarm.proximity.rawValue]
+            if let location = alarm.structuredLocation {
+                var snapshot: [String: Any] = ["title": location.title ?? "", "radius": location.radius]
+                if let point = location.geoLocation {
+                    snapshot["latitude"] = point.coordinate.latitude; snapshot["longitude"] = point.coordinate.longitude
+                }
+                record["location"] = snapshot
+            }
+            return record
+        } ?? []
+        result["recurrence"] = item.recurrenceRules?.map { rule in
+            ["frequency": rule.frequency.rawValue, "interval": rule.interval,
+             "calendar": rule.calendarIdentifier, "firstWeekday": rule.firstDayOfTheWeek,
+             "weekdays": rule.daysOfTheWeek?.map { ["day": $0.dayOfTheWeek.rawValue, "week": $0.weekNumber] } ?? [],
+             "monthDays": rule.daysOfTheMonth ?? [], "months": rule.monthsOfTheYear ?? [],
+             "yearDays": rule.daysOfTheYear ?? [], "yearWeeks": rule.weeksOfTheYear ?? [],
+             "positions": rule.setPositions ?? [],
+             "end": rule.recurrenceEnd?.endDate.map { $0.timeIntervalSince1970 as Any } ?? NSNull(),
+             "count": rule.recurrenceEnd?.occurrenceCount ?? 0] as [String: Any]
+        } ?? []
+        if let event = item as? EKEvent {
+            result["start"] = event.startDate.timeIntervalSince1970
+            result["end"] = event.endDate.timeIntervalSince1970
+            result["timeZone"] = event.timeZone?.identifier ?? ""
+            result["allDay"] = event.isAllDay
+        }
+        return result
+    }
+
+    /// Backups are private local app data, written before modifying existing records.
+    func saveBackup(kind: String, records: [EKCalendarItem]) throws -> URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("HubScheduleBackups", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+        let rows = records.map(recordSnapshot)
+        let url = base.appendingPathComponent("\(kind)-\(UUID().uuidString).json")
+        let data = try JSONSerialization.data(withJSONObject: ["savedAt": ISO8601DateFormatter().string(from: Date()), "records": rows], options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return url
+    }
+}
+
+// MARK: - Money roadmap reminders
+// Same Preview then Apply contract as Health, with its own marker kind: only reminders whose URL is
+// hub://finance/roadmap/<event id> are ever edited. Finance dates never go to Calendar.
+extension HubScheduleService {
+    private func roadmapMarker(_ eventID: String) -> URL {
+        URL(string: "hub://finance/roadmap")!.appendingPathComponent(eventID)
+    }
+    private func roadmapEventID(_ url: URL?) -> String? {
+        guard let url, url.scheme == "hub", url.host == "finance" else { return nil }
+        let parts = url.pathComponents
+        return parts.count == 3 && parts[1] == "roadmap" ? parts[2] : nil
+    }
+    private func roadmapTitle(_ event: RoadmapEvent) -> String {
+        event.amount.map { "\(event.title) · \(HubFormat.fullRupees($0))" } ?? event.title
+    }
+
+    func previewRoadmapReminders(store: PlanStore, now: Date = Date()) async throws -> HubSchedulePreview {
+        try await permission(.reminder)
+        guard let roadmap = store.financeWorkspace.roadmap else {
+            throw HubScheduleError.message("There is no money roadmap on this phone yet.")
+        }
+        let calendar = try preferred(.reminder, selectedID: store.connections.reminderListID)
+        let reminders = try await reminderItems(in: calendar)
+        let owned = reminders.filter { roadmapEventID($0.url) != nil }
+        var rows: [HubSchedulePreviewRow] = []
+        var operations: [RoadmapOperation] = []
+        let candidates = RoadmapEngine.reminders(roadmap, today: HealthEngine.dateString(now))
+        for item in candidates {
+            let matches = owned.filter { $0.url == roadmapMarker(item.eventID) }
+            let when = "\(HubFormat.date(item.date)) \(item.time) \(HubCalendar.timeZoneName)"
+            if matches.count > 1 {
+                rows.append(row("roadmap-\(item.eventID)", item.title, "Conflict", "Several Hub reminders carry this marker. Resolve the duplicates in Reminders.")); continue
+            }
+            let existing = matches.first
+            if let existing, existing.isCompleted {
+                rows.append(row("roadmap-\(item.eventID)", item.title, "Keep completed", "Completed in Reminders; retained.", revision: stamp(existing))); continue
+            }
+            if let existing {
+                do { _ = try reminderSchedule(existing, due: item.due, isNew: false) }
+                catch {
+                    rows.append(row("roadmap-\(item.eventID)", item.title, "Conflict", error.localizedDescription, revision: stamp(existing))); continue
+                }
+            }
+            rows.append(row("roadmap-\(item.eventID)", item.title, existing == nil ? "Create" : "Update",
+                            "\(when) · alert at that time.", revision: existing.map(stamp) ?? ""))
+            operations.append(RoadmapOperation(reminder: item, existing: existing))
+        }
+        let wanted = Set(candidates.map(\.eventID))
+        var completions: [EKReminder] = []
+        for reminder in owned where !reminder.isCompleted {
+            guard let id = roadmapEventID(reminder.url), !wanted.contains(id),
+                  let event = roadmap.events.first(where: { $0.id == id }), !event.status.isOpen else { continue }
+            completions.append(reminder)
+            rows.append(row("roadmap-\(id)", event.title, "Complete", "Marked \(event.status == .done ? "done" : "skipped") in Hub; its reminder is completed.", revision: stamp(reminder)))
+        }
+        let preview = HubSchedulePreview(kind: "Roadmap reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: now)
+        preparedRoadmap = RoadmapPlan(preview: preview, roadmap: roadmap, selectedID: store.connections.reminderListID,
+                                      resolvedID: calendar?.calendarIdentifier, operations: operations, completions: completions)
+        return preview
+    }
+
+    func syncRoadmapReminders(store: PlanStore, expectedPreviewID: UUID) async throws -> String {
+        guard let plan = preparedRoadmap, plan.preview.id == expectedPreviewID else {
+            throw HubScheduleError.message("The approved reminder preview is no longer current. Preview again before applying.")
+        }
+        guard plan.roadmap == store.financeWorkspace.roadmap, plan.selectedID == store.connections.reminderListID,
+              Date().timeIntervalSince(plan.preview.createdAt) < 600 else {
+            throw HubScheduleError.message("The roadmap changed or this preview expired. Preview again.")
+        }
+        let refreshed = try await previewRoadmapReminders(store: store)
+        guard let fresh = preparedRoadmap, refreshed.rows == plan.preview.rows, fresh.resolvedID == plan.resolvedID,
+              fresh.roadmap == plan.roadmap else {
+            throw HubScheduleError.message("Reminders or the destination changed since the preview. Review a fresh preview before applying.")
+        }
+        let backup = try saveBackup(kind: "roadmap-reminders", records: fresh.operations.compactMap(\.existing) + fresh.completions)
+        var created = 0, updated = 0
+        do {
+            let calendar = try destination(.reminder, resolvedID: fresh.resolvedID)
+            for operation in fresh.operations {
+                guard let event = fresh.roadmap.events.first(where: { $0.id == operation.reminder.eventID }) else { continue }
+                let reminder = operation.existing ?? EKReminder(eventStore: events)
+                if operation.existing == nil { reminder.calendar = calendar; created += 1 } else { updated += 1 }
+                reminder.title = roadmapTitle(event)
+                reminder.url = roadmapMarker(event.id)
+                reminder.notes = "Hub money roadmap · \(event.direction.rawValue) · \(event.status == .toConfirm ? "to confirm" : "planned"). A planning date, not a payment instruction." + (event.note.map { "\n" + $0 } ?? "")
+                let schedule = try reminderSchedule(reminder, due: operation.reminder.due, isNew: operation.existing == nil)
+                reminder.dueDateComponents = schedule.due
+                reminder.startDateComponents = schedule.start
+                reminder.alarms = schedule.alarms
+                try events.save(reminder, commit: false)
+            }
+            for reminder in fresh.completions {
+                reminder.isCompleted = true
+                try events.save(reminder, commit: false)
+            }
+            try events.commit()
+            store.connections.reminderListID = calendar.calendarIdentifier
+            store.connections.lastReminderSync = ISO8601DateFormatter().string(from: Date())
+        } catch { events.reset(); preparedRoadmap = nil; throw error }
+        preparedRoadmap = nil
+        let message = "Saved \(created + updated) roadmap reminders (\(created) created, \(updated) updated), \(fresh.completions.count) completed; the rest retained or conflicted. Backup: \(backup.lastPathComponent)."
+        store.connections.syncNote = message
+        return message
+    }
+}

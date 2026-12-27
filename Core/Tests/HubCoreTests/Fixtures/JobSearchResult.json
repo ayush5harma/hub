@@ -1,0 +1,21 @@
+{
+  "checkedOn": "2026-12-25",
+  "leads": [
+    {"company": "Example Orbit", "role": "Platform Engineer", "payText": "34-40 lakh", "workMode": "remote",
+     "location": "India", "link": "https://www.example.com/orbit/1?utm_source=feed", "source": "example.com",
+     "postedOn": "2026-12-23", "note": "Asks for Kubernetes."},
+    {"company": "Sample Harbour", "role": "Backend Engineer", "payText": null, "workMode": "unknown",
+     "location": null, "link": "https://jobs.example.org/harbour/2", "source": "", "postedOn": null, "note": ""},
+    {"company": "Kept Already", "role": "Engineer", "payText": null, "workMode": "office", "location": null,
+     "link": "https://example.com/kept", "source": "example.com", "postedOn": null, "note": "Same posting."},
+    {"company": "Sample Harbour", "role": "Backend Engineer", "payText": null, "workMode": "hybrid", "location": null,
+     "link": "https://jobs.example.org/harbour/2/", "source": "jobs.example.org", "postedOn": null, "note": "Twice."},
+    {"company": "", "role": "No company", "payText": null, "workMode": "remote", "location": null,
+     "link": "https://example.com/nameless", "source": "example.com", "postedOn": null, "note": ""},
+    {"company": "Demo Kiln", "role": "Engineer", "payText": null, "workMode": "remote", "location": null,
+     "link": "javascript:alert(1)", "source": "example.com", "postedOn": null, "note": ""}
+  ],
+  "pagesRead": ["https://example.com/orbit"],
+  "skipped": 2,
+  "remarks": ["One job site did not answer."]
+}

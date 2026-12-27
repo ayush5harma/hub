@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleDisplayName</key><string>Hub</string>
+    <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>LSRequiresIPhoneOS</key><true/>
+    <!-- Schemes the Health tab's Open card asks canOpenURL about (HealthAppLink.all); an app whose
+         scheme is not listed here is never offered. -->
+    <key>LSApplicationQueriesSchemes</key>
+    <array><string>fitnessapp</string><string>activitytoday</string><string>x-apple-health</string><string>fitia</string><string>x-apple-reminderkit</string></array>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+        <key>CFBundleURLSchemes</key><array><string>hub</string></array>
+    </dict></array>
+    <!-- The names this build carries (scripts/generate_project.py; read by HubBuildConfig and
+         BackupInventory): the folder under Application Support, and the Keychain service prefix. -->
+    <key>HubDataFolder</key><string>$(HUB_DATA_FOLDER)</string>
+    <key>HubKeychainServicePrefix</key><string>$(HUB_KEYCHAIN_SERVICE_PREFIX)</string>
+    <key>HubSharedKeychainAccessGroup</key><string>$(HUB_SHARED_KEYCHAIN_ACCESS_GROUP)</string>
+    <!-- The app's own access group (its application identifier) for the hub token and statement
+         passwords; HubKeychain pins it so those items never land in the widget's shared group. -->
+    <key>HubAppKeychainAccessGroup</key><string>$(HUB_APP_KEYCHAIN_ACCESS_GROUP)</string>
+    <!-- NSAllowsLocalNetworking only: lets a DEBUG simulator build reach a hub on this Mac at
+         http://127.0.0.1 or localhost for end-to-end tests. HubBridgeConfig refuses plain http in
+         release builds and to any other host, so every real hub is still https with full ATS. -->
+    <key>NSAppTransportSecurity</key>
+    <dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Hub uses calendar access to sync the health routines and milestones you select to your chosen calendar.</string>
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>Hub uses reminders access to sync the Home, Finance and Health tasks you select to your chosen reminders list.</string>
+    <key>UIApplicationSceneManifest</key>
+    <dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+    <!-- A plain colour and nothing else, the supported way to have no splash: LaunchBackground matches
+         systemGroupedBackground, Summary's first frame, in light, dark and Increase Contrast, so launch
+         goes straight into the app (owner, 29 Nov 2026; HubLaunchScreenTests holds both to it). -->
+    <key>UILaunchScreen</key>
+    <dict>
+        <key>UIColorName</key><string>LaunchBackground</string>
+    </dict>
+    <key>UISupportedInterfaceOrientations</key>
+    <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+</dict>
+</plist>

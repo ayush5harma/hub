@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "maskTerms": ["Example Cardholder", "1 Sample Street"],
+  "profiles": [
+    {
+      "id": "axis-airtel", "productKey": "axis-airtel", "nickname": "Airtel Axis", "issuer": "Axis Bank", "network": "mastercard",
+      "last4": "0001", "creditLimitINR": 100000, "cycleEndDay": 11, "statementDay": 12, "dueOffsetDays": 20,
+      "plannedBills": [
+        { "label": "Airtel postpaid (example)", "merchantKey": "airtel", "category": "telecom", "paidVia": "airtel-thanks", "amountINR": 1000, "dayOfMonth": 16 }
+      ]
+    },
+    {
+      "id": "amazon-icici", "productKey": "amazon-icici", "nickname": "Amazon Pay ICICI", "issuer": "ICICI Bank", "network": "visa",
+      "last4": "0002", "sharedLimitGroup": "icici-example", "cycleEndDay": 18, "statementDay": 18, "dueOffsetDays": 18, "datesEstimated": true
+    },
+    {
+      "id": "icici-coral", "productKey": "icici-coral", "nickname": "Coral", "issuer": "ICICI Bank", "network": "rupay",
+      "last4": "0003", "sharedLimitGroup": "icici-example", "anniversary": "04-01", "chasingMilestoneIds": ["annual-spend"]
+    },
+    {
+      "id": "kiwi-neon", "productKey": "kiwi-neon", "nickname": "Kiwi", "issuer": "YES Bank", "network": "rupay",
+      "last4": "0004", "creditLimitINR": 50000, "cycleEndDay": 20, "statementDay": 20, "dueOffsetDays": 20
+    },
+    {
+      "id": "hdfc-diners-privilege", "productKey": "hdfc-diners-privilege", "nickname": "Diners Privilege", "issuer": "HDFC Bank",
+      "network": "diners", "last4": "0005", "creditLimitINR": 80000, "statementDay": 15, "dueOffsetDays": 20, "datesEstimated": true,
+      "acceptedSpendTypes": ["amazon", "online-card"]
+    },
+    {
+      "id": "sbi-debit", "productKey": "sbi-debit", "nickname": "SBI debit", "issuer": "State Bank of India", "isDebit": true
+    }
+  ],
+  "transactions": [
+    {
+      "id": "manual-example-0001", "cardId": "hdfc-diners-privilege", "date": "2026-11-10", "description": "Example provisional charge",
+      "merchantKey": null, "category": "travel", "channel": "online", "amountINR": 2500, "direction": "debit", "kind": "purchase",
+      "international": false, "provenance": "manual", "note": "Entered before the statement; replaced when the statement is imported."
+    }
+  ]
+}

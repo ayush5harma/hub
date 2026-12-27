@@ -1,0 +1,225 @@
+import Foundation
+import XCTest
+import HubCore
+@testable import Hub
+
+private let address = URL(string: "https://script.google.com/macros/s/EXAMPLE_id-1/exec")!
+
+private func stubbedClient() -> LedgerClient {
+    let configuration = LedgerClient.makeSession().configuration
+    configuration.protocolClasses = [StubHubProtocol.self]
+    return LedgerClient(session: URLSession(configuration: configuration))
+}
+
+final class LedgerClientTests: XCTestCase {
+    private func answer(_ text: String, status: Int = 200) {
+        StubHub.shared.reset { _, _ in (status, Data(text.utf8)) }
+    }
+
+    private func failure(of request: LedgerRequest, to url: URL = address) async -> LedgerError? {
+        do { _ = try await stubbedClient().send(request, to: url); return nil } catch { return error as? LedgerError }
+    }
+
+    func testAPostWithAPlainTextJSONBodyIsSentAndTheAnswerRead() async throws {
+        answer(#"{"ok":true,"version":1,"sheet":{"name":"Hub ledger"},"leads":[],"inbox":[]}"#)
+        let read = try await stubbedClient().send(.sync(key: "secret", today: "2026-12-26"), to: address)
+        XCTAssertEqual(read.sheet?.name, "Hub ledger")
+        XCTAssertEqual(read.leads, [])
+        let sent = try XCTUnwrap(StubHub.shared.requests.first)
+        XCTAssertEqual(sent.method, "POST")
+        XCTAssertEqual(sent.path, "/macros/s/EXAMPLE_id-1/exec")
+        XCTAssertEqual(sent.headers["Content-Type"], "text/plain;charset=utf-8")
+        XCTAssertNil(sent.headers["Authorization"])
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(sent.body)) as? [String: Any])
+        XCTAssertEqual(body["op"] as? String, "sync")
+        XCTAssertEqual(body["key"] as? String, "secret")
+    }
+
+    func testASignInPageIsNotASuccess() async {
+        answer("<!DOCTYPE html><html><body>Sign in</body></html>")
+        let error = await failure(of: .ping(key: "k"))
+        XCTAssertEqual(error, .unexpectedAnswer)
+        XCTAssertEqual(error?.errorDescription, "The ledger did not answer as expected. Check the deployment's access is set to Anyone.")
+        answer("gone", status: 404)
+        let missing = await failure(of: .ping(key: "k"))
+        XCTAssertEqual(missing, .server(404))
+    }
+
+    func testEachErrorCodeIsItsOwnError() async {
+        let cases: [(String, LedgerError)] = [
+            ("unauthorized", .unauthorized), ("already_claimed", .alreadyClaimed), ("layout_changed", .layoutChanged("why")),
+            ("too_large", .tooLarge("why")), ("bad_request", .refused("why")),
+        ]
+        for (code, expected) in cases {
+            answer(#"{"ok":false,"error":"\#(code)","message":"why"}"#)
+            let error = await failure(of: .claim)
+            XCTAssertEqual(error, expected, code)
+        }
+    }
+
+    func testATimeoutIsSaidAsSuch() async {
+        StubHub.shared.reset(error: URLError(.timedOut)) { _, _ in (200, Data()) }
+        let error = await failure(of: .claim)
+        XCTAssertEqual(error, .unreachable("no answer within 30 seconds"))
+    }
+
+    func testAnyOtherAddressIsRefusedBeforeAnythingIsSent() async {
+        answer(#"{"ok":true}"#)
+        for other in ["https://evil.example/macros/s/a/exec", "http://script.google.com/macros/s/a/exec",
+                      "https://script.google.com/macros/s/a/dev", "http://127.0.0.1:8787/exec"] {
+            let error = await failure(of: .ping(key: "secret"), to: URL(string: other)!)
+            XCTAssertEqual(error, .invalidAddress, other)
+        }
+        XCTAssertTrue(StubHub.shared.requests.isEmpty)
+    }
+
+    func testTheSessionKeepsNothing() {
+        let configuration = LedgerClient.makeSession().configuration
+        XCTAssertNil(configuration.urlCache)
+        XCTAssertNil(configuration.httpCookieStorage)
+        XCTAssertFalse(configuration.httpShouldSetCookies)
+        XCTAssertEqual(configuration.timeoutIntervalForRequest, 30)
+    }
+}
+
+/// The stub sheet, with a switch for being offline and a record of what was asked.
+private final class FlakyLedger: LedgerTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private let sheet = LedgerStub()
+    private var failure: LedgerError?
+    private var sent: [LedgerRequest] = []
+    var requests: [LedgerRequest] { lock.withLock { sent } }
+    func fail(with error: LedgerError?) { lock.withLock { failure = error } }
+    func forgetRequests() { lock.withLock { sent = [] } }
+
+    func send(_ request: LedgerRequest, to url: URL) async throws -> LedgerAnswer {
+        let error = lock.withLock { () -> LedgerError? in
+            sent.append(request)
+            return failure
+        }
+        if let error { throw error }
+        return try await sheet.send(request, to: url)
+    }
+}
+
+@MainActor final class LedgerModelTests: XCTestCase {
+    private var folder: URL!
+    private let secrets = LedgerMemorySecrets()
+    private let ledger = FlakyLedger()
+
+    override func setUp() {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString)")
+    }
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func model(_ store: PlanStore) throws -> LedgerModel {
+        let cards = CardsStore(directory: folder.appendingPathComponent("cards"), seed: (try CardsSeed.bundledExample(), false))
+        return LedgerModel(store: store, cards: cards, transport: ledger, secrets: secrets)
+    }
+
+    func testConnectingClaimsPingsAndSyncsAndTheKeyStaysOutOfThePlan() async throws {
+        let store = PlanStore(directory: folder)
+        let model = try model(store)
+        await model.connect(to: " \(address.absoluteString) ")
+        XCTAssertNil(model.problem)
+        XCTAssertTrue(model.isConnected)
+        XCTAssertEqual(ledger.requests.map(\.op), ["claim", "ping", "sync"])
+        XCTAssertEqual(store.jobLeads.map(\.company), ["Sheet Example Works"])
+        XCTAssertEqual(store.data.ledger?.suggestions.map(\.title), ["Pay the sample water bill"])
+        XCTAssertNil(ledger.requests.last?.agenda, "sharing is off until it is switched on")
+        let saved = String(decoding: try Data(contentsOf: folder.appendingPathComponent("plan.json")), as: UTF8.self)
+        XCTAssertFalse(saved.contains("stub-key"))
+        XCTAssertFalse(saved.contains("script.google.com"))
+    }
+
+    func testANewConnectionDoesNotInheritAnOldOnesSharing() async throws {
+        let store = PlanStore(directory: folder)
+        store.startLedger()
+        store.updateLedger { $0.setAgendaSharing(true) }
+        let model = try model(store)
+        await model.connect(to: address.absoluteString)
+        XCTAssertEqual(store.data.ledger?.shareAgenda, false)
+        XCTAssertNil(ledger.requests.last?.agenda)
+    }
+
+    func testASheetAlreadyClaimedIsNotConnectedAndSaysWhatToDo() async throws {
+        ledger.fail(with: .alreadyClaimed)
+        let model = try model(PlanStore(directory: folder))
+        await model.connect(to: address.absoluteString)
+        XCTAssertFalse(model.isConnected)
+        XCTAssertNil(secrets.address())
+        XCTAssertEqual(model.problem?.contains("Reset connection"), true)
+    }
+
+    func testAChangeAndAnAnswerMadeOfflineSurviveARestartAndReachTheSheet() async throws {
+        var store = PlanStore(directory: folder)
+        var model = try model(store)
+        await model.connect(to: address.absoluteString)
+        ledger.fail(with: .unreachable("offline"))
+
+        let lead = try XCTUnwrap(store.jobLeads.first)
+        XCTAssertTrue(store.updateJobLead(id: lead.id, status: .applied, note: "Sent", nextDate: nil, today: "2026-12-26"))
+        let suggestion = try XCTUnwrap(store.data.ledger?.suggestions.first)
+        store.acceptSuggestion(suggestion.id)
+        await model.sync()
+        XCTAssertEqual(model.problem, "The ledger could not be reached: offline")
+
+        store = PlanStore(directory: folder)
+        model = try self.model(store)
+        XCTAssertEqual(store.jobLeads.first?.status, .applied)
+        XCTAssertEqual(store.data.ledger?.changes[lead.id], [.note, .status])
+        XCTAssertEqual(store.data.ledger?.suggestions, [], "an answered row is not offered again while it waits")
+        XCTAssertEqual(store.data.tasks.filter { $0.title == suggestion.title }.count, 1)
+
+        ledger.fail(with: nil)
+        ledger.forgetRequests()
+        await model.sync()
+        XCTAssertNil(model.problem)
+        XCTAssertEqual(ledger.requests.first?.inboxHandled, [LedgerHandled(id: suggestion.id, status: .taken)])
+        XCTAssertEqual(ledger.requests.last?.leads?.first?.status, "applied")
+        XCTAssertEqual(store.data.ledger?.changes, [:])
+        XCTAssertEqual(store.data.ledger?.decisions, [:])
+    }
+
+    func testAKeyTheSheetForgotOffersToReconnect() async throws {
+        let model = try model(PlanStore(directory: folder))
+        await model.connect(to: address.absoluteString)
+        ledger.fail(with: .unauthorized)
+        await model.sync()
+        XCTAssertTrue(model.needsReconnect)
+        ledger.fail(with: nil)
+        await model.reconnect()
+        XCTAssertFalse(model.needsReconnect)
+        XCTAssertNil(model.problem)
+    }
+
+    func testTheAgendaIsSentWhileSharingAndClearedOnceAfter() async throws {
+        let store = PlanStore(directory: folder)
+        let model = try model(store)
+        await model.connect(to: address.absoluteString)
+        store.updateLedger { $0.setAgendaSharing(true) }
+        await model.sync()
+        XCTAssertNotNil(ledger.requests.last?.agenda)
+        store.updateLedger { $0.setAgendaSharing(false) }
+        ledger.forgetRequests()
+        await model.sync()
+        XCTAssertEqual(ledger.requests.last?.agenda, [])
+        ledger.forgetRequests()
+        await model.sync()
+        XCTAssertEqual(ledger.requests.compactMap(\.agenda), [])
+    }
+
+    func testDisconnectingForgetsTheAddressKeyAndState() async throws {
+        let store = PlanStore(directory: folder)
+        let model = try model(store)
+        await model.connect(to: address.absoluteString)
+        model.disconnect()
+        XCTAssertFalse(model.isConnected)
+        XCTAssertNil(secrets.key())
+        XCTAssertNil(secrets.address())
+        XCTAssertNil(store.data.ledger)
+        XCTAssertEqual(store.jobLeads.count, 1, "the leads stay on the phone")
+    }
+}

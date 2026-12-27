@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""Start a Hub profile folder, or check one before it goes to the phone or a build.
+
+  python3 scripts/hub_profile.py init <dir>    write the template (invented content) into an empty folder
+  python3 scripts/hub_profile.py check <dir>   say what is there and what is wrong with it
+
+The folder is described in its own README (template/profile/README.md). `check` prints file names and counts
+only, never anything a file holds, so its output can be pasted into a bug report. The names and limits are the
+app's (Core/Sources/HubCore/ProfileFolder.swift); the app also checks the plan field by field, which this
+cannot.
+
+A file iCloud has evicted is reported as not checked and does not fail the check; only a real fault does.
+"""
+from __future__ import annotations
+
+import errno
+import json
+import os
+import re
+import shutil
+import sys
+import unicodedata
+from pathlib import Path
+from urllib.parse import urlsplit
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "template" / "profile"
+
+MB = 1_000_000
+LIMITS = {"text": 100_000, "plan": 10 * MB - 1, "cards": 5 * MB, "update": MB, "document": 50 * MB,
+          "media": 1000 * MB, "resume": 10 * MB, "total": 2000 * MB}
+MOST = {"updates": 50, "documents": 100, "media": 20}
+VIDEOS = (".mp4", ".mov", ".m4v")
+PICTURES = (".jpg", ".jpeg", ".png")
+RESUME = ("facts.json", "name.txt", "resume.pdf", "resume.tex")
+OPERATIONS = ("test", "replace", "add", "remove")
+SHEET = re.compile(r"https://script\.google\.com/macros/s/[A-Za-z0-9_\-]+/exec")
+# A profile carries addresses and settings. A private key never belongs in it.
+PLAN_VERSIONS = (1, 2)
+KEY_FILES = (".p12", ".pfx", ".pem", ".key", ".p8")
+SIGNING_FILES = ("appProfile", "widgetProfile", "appEntitlements", "widgetEntitlements")
+
+
+class Report:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.errors: list[str] = []
+        self.notes: list[str] = []
+        self.lines: list[str] = []
+        self.total = 0
+        self.waiting: set[str] = set()
+
+    def error(self, path: str, why: str) -> None:
+        self.errors.append(f"error: {path}: {why}")
+
+    def in_cloud(self, path: str) -> None:
+        if path not in self.waiting:
+            self.waiting.add(path)
+            self.notes.append(f"note: {path}: still in iCloud, not checked")
+
+    def unreadable(self, path: str, problem: OSError) -> None:
+        # macOS answers EDEADLK for a file iCloud has evicted and will not fetch for this process.
+        if problem.errno == errno.EDEADLK:
+            self.in_cloud(path)
+        else:
+            self.error(path, "could not be read")
+
+    def read(self, path: str, file: Path, count: int = -1) -> bytes | None:
+        try:
+            with file.open("rb") as handle:
+                return handle.read(count)
+        except OSError as problem:
+            self.unreadable(path, problem)
+            return None
+
+    def absent(self, path: str, otherwise: object) -> object:
+        """What a summary line says for a part that gave nothing."""
+        return "not checked" if path in self.waiting else otherwise
+
+    def file(self, path: str, limit: str) -> Path | None:
+        """A known file, or None when it is absent or may not be read."""
+        target = self.root / path
+        walked = self.root
+        for part in Path(path).parts:
+            walked = walked / part
+            if walked.is_symlink():
+                self.error(path, "a link, which the app does not follow")
+                return None
+        if not target.is_file():
+            if (target.parent / f".{target.name}.icloud").is_file():
+                self.in_cloud(path)
+            return None
+        size = target.stat().st_size
+        if size > LIMITS[limit]:
+            self.error(path, "too large")
+            return None
+        self.total += size
+        return target
+
+    def folder(self, path: str, limit: str, accepts, wrong: str, most: str) -> list[Path]:
+        directory = self.root / path
+        if directory.is_symlink():
+            self.error(path, "a link, which the app does not follow")
+            return []
+        if not directory.is_dir():
+            return []
+        found: list[Path] = []
+        try:
+            entries = sorted(directory.iterdir())
+        except OSError as problem:
+            self.unreadable(path, problem)
+            return []
+        for entry in entries:
+            name = entry.name
+            if name.startswith(".") and name.endswith(".icloud"):
+                self.in_cloud(f"{path}/{name[1:-7]}")
+                continue
+            if name.startswith(".") or (entry.is_dir() and not entry.is_symlink()):
+                continue
+            where = f"{path}/{name}"
+            if not plain_name(name):
+                self.error(where, "the name has characters Hub does not accept")
+            elif not accepts(name.lower()):
+                self.error(where, wrong)
+            elif len(found) >= MOST[most]:
+                self.error(where, f"past the limit of {MOST[most]}")
+            else:
+                checked = self.file(where, limit)
+                if checked:
+                    found.append(checked)
+        return found
+
+
+def plain_name(name: str) -> bool:
+    return (0 < len(name) <= 120 and name.strip() == name and "/" not in name and "\\" not in name
+            and not any(unicodedata.category(c) in ("Cc", "Cf") for c in name))
+
+
+def read_json(report: Report, path: str, file: Path) -> object | None:
+    data = report.read(path, file)
+    if data is None:
+        return None
+    try:
+        return json.loads(data)
+    except json.JSONDecodeError as problem:
+        report.error(path, f"not JSON (line {problem.lineno}, column {problem.colno})")
+    except (UnicodeDecodeError, ValueError):
+        report.error(path, "not JSON")
+    return None
+
+
+def check_pdf(report: Report, path: str, file: Path) -> None:
+    head = report.read(path, file, 5)
+    if head is not None and head != b"%PDF-":
+        report.error(path, "not a PDF")
+
+
+def names(files: list[Path]) -> str:
+    return f"{len(files)}" + (": " + ", ".join(f.name for f in files) if files else "")
+
+
+def check_head(report: Report) -> None:
+    file = report.file("profile.json", "text")
+    if not file:
+        return
+    head = read_json(report, "profile.json", file)
+    if head is None:
+        return
+    if not isinstance(head, dict) or head.get("format") != "hub-profile" or not isinstance(head.get("version"), int):
+        report.error("profile.json", 'needs "format": "hub-profile" and a version number')
+    elif head["version"] > 1:
+        report.error("profile.json", "made for a newer Hub")
+
+
+def check_plan(report: Report) -> list[str]:
+    """The names of the files the plan expects the folder to hold."""
+    file = report.file("plan/PersonalPlan.json", "plan")
+    plan = read_json(report, "plan/PersonalPlan.json", file) if file else None
+    if plan is None:
+        report.lines.append(f"plan: {report.absent('plan/PersonalPlan.json', 'none')}")
+        return []
+    if not isinstance(plan, dict) or plan.get("schemaVersion") not in PLAN_VERSIONS:
+        report.error("plan/PersonalPlan.json", "not a plan this Hub reads")
+        return []
+
+    def rows(*path: str) -> list:
+        value: object = plan
+        for key in path:
+            value = value.get(key) if isinstance(value, dict) else None
+        return value if isinstance(value, list) else []
+
+    report.lines.append(f"plan: 1 ({len(rows('financeWorkspace', 'roadmap', 'events'))} roadmap items, "
+                        f"{len(rows('tasks'))} to-dos, {len(rows('pendingPatches'))} updates inside)")
+    return [d["bundledFile"] for d in rows("homeStatus", "documents")
+            if isinstance(d, dict) and isinstance(d.get("bundledFile"), str)]
+
+
+def check_updates(report: Report) -> None:
+    files = report.folder("plan/updates", "update", lambda n: n.endswith(".json"), "not a .json file", "updates")
+    seen: set[str] = set()
+    for file in files:
+        path = f"plan/updates/{file.name}"
+        group = read_json(report, path, file)
+        if group is None:
+            continue
+        ops = group.get("ops") if isinstance(group, dict) else None
+        if not (isinstance(group, dict) and isinstance(group.get("id"), str) and group["id"].strip()
+                and isinstance(group.get("summary"), str) and isinstance(ops, list) and ops):
+            report.error(path, "needs an id, a summary and at least one operation")
+            continue
+        if group["id"] in seen:
+            report.error(path, "has the same id as another update; a phone applies an id once")
+        seen.add(group["id"])
+        for number, op in enumerate(ops, 1):
+            if not (isinstance(op, dict) and op.get("op") in OPERATIONS and isinstance(op.get("path"), str)
+                    and (op["path"] == "" or op["path"].startswith("/"))
+                    and (op["op"] == "remove" or "value" in op)):
+                report.error(path, f"operation {number} is not a test, replace, add or remove with its path and value")
+                break
+        else:
+            if not any(op.get("op") == "test" for op in ops):
+                report.notes.append(f"note: {path} checks nothing, so it would overwrite edits made on the phone")
+    report.lines.append(f"plan updates: {names(files)}")
+
+
+def check_cards(report: Report) -> None:
+    file = report.file("cards/CardsPersonal.json", "cards")
+    seed = read_json(report, "cards/CardsPersonal.json", file) if file else None
+    profiles = seed.get("profiles", []) if isinstance(seed, dict) else []
+    if seed is not None:
+        ids = [p.get("id") for p in profiles if isinstance(p, dict)] if isinstance(profiles, list) else []
+        if not isinstance(seed, dict) or not isinstance(profiles, list) or len(ids) != len(profiles):
+            report.error("cards/CardsPersonal.json", "not a cards file")
+        else:
+            if any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
+                report.error("cards/CardsPersonal.json", "every card needs its own id")
+            if any(p.get("last4") is not None and not re.fullmatch(r"\d{4}", str(p["last4"])) for p in profiles):
+                report.error("cards/CardsPersonal.json", "last4 must be four digits")
+    count = len(profiles) if isinstance(profiles, list) else 0
+    report.lines.append(f"cards: {report.absent('cards/CardsPersonal.json', count)}")
+
+
+def check_files(report: Report, named: list[str]) -> None:
+    documents = report.folder("documents", "document", lambda n: n.endswith(".pdf"), "not a PDF", "documents")
+    for file in documents:
+        check_pdf(report, f"documents/{file.name}", file)
+    media = report.folder("media", "media", lambda n: n.endswith(VIDEOS + PICTURES), "not a video or a picture", "media")
+    report.lines.append(f"documents: {names(documents)}")
+    report.lines.append(f"videos and pictures: {names(media)}")
+    held = {f.name for f in documents + media} | {Path(p).name for p in report.waiting}
+    for name in named:
+        if name not in held:
+            report.notes.append(f"note: the plan names {name}, which the folder does not hold")
+
+    resume = [f for f in (report.file(f"resume/{n}", "text" if n == "name.txt" else "resume") for n in RESUME) if f]
+    for file in resume:
+        path = f"resume/{file.name}"
+        if file.name == "resume.pdf":
+            check_pdf(report, path, file)
+        elif file.name == "facts.json":
+            read_json(report, path, file)
+        elif file.name in ("resume.tex", "name.txt"):
+            data = report.read(path, file)
+            try:
+                if data is not None and not data.decode("utf-8"):
+                    report.error(path, "empty")
+            except UnicodeDecodeError:
+                report.error(path, "not UTF-8 text")
+    report.lines.append(f"résumé: {names(resume)}")
+
+
+def safe_address(text: object) -> bool:
+    if not isinstance(text, str):
+        return False
+    parts = urlsplit(text.strip())
+    return (parts.scheme.lower() == "https" and bool(parts.hostname) and "@" not in parts.netloc
+            and not parts.query and not parts.fragment)
+
+
+def check_connection(report: Report) -> None:
+    path = "hub/connection.json"
+    file = report.file(path, "text")
+    found = read_json(report, path, file) if file else None
+    have = []
+    if found is not None and not isinstance(found, dict):
+        report.error(path, "not a JSON object")
+    elif found:
+        if set(found) - {"address", "sheetAddress"}:
+            report.error(path, "may hold only address and sheetAddress; never put a token or a key in a profile")
+        if found.get("address"):
+            have.append("address")
+            if not safe_address(found["address"]):
+                report.error(path, "address must be a plain https address")
+        if found.get("sheetAddress"):
+            have.append("sheet address")
+            if not SHEET.fullmatch(str(found["sheetAddress"])):
+                report.error(path, "sheetAddress must be a script.google.com web app address")
+    report.lines.append(f"hub: {report.absent(path, ', '.join(have) or 'none')}")
+
+
+def check_build(report: Report) -> None:
+    """build.json is read by the Mac build only (scripts/generate_project.py --profile)."""
+    file = report.file("build.json", "text")
+    build = read_json(report, "build.json", file) if file else None
+    if build is None:
+        report.lines.append(f"build settings: {report.absent('build.json', 'none (the app does not need them; a Mac build does)')}")
+        return
+    if not isinstance(build, dict):
+        report.error("build.json", "not a JSON object")
+        return
+    signing = build.get("signing") or {}
+    if not isinstance(signing, dict):
+        report.error("build.json", "signing must be an object")
+        return
+    for key in SIGNING_FILES:
+        value = signing.get(key)
+        if value and not signing_path(report.root, str(value)).is_file():
+            report.notes.append(f"note: build.json: signing.{key} names a file that is not there; a Mac build needs it")
+    report.lines.append("build settings: yes")
+
+
+def signing_path(root: Path, value: str) -> Path:
+    """A path in build.json: absolute, from the home folder (~/), or inside the profile."""
+    path = Path(os.path.expanduser(value))
+    return path if path.is_absolute() else root / path
+
+
+def check_keys(report: Report) -> None:
+    for directory, _, files in os.walk(report.root):
+        for name in files:
+            if name.lower().endswith(KEY_FILES):
+                report.error((Path(directory) / name).relative_to(report.root).as_posix(),
+                             "a private key does not belong in a profile; keep it in the Keychain")
+
+
+def check(root: Path) -> int:
+    if not root.is_dir():
+        print("error: that is not a folder")
+        return 1
+    report = Report(root)
+    check_head(report)
+    named = check_plan(report)
+    check_updates(report)
+    check_cards(report)
+    check_files(report, named)
+    check_connection(report)
+    check_build(report)
+    check_keys(report)
+    if report.total > LIMITS["total"]:
+        report.error(".", "the folder is larger than the app imports")
+    holds = any(report.root.joinpath(p).exists() for p in (
+        "plan/PersonalPlan.json", "plan/updates", "cards/CardsPersonal.json", "documents", "media", "resume",
+        "hub/connection.json"))
+    if not holds and not report.waiting:
+        report.error(".", "nothing here that Hub reads")
+    print("\n".join(report.lines + report.notes + report.errors))
+    if report.errors:
+        print(f"{len(report.errors)} problem(s)")
+    else:
+        print(f"ok, {len(report.waiting)} still in iCloud and not checked" if report.waiting else "ok")
+    return 1 if report.errors else 0
+
+
+def init(root: Path) -> int:
+    if root.exists() and (not root.is_dir() or any(p.name != ".DS_Store" for p in root.iterdir())):
+        print("error: that folder already holds something; choose an empty or new one", file=sys.stderr)
+        return 1
+    shutil.copytree(TEMPLATE, root, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".DS_Store"))
+    print("Wrote the template profile. Replace its invented content with your own, then:\n"
+          "  python3 scripts/hub_profile.py check <that folder>")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[0] not in ("init", "check"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    root = Path(argv[1]).expanduser().absolute()
+    return init(root) if argv[0] == "init" else check(root)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

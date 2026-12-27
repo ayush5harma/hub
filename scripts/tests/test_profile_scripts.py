@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Tests for hub_profile.py and release_personal.sh. Run: python3 -m unittest discover -s scripts/tests
+
+Everything is invented and lives in a temporary folder. The release script is run against a stand-in source
+tree whose generator, and with stand-in xcodebuild and codesign, so nothing is built or signed.
+"""
+from __future__ import annotations
+
+import contextlib
+import errno
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "scripts/hub_profile.py"
+RELEASE = ROOT / "scripts/release_personal.sh"
+TEMPLATE = ROOT / "template/profile"
+
+
+class Scratch(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="hub-profile-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.profile = self.tmp / "profile"
+
+    def tool(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-I", str(TOOL), *args], capture_output=True, text=True)
+
+    def write(self, path: str, content: str | bytes | dict, root: Path | None = None) -> Path:
+        target = (root or self.profile) / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, dict):
+            content = json.dumps(content)
+        target.write_bytes(content.encode() if isinstance(content, str) else content)
+        return target
+
+
+class InitTests(Scratch):
+    def test_writes_the_template_and_it_passes_the_check(self) -> None:
+        result = self.tool("init", str(self.profile))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for path in ("profile.json", "plan/PersonalPlan.json", "cards/CardsPersonal.json", "README.md"):
+            self.assertTrue((self.profile / path).is_file(), path)
+        check = self.tool("check", str(self.profile))
+        self.assertEqual(check.returncode, 0, check.stdout)
+
+    def test_never_writes_over_a_folder_that_holds_something(self) -> None:
+        self.write("plan/PersonalPlan.json", "mine")
+        result = self.tool("init", str(self.profile))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.profile / "plan/PersonalPlan.json").read_text(), "mine")
+
+
+class CheckTests(Scratch):
+    def test_prints_names_and_counts_and_no_contents(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        output = self.tool("check", str(self.profile)).stdout
+        for expected in ("3 roadmap items", "cards: 2", "Sample loan letter.pdf", "2027-02-01-registration-booked.json"):
+            self.assertIn(expected, output)
+        for secret in ("Sample House", "Sampletown", "Everyday card", "hub.example.com", "EXAMPLE-DEPLOYMENT",
+                       "400000", "5000000", "Registration is booked"):
+            self.assertNotIn(secret, output)
+
+    def test_every_part_is_optional_but_an_empty_folder_is_not_a_profile(self) -> None:
+        self.write("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p", "nickname": "n"}]})
+        self.assertEqual(self.tool("check", str(self.profile)).returncode, 0)
+        shutil.rmtree(self.profile)
+        self.profile.mkdir()
+        self.assertEqual(self.tool("check", str(self.profile)).returncode, 1)
+
+    def test_each_problem_is_named_and_nothing_from_the_file_is_quoted(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        self.write("plan/PersonalPlan.json", "SECRETWORD {")
+        self.write("cards/CardsPersonal.json", {"profiles": [{"id": "a", "last4": "SECRETWORD"}, {"id": "a"}]})
+        self.write("documents/fake.pdf", "SECRETWORD")
+        self.write("plan/updates/bad.json", {"id": "bad", "summary": "s", "ops": [{"op": "move", "path": "/a"}]})
+        self.write("hub/connection.json", {"address": "http://SECRETWORD.example", "token": "SECRETWORD"})
+        self.write("signing/dist.p12", "x")
+        os.symlink(TEMPLATE / "resume/resume.pdf", self.profile / "documents/linked.pdf")
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 1)
+        for path in ("plan/PersonalPlan.json", "cards/CardsPersonal.json", "documents/fake.pdf", "plan/updates/bad.json",
+                     "hub/connection.json", "signing/dist.p12", "documents/linked.pdf"):
+            self.assertIn(path, result.stdout)
+        self.assertNotIn("SECRETWORD", result.stdout + result.stderr)
+
+    def test_takes_both_plan_versions_and_refuses_a_newer_one(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        plan = json.loads((self.profile / "plan/PersonalPlan.json").read_text())
+        for version, status in ((1, 0), (2, 0), (3, 1)):
+            plan["schemaVersion"] = version
+            self.write("plan/PersonalPlan.json", plan)
+            self.assertEqual(self.tool("check", str(self.profile)).returncode, status, version)
+
+    def test_two_updates_may_not_share_an_id(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        shutil.copy(self.profile / "plan/updates/2027-02-01-registration-booked.json", self.profile / "plan/updates/again.json")
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("same id", result.stdout)
+
+    def test_a_document_the_plan_names_but_the_folder_lacks_is_pointed_out(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        (self.profile / "documents/Sample loan letter.pdf").unlink()
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("note: the plan names Sample loan letter.pdf", result.stdout)
+
+    def test_signing_files_that_are_not_there_yet_are_pointed_out(self) -> None:
+        # The template's build.json names files it cannot ship; the release script is what insists on them.
+        shutil.copytree(TEMPLATE, self.profile)
+        self.write("build.json", {"bundleId": "org.example.hub", "signing": {"appProfile": "signing/app.mobileprovision"}})
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("note: build.json: signing.appProfile", result.stdout)
+
+
+@unittest.skipUnless(sys.platform == "darwin", "the release script signs with macOS tools")
+class CloudTests(Scratch):
+    """A file iCloud has evicted is reported and passed over; only a real fault fails the check."""
+
+    def check_with(self, broken: str, number: int) -> tuple[int, str]:
+        """Runs the check in-process with every read of `broken` failing as the system would."""
+        spec = importlib.util.spec_from_file_location("hub_profile", TOOL)
+        tool = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tool)
+        real = Path.open
+
+        def stub(path: Path, *args, **kwargs):
+            if path.name == broken:
+                raise OSError(number, os.strerror(number))
+            return real(path, *args, **kwargs)
+
+        out = io.StringIO()
+        with mock.patch.object(Path, "open", stub), contextlib.redirect_stdout(out):
+            code = tool.check(self.profile)
+        return code, out.getvalue()
+
+    def test_an_evicted_file_is_not_checked_and_is_not_a_fault(self) -> None:
+        for name, path, summary in (("PersonalPlan.json", "plan/PersonalPlan.json", "plan: not checked"),
+                                    ("CardsPersonal.json", "cards/CardsPersonal.json", "cards: not checked"),
+                                    ("connection.json", "hub/connection.json", "hub: not checked"),
+                                    ("Sample loan letter.pdf", "documents/Sample loan letter.pdf", "documents: 2"),
+                                    ("name.txt", "resume/name.txt", "résumé: 4"),
+                                    ("profile.json", "profile.json", "")):
+            with self.subTest(path):
+                shutil.rmtree(self.profile, True)
+                shutil.copytree(TEMPLATE, self.profile)
+                code, output = self.check_with(name, errno.EDEADLK)
+                self.assertEqual(code, 0, output)
+                self.assertIn(f"note: {path}: still in iCloud, not checked", output)
+                self.assertIn(summary, output)
+                self.assertIn("ok, 1 still in iCloud and not checked", output)
+
+    def test_any_other_read_failure_is_a_fault(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        code, output = self.check_with("CardsPersonal.json", errno.EACCES)
+        self.assertEqual(code, 1, output)
+        self.assertIn("error: cards/CardsPersonal.json: could not be read", output)
+
+    def test_placeholders_alone_are_still_a_profile_and_not_a_fault(self) -> None:
+        self.write("plan/.PersonalPlan.json.icloud", "")
+        self.write("documents/.Example.pdf.icloud", "")
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for path in ("plan/PersonalPlan.json", "documents/Example.pdf"):
+            self.assertIn(f"note: {path}: still in iCloud, not checked", result.stdout)
+
+    def test_an_evicted_document_the_plan_names_is_not_called_missing(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        (self.profile / "documents/Sample loan letter.pdf").unlink()
+        self.write("documents/.Sample loan letter.pdf.icloud", "")
+        self.write("cards/CardsPersonal.json", "not json")
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertNotIn("does not hold", result.stdout)
+        self.assertIn("1 problem(s)", result.stdout)
+
+
+class ReleaseTests(Scratch):
+    """The release script against a stand-in tree: it must generate with the profile, sign what build.json
+    names, refuse an app that did not take the profile's identity, and leave no copy of the data behind."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.source = self.tmp / "source"
+        self.out = self.tmp / "out"
+        self.log = self.tmp / "calls.log"
+        (self.source / "scripts").mkdir(parents=True)
+        shutil.copy(TOOL, self.source / "scripts/hub_profile.py")
+        shutil.copytree(TEMPLATE, self.source / "template/profile")
+        # As the real generator does: the public project first, then the one that carries the profile.
+        self.write("scripts/generate_project.py", """import pathlib, sys
+with open(%r, 'a') as log: log.write('generate ' + ' '.join(sys.argv[1:]) + '\\n')
+for name in ('App', 'App-local'):
+    schemes = pathlib.Path(name + '.xcodeproj/xcshareddata/xcschemes')
+    schemes.mkdir(parents=True)
+    (schemes / 'App.xcscheme').write_text('x')
+    print('Generated ' + name + '.xcodeproj with 1 app sources')
+""" % str(self.log), root=self.source)
+        shutil.copytree(TEMPLATE, self.profile)
+        self.tools = self.tmp / "bin"
+        self.stub("xcodebuild", """
+echo "xcodebuild $*" >> "$CALLS"
+while [ $# -gt 0 ]; do [ "$1" = -derivedDataPath ] && derived="$2"; shift; done
+app="$derived/Build/Products/Release-iphoneos/App.app"
+mkdir -p "$app/PlugIns/Widgets.appex"
+printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>%s</string><key>CFBundleVersion</key><string>7</string></dict></plist>' "$BUILT_ID" > "$app/Info.plist"
+""")
+        self.stub("codesign", 'echo "codesign $*" >> "$CALLS"\n')
+        for name in ("app.mobileprovision", "widget.mobileprovision", "app.plist", "widget.plist"):
+            self.write("signing/" + name, name)
+        self.build_json()
+
+    def build_json(self, **change) -> None:
+        settings = {"bundleId": "org.example.hub", "widget": True, "device": {"udid": "UDID-EXAMPLE"},
+                    "signing": {"identity": "Example Identity", "appProfile": "signing/app.mobileprovision",
+                                "widgetProfile": "signing/widget.mobileprovision",
+                                "appEntitlements": "signing/app.plist", "widgetEntitlements": "signing/widget.plist"}}
+        settings.update(change)
+        self.write("build.json", settings)
+
+    def stub(self, name: str, body: str) -> None:
+        path = self.write(name, "#!/bin/sh\n" + body, root=self.tools)
+        path.chmod(0o755)
+
+    def release(self, built_id: str = "org.example.hub", out: Path | None = None) -> subprocess.CompletedProcess:
+        temporary = self.tmp / "tmp"
+        temporary.mkdir(exist_ok=True)
+        env = dict(os.environ, PATH=f"{self.tools}:{os.environ['PATH']}", CALLS=str(self.log), BUILT_ID=built_id,
+                   HUB_SRC=str(self.source), TMPDIR=str(temporary))
+        return subprocess.run(["bash", str(RELEASE), "--profile", str(self.profile), "--out", str(out or self.out)],
+                              capture_output=True, text=True, env=env)
+
+    def calls(self) -> str:
+        return self.log.read_text() if self.log.exists() else ""
+
+    def test_builds_signs_and_keeps_the_app(self) -> None:
+        result = self.release()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = self.calls()
+        self.assertIn(f"generate --profile {self.profile.resolve()}", calls)
+        self.assertIn("App-local.xcodeproj -scheme App -configuration Release", calls)
+        app = self.out / "Hub-build7.app"
+        self.assertEqual((app / "embedded.mobileprovision").read_text(), "app.mobileprovision")
+        self.assertEqual((app / "PlugIns/Widgets.appex/embedded.mobileprovision").read_text(), "widget.mobileprovision")
+        signed = [line for line in calls.splitlines() if line.startswith("codesign --force")]
+        self.assertEqual(len(signed), 2)
+        self.assertIn("Widgets.appex", signed[0])  # inside first, or signing the app would be undone
+        self.assertIn("--sign Example Identity", signed[1])
+        self.assertIn("signing/app.plist", signed[1])
+        self.assertIn("UDID-EXAMPLE", result.stdout)
+        self.assertEqual(os.listdir(self.tmp / "tmp"), [], "the copy of the tree, with its data, is removed")
+
+    def test_refuses_an_app_that_did_not_take_the_profile(self) -> None:
+        result = self.release(built_id="io.github.example.default")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("codesign", self.calls())
+        self.assertFalse((self.out / "Hub-build7.app").exists())
+        self.assertEqual(os.listdir(self.tmp / "tmp"), [])
+
+    def test_a_team_without_the_widget_key_means_a_widget_to_sign(self) -> None:
+        settings = json.loads((self.profile / "build.json").read_text())
+        del settings["widget"]
+        settings["team"] = "ABCDE12345"
+        self.write("build.json", settings)
+        self.assertEqual(self.release().returncode, 0)
+        self.assertIn("Widgets.appex", self.calls())
+
+    def test_refuses_an_extension_build_json_does_not_cover(self) -> None:
+        self.build_json(widget=False)
+        result = self.release()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("codesign", self.calls())
+
+    def test_stops_before_building_when_something_is_missing(self) -> None:
+        (self.profile / "signing/widget.mobileprovision").unlink()
+        result = self.release()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.calls(), "")
+
+    def test_never_writes_the_app_into_the_tree_or_the_profile(self) -> None:
+        for out in (self.source / "builds", self.profile / "builds"):
+            result = self.release(out=out)
+            self.assertNotEqual(result.returncode, 0, str(out))
+        self.assertEqual(self.calls(), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

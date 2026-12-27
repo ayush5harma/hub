@@ -1,0 +1,12 @@
+{
+  "id": "2027-02-01-registration-booked",
+  "summary": "Registration is booked: a new headline for the house and one to-do.",
+  "ops": [
+    { "op": "test", "path": "/homeStatus/headline", "value": "Loan sanctioned, registration next" },
+    { "op": "replace", "path": "/homeStatus/headline", "value": "Registration booked for 12 February" },
+    { "op": "add", "path": "/tasks/-", "value": {
+      "id": "sample-registration", "stage": "Registration", "title": "Go to the registration",
+      "detail": "Carry identity papers and the agreement.", "required": true, "complete": false,
+      "dueDate": "2027-02-12", "notes": "" } }
+  ]
+}

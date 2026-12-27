@@ -1,0 +1,103 @@
+import Foundation
+import XCTest
+@testable import Hub
+
+/// "How to use Hub", per-page help and What's new: what each holds, where it is reachable, and
+/// that the one-time sheet neither repeats nor blocks UI tests.
+@MainActor final class HubGuideTests: XCTestCase {
+    func testEveryPageHasTwoToFourLinesOfHelp() {
+        for category in HubCategory.allCases {
+            let lines = HubPageHelp.lines(for: category)
+            XCTAssertTrue((2...4).contains(lines.count), "\(category) has \(lines.count) help lines")
+        }
+        for area in HubTheme.Area.allCases {
+            XCTAssertTrue((2...4).contains(HubPageHelp.lines(for: area).count), "\(area) overview help")
+        }
+    }
+
+    func testEveryChapterHasTopicsWithUniqueIDsAndEveryPageIsCovered() {
+        for chapter in HubGuideChapter.allCases {
+            XCTAssertFalse(chapter.topics.isEmpty, "\(chapter) is empty")
+        }
+        let ids = HubGuide.topics.map(\.id)
+        XCTAssertEqual(ids.count, Set(ids).count, "topic ids must be unique so search can scroll to one")
+        let opened = Set(HubGuide.topics.compactMap(\.opens))
+        for category in HubCategory.allCases {
+            XCTAssertTrue(opened.contains(.category(category)), "the Guide has no topic for \(category.title)")
+        }
+        for section in [HubSection.home, .finance, .health] {
+            XCTAssertTrue(opened.contains(.area(section)), "the Guide has no overview topic for \(section)")
+        }
+    }
+
+    func testTopicLinksNameRealTools() {
+        for topic in HubGuide.topics {
+            guard case .tool(let id) = topic.opens else { continue }
+            XCTAssertNotNil(HubToolCatalog.item(id), "\(topic.id) links to unknown tool \(id)")
+        }
+    }
+
+    func testSearchFindsTheGuideAndItsTopicsByKeyword() {
+        XCTAssertTrue(HubGuide.matches("help"))
+        XCTAssertTrue(HubGuide.matches("what's new"))
+        XCTAssertFalse(HubGuide.matches("mortgage"))
+        let emi = HubGuide.topics.filter { $0.matches("EMI") }.map(\.id)
+        XCTAssertTrue(emi.contains("category-home-loan"))
+        let paper = HubGuide.topics.filter { $0.matches("payslip") }.map(\.id)
+        XCTAssertEqual(paper, ["add-a-paper", "category-tax"], "the Tax page is where a payslip lands")
+        XCTAssertTrue(HubGuide.topics.filter { $0.matches("zzzz") }.isEmpty)
+    }
+
+    func testGuideLinkLandsInSearch() {
+        XCTAssertEqual(HubRouter.destination(for: URL(string: "hub://guide")!), .tab(.search, [.guide]))
+        let router = HubRouter()
+        router.showingWhatsNew = true
+        router.openGuide()
+        XCTAssertFalse(router.showingWhatsNew, "What's new closes when it opens the Guide")
+        XCTAssertEqual(router.tab, .search)
+        XCTAssertEqual(router.searchPath, [.guide])
+    }
+
+    func testSettingsWaitsForWhatsNewToGo() {
+        let router = HubRouter()
+        router.showingWhatsNew = true
+        router.go(.settings([]))
+        XCTAssertFalse(router.showingWhatsNew)
+        XCTAssertFalse(router.showingSettings, "two root sheets must not present in one update")
+        router.sheetDismissed()
+        XCTAssertTrue(router.showingSettings)
+    }
+
+    func testWhatsNewShowsOnceAndUITestsCanSkipOrForceIt() {
+        // Nine with the walkthrough and the land-record check; the sheet stays a short list, not a changelog.
+        XCTAssertTrue((5...9).contains(HubWhatsNew.items.count))
+        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Résumé and job fit" }, "build 46's résumé and fit are listed")
+        XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "", arguments: []))
+        XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "2.4", arguments: []))
+        XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "3.0", arguments: []), "someone who saw an older list sees the new one once")
+        XCTAssertFalse(HubWhatsNew.shouldShow(seenVersion: HubWhatsNew.edition, arguments: []))
+        XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "3.2", arguments: []), "the list changed in builds 45 and 46, so it shows once more")
+        XCTAssertFalse(HubWhatsNew.shouldShow(seenVersion: "", arguments: ["-HubSkipWhatsNew"]))
+        XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: HubWhatsNew.edition,
+                                             arguments: ["-HubSkipWhatsNew", "-HubShowWhatsNew"]))
+    }
+
+    func testRouteTitlesForGuidePages() {
+        XCTAssertEqual(HubRoute.guide.pageTitle, HubGuide.title)
+        XCTAssertEqual(HubRoute.guideChapter(.health, topic: nil).pageTitle, "Health")
+    }
+
+    /// The help is generic: no amounts or years from anyone's plan (Hub's own day counts and
+    /// version number are the only figures it may name).
+    func testHelpCarriesNoFiguresBeyondHubsOwnWindows() {
+        let allowed: Set<String> = ["7", "14", "30", HubWhatsNew.version]
+        let text = HubGuide.topics.flatMap(\.lines) + HubWhatsNew.items.map(\.detail)
+        for line in text {
+            let figures = line.split { !($0.isNumber || $0 == ".") }.map { String($0).trimmingCharacters(in: .punctuationCharacters) }
+                .filter { $0.contains(where: \.isNumber) }
+            for figure in figures {
+                XCTAssertTrue(allowed.contains(figure), "unexpected figure \(figure) in: \(line)")
+            }
+        }
+    }
+}

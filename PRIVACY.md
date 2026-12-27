@@ -1,0 +1,53 @@
+# Privacy: what leaves your phone
+
+Hub has no server of its own, no account, no advertising, no analytics and no
+crash reporting, and it uses no third-party code. The people who publish it
+receive nothing from the app.
+
+Data can still leave your phone, in the ways below. Each needs something you
+connect, tap or choose, and each can be left off.
+
+## Services you connect
+
+| Where it goes | What goes | When | How to keep it off |
+| --- | --- | --- | --- |
+| **Your own hub**, a server you run, and from it to **Anthropic**, whose Claude reads it | The app token, and what the next five rows list | Only once you enter a hub address and token | Do not set up a hub. **Settings > Hub connection** removes it |
+| Hub: card statement import | The statement's text with card numbers cut to their last four digits and the names and address lines you list replaced, and the card's issuer and product. The PDF and its password stay on the phone. Anything else printed on the statement goes as printed | When you press Send, after the screen shows you the text | Do not import statements; type card figures by hand |
+| Hub: Ask Hub | Your question, and a summary of that part of the app: dates, to-dos, money plan items with amounts, loan rate and instalment, money held for others, card dues and which card to use, health plan and checkpoints, shopping list and walkthrough notes | When you ask | With no hub it is answered on the phone |
+| Hub: "Update with AI" | The text you paste, your bank balance, holdings with their values, the loan's lender and the money plan items it could change | When you press Update | Do not use it; make the change by hand |
+| Hub: research and checks | Shopping item names, budgets and notes with your city; your lender's name, benchmark and the pages to read; card issuers, products and their rules | When you tap. **Also by itself:** shopping items still waiting for research when the app comes forward, and the loan rate at most once a day when a check is due and you open the loan page | Disconnect the hub |
+| Hub: job search | Job titles, skills, lowest pay wanted, work mode, cities, companies to leave out and links already kept. Never your current pay or employer. Text of a recruiter message you paste | When you tap. **Also by itself** when you open Job switch, at most once in twelve hours | Keep no job titles in the search profile, or disconnect the hub |
+| **Your own Google Sheet** (shared job ledger), through a script you deploy to your Google account | Job leads with their notes and status. Only if you turn each on: your to-dos and dates for the next 60 days, and their amounts | While Job switch is in use, after changes and on pull to refresh | Do not connect a sheet. **Disconnect** removes it. Both sharing switches start off. Whoever owns the script can read what is sent |
+| **INDmoney** (mcp.indmoney.com) | A sign-in on INDmoney's own page, then a request for your holdings. Hub removes its access afterwards and keeps no token | Only when you tap the INDmoney refresh | Do not use it; enter holdings by hand or from a file |
+| **Madhya Pradesh government portals** (webgis2.mpbhulekh.gov.in, rcms.mp.gov.in) | The district, village and survey numbers, or the case reference number, of a to-do that carries such a check. Hub reads the portal's captcha on the phone | When you press check, **and by itself** when you open that to-do and the last answer is a day old | Keep no to-do with a land record or case check |
+
+## Apple and iOS
+
+| Where it goes | What goes | When | How to keep it off |
+| --- | --- | --- | --- |
+| Apple Intelligence | Nothing leaves: the model on the phone answers. A build can be made to use Apple's Private Cloud Compute; the published one does not | When you ask with no hub | Turn off Apple Intelligence in iOS Settings |
+| Siri and Shortcuts | What you say, handled as your Siri settings say | When you use them | Do not use Hub's shortcuts |
+| Reminders and Calendar | The entries you preview and apply. If that list or calendar is in iCloud, Google or another account, they sync there | Only after you grant access and apply | Do not grant access, or pick a list kept on the phone |
+| iCloud or computer backup of the whole phone | Hub's files. Keychain items are tied to this device | As your iOS backup settings say | Turn off Hub under iCloud Backup in iOS Settings |
+| Clipboard | A brief, message or price list you copy. Universal Clipboard can offer it to your other Apple devices | When you tap Copy | Do not copy |
+
+## Files and links you send yourself
+
+- **Backups** hold everything. With a password the file is encrypted. Without one
+  anyone who gets the file can read your data; saved tokens and passwords are
+  then left out.
+- **Exports, reports, shared documents** go wherever you share them, and are not
+  encrypted.
+- **Links** (a map, a product, a source page, a job posting, claude.ai) open in
+  your browser, and that site sees the visit.
+
+## On the phone
+
+The widget, where a build has one, reads a short summary that can include
+amounts, health progress and your latest weight, so it is visible on your Home
+Screen to whoever can see it. Hub does not read or write Apple Health. It asks
+for Reminders or Calendar access only when you use those features, and sees a
+photo or video only when you pick it.
+
+Deleting the app deletes its files. Delete your hub's data, your Google Sheet and
+your backups where they are.

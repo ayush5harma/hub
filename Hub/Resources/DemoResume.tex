@@ -1,0 +1,57 @@
+% The demo résumé. Alex Rivers, every employer and every figure are invented.
+\documentclass[9pt]{extarticle}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage{lmodern}
+  \newcommand\headingfont{}
+\else
+  \usepackage{fontspec}
+  % The hub builds with these in fonts/. Carlito's joined "fi" reads back as two letters (27 Dec 2026).
+  \setmainfont{Carlito-Regular.ttf}[Path=fonts/, BoldFont=Carlito-Bold.ttf, ItalicFont=Carlito-Italic.ttf,
+    BoldItalicFont=Carlito-BoldItalic.ttf]
+  \newfontfamily\headingfont{Caladea-Regular.ttf}[Path=fonts/, BoldFont=Caladea-Bold.ttf,
+    ItalicFont=Caladea-Italic.ttf, BoldItalicFont=Caladea-BoldItalic.ttf]
+\fi
+\usepackage[a4paper,margin=1.6cm]{geometry}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=2pt}
+\setlength{\parindent}{0pt}
+\pagestyle{empty}
+
+\begin{document}
+
+{\headingfont\LARGE\bfseries Alex Rivers}\\[2pt]
+Example City \quad \href{mailto:alex.rivers@example.com}{alex.rivers@example.com} \quad \href{https://example.com/alex}{example.com/alex}
+
+\section*{Summary}
+Backend engineer with six years of work on payment and billing services. Likes small, well-tested changes and clear on-call notes.
+
+\section*{Experience}
+\textbf{Senior Software Engineer}, Example Freight Systems \hfill 2023 -- Present
+\begin{itemize}
+  \item Built the billing service that raises 40,000 invoices a month for carriers.
+  \item Cut the time to deploy from 40 minutes to 9 by splitting the build.
+  \item Led the move of the payment queue to a managed service with no lost messages.
+  \item Mentored three engineers and ran the weekly design review.
+\end{itemize}
+
+\textbf{Software Engineer}, Sample Ledger Works \hfill 2020 -- 2023
+\begin{itemize}
+  \item Wrote the bank statement importer used by 900 small businesses.
+  \item Fixed rounding errors in tax totals and added checks that stop them returning.
+  \item Added on-call dashboards that halved the time to find a fault.
+\end{itemize}
+
+\section*{Skills}
+\textbf{Languages:} Go, Python, TypeScript, SQL\\
+\textbf{Platforms:} PostgreSQL, Redis, Kubernetes, AWS
+
+\section*{Projects}
+\textbf{Open-source rate limiter.} A token-bucket library in Go with a test suite that runs in under a second.
+
+\section*{Education}
+B.Tech in Computer Science, Example Institute of Technology \hfill 2016 -- 2020
+
+\end{document}

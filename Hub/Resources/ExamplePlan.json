@@ -1,0 +1,686 @@
+{
+  "schemaVersion": 2,
+  "title": "Home Purchase · Example",
+  "asOf": "2026-09-01",
+  "propertyName": "Example home",
+  "propertyAddress": "Add the verified property address",
+  "mapURL": "https://maps.apple.com/",
+  "meetingDate": "2026-09-01",
+  "advertisedPlotSqFt": 1000,
+  "approvedPlotSqM": 90,
+  "inputs": {
+    "price": 6000000,
+    "requestedLoan": 4000000,
+    "annualRate": 9,
+    "years": 15,
+    "bankAcceptedCost": null,
+    "bankValuation": null,
+    "sanctionedLoan": null,
+    "stampValue": null,
+    "stampDuty": null,
+    "registrationFee": null,
+    "gst": null,
+    "otherFees": null,
+    "mortgageCharges": null,
+    "renovationBudget": null,
+    "renovationLoan": null,
+    "renovationRate": null,
+    "renovationYears": null,
+    "alreadyPaid": 0,
+    "tokenRequested": null,
+    "sellerResident": null,
+    "registeredAgreement": false,
+    "isPromoterSale": null,
+    "bankCash": 0,
+    "emergencyReserve": null,
+    "operatingReserve": null,
+    "cardDues": 0,
+    "taxReserve": null,
+    "otherCommitted": null,
+    "confirmedAdditionalCash": 0,
+    "confirmedNetRedemptions": 0,
+    "monthlyNetIncome": 0,
+    "monthlySpending": null,
+    "otherMonthlyEMIs": null,
+    "monthlySIPs": null,
+    "expectedMonthlySurplus": null,
+    "closingDate": "",
+    "offsetBalance": 0,
+    "offsetRate": 9,
+    "alternativeAfterTaxYield": 0,
+    "annualOffsetFees": 0,
+    "inputNotes": "Demonstration amounts only. Unknown costs and commitments remain pending."
+  },
+  "banks": [],
+  "evidence": [],
+  "holdings": [],
+  "lots": [],
+  "tasks": [
+    {
+      "id": "example-task",
+      "stage": "meeting",
+      "title": "Import your private plan",
+      "detail": "Evidence → Import plan. Review the confirmation; existing edits are backed up locally. Keep personal exports private.",
+      "required": true,
+      "complete": false,
+      "dueDate": "",
+      "notes": ""
+    }
+  ],
+  "snags": [],
+  "furniture": [],
+  "payments": [
+    {
+      "id": "example-payment-foundation",
+      "title": "Example foundation stage",
+      "date": "2026-10-30",
+      "grossAmount": 500000,
+      "tdsWithheld": 0,
+      "paid": true,
+      "receipt": "Fictional receipt",
+      "note": "Fictional payment to the example builder."
+    }
+  ],
+  "meetingPreparation": {
+    "referenceBrief": [
+      {
+        "id": "example-meeting-reference",
+        "title": "Example discussion checklist",
+        "summary": "Ask for the current documents and record which points remain unverified.",
+        "asOf": "2026-09-01",
+        "status": "Scenario",
+        "source": "Demonstration plan",
+        "url": null
+      }
+    ],
+    "lenderRouteNotes": [],
+    "liquidityTokenGuidance": [],
+    "agreementAnnexureDraft": [],
+    "outcome": "",
+    "nextAction": "",
+    "recommendedSnags": []
+  },
+  "meetingNotes": "This is a demonstration. Import your private plan from Evidence to load the researched purchase. No sample number is a verified quote.",
+  "negotiationTarget": null,
+  "maximumOffer": null,
+  "selectedBankID": "",
+  "generalNotes": "Example data only. Enter or import verified personal inputs. No account connection or financial transactions.",
+  "financeWorkspace": {
+    "bankCash": 500000,
+    "asOf": "2026-11-01",
+    "sourceNote": "Fictional example snapshot.",
+    "cards": [],
+    "repayment": {
+      "jobSwitchDelayMonths": 0,
+      "incrementAllocationPercent": 100,
+      "isSanctioned": false
+    },
+    "roadmap": {
+      "asOf": "2026-11-01",
+      "title": "Money roadmap",
+      "openingBalance": {
+        "amount": 500000,
+        "asOf": "2026-11-01",
+        "source": "Fictional example account"
+      },
+      "reserveFloor": 200000,
+      "reserveNote": "Example floor: three months of costs",
+      "assumptions": [
+        {
+          "id": "a-salary",
+          "text": "Example salary arrives on the second-last working day.",
+          "status": "confirmed",
+          "source": "Fictional payslip"
+        },
+        {
+          "id": "a-tax",
+          "text": "Example advance tax amount is not yet computed.",
+          "status": "toConfirm",
+          "source": "To confirm with an adviser"
+        }
+      ],
+      "events": [
+        {
+          "id": "e-premium",
+          "date": "2026-11-03",
+          "title": "Example insurance premium",
+          "kind": "insurance",
+          "direction": "outflow",
+          "amount": 10000,
+          "status": "planned",
+          "source": "Fictional policy",
+          "remind": false
+        },
+        {
+          "id": "e-emi-nov",
+          "date": "2026-11-10",
+          "title": "Example loan EMI",
+          "kind": "emi",
+          "direction": "outflow",
+          "time": "09:30",
+          "amount": 42000,
+          "status": "planned",
+          "source": "Fictional loan terms",
+          "remind": true
+        },
+        {
+          "id": "e-salary-nov",
+          "date": "2026-11-27",
+          "title": "Example salary",
+          "kind": "salary",
+          "direction": "inflow",
+          "amount": 100000,
+          "status": "planned",
+          "source": "Fictional payslip",
+          "remind": false
+        },
+        {
+          "id": "e-tax-dec",
+          "date": "2026-12-15",
+          "title": "Example advance tax",
+          "kind": "tax",
+          "direction": "outflow",
+          "status": "toConfirm",
+          "note": "Amount not computed yet",
+          "remind": true
+        },
+        {
+          "id": "e-emi-dec",
+          "date": "2026-12-10",
+          "title": "Example loan EMI",
+          "kind": "emi",
+          "direction": "outflow",
+          "time": "09:30",
+          "amount": 42000,
+          "status": "planned",
+          "remind": true
+        },
+        {
+          "id": "e-build-dec",
+          "date": "2026-12-20",
+          "title": "Example construction stage",
+          "kind": "construction",
+          "direction": "outflow",
+          "amount": 400000,
+          "status": "toConfirm",
+          "source": "Fictional agreement",
+          "remind": true
+        },
+        {
+          "id": "e-salary-dec",
+          "date": "2026-12-29",
+          "title": "Example salary",
+          "kind": "salary",
+          "direction": "inflow",
+          "amount": 100000,
+          "status": "planned",
+          "remind": false
+        },
+        {
+          "id": "e-emi-jan",
+          "date": "2027-01-10",
+          "title": "Example loan EMI",
+          "kind": "emi",
+          "direction": "outflow",
+          "time": "09:30",
+          "amount": 42000,
+          "status": "planned",
+          "remind": true
+        },
+        {
+          "id": "e-review-jan",
+          "date": "2027-01-15",
+          "title": "Example quarterly money review",
+          "kind": "review",
+          "direction": "neutral",
+          "status": "planned",
+          "remind": false
+        },
+        {
+          "id": "e-salary-jan",
+          "date": "2027-01-28",
+          "title": "Example salary",
+          "kind": "salary",
+          "direction": "inflow",
+          "amount": 100000,
+          "status": "planned",
+          "remind": false
+        }
+      ]
+    }
+  },
+  "homeStatus": {
+    "asOf": "2026-11-01",
+    "headline": "Example plot registered, loan sanctioned and part drawn, construction under way. Fictional data.",
+    "phases": [
+      {
+        "id": "purchase",
+        "title": "Purchase",
+        "status": "Done",
+        "date": "2026-10-10",
+        "summary": "Example plot registered in the buyer's name."
+      },
+      {
+        "id": "loan",
+        "title": "Loan sanctioned",
+        "status": "Done",
+        "date": "2026-10-01",
+        "summary": "Example Bank sanctioned 40 lakh; draws follow the build."
+      },
+      {
+        "id": "construction",
+        "title": "Construction",
+        "status": "In progress",
+        "date": "2027-07-01",
+        "summary": "Foundation done; ground floor slab is next."
+      },
+      {
+        "id": "handover",
+        "title": "Handover",
+        "status": "Upcoming",
+        "date": "2027-07-01",
+        "summary": "Keys and completion papers, target date from the agreement."
+      },
+      {
+        "id": "repayment",
+        "title": "Repayment",
+        "status": "Upcoming",
+        "date": "2027-11-01",
+        "summary": "First EMI after the interest-only year."
+      }
+    ],
+    "ownership": [
+      {
+        "id": "plot",
+        "label": "Plot",
+        "value": "Example plot 12, 90 sq m, corner",
+        "source": "Fictional sale deed",
+        "status": "Scenario"
+      },
+      {
+        "id": "owner",
+        "label": "Owner on the deed",
+        "value": "Example Buyer, full share",
+        "source": "Fictional sale deed",
+        "status": "Scenario"
+      },
+      {
+        "id": "mutation",
+        "label": "Mutation and property tax",
+        "value": "Not done yet",
+        "source": "Fictional checklist",
+        "status": "Pending"
+      }
+    ],
+    "documents": [
+      {
+        "id": "deed",
+        "title": "Sale deed, plot 12",
+        "kind": "deed",
+        "reference": "EX-DEED-001",
+        "date": "2026-10-10",
+        "location": "Example folder: 1. Sale deed.pdf",
+        "status": "Scenario",
+        "note": "Fictional document."
+      },
+      {
+        "id": "sanction",
+        "title": "Loan sanction letter",
+        "kind": "loan",
+        "reference": "EX-LOAN-001",
+        "date": "2026-10-01",
+        "location": "Example folder: 2. Sanction letter.pdf",
+        "status": "Scenario"
+      },
+      {
+        "id": "mortgage",
+        "title": "Registered mortgage",
+        "kind": "mortgage",
+        "reference": "EX-MORT-001",
+        "date": "2026-10-10",
+        "location": "Photos album: Example mortgage",
+        "status": "Scenario"
+      },
+      {
+        "id": "builder-agreement",
+        "title": "Construction agreement",
+        "kind": "agreement",
+        "reference": null,
+        "date": "2026-10-05",
+        "location": "Photos album: Example agreements",
+        "status": "Reported",
+        "note": "Buyer's copy only; builder's signature not seen."
+      }
+    ],
+    "loan": {
+      "lender": "Example Bank",
+      "scheme": "Example home loan",
+      "sanctionedOn": "2026-10-01",
+      "sanctionedAmount": 4000000,
+      "annualRate": 9,
+      "rateBasis": "Fictional floating rate: benchmark plus a fixed spread",
+      "tenureMonths": 180,
+      "moratoriumMonths": 12,
+      "emi": 42000,
+      "firstEMIDate": "2027-11-01",
+      "apr": 9.5,
+      "sanctionValidUntil": "2027-04-01",
+      "prepaymentNote": "Fictional: no charge on prepayment from own funds.",
+      "draws": [
+        {
+          "id": "draw-1",
+          "plannedDate": "2026-10-09",
+          "amount": 2000000,
+          "status": "drawn",
+          "drawnOn": "2026-10-10",
+          "note": "Paid to the seller with the registration."
+        },
+        {
+          "id": "draw-2",
+          "plannedDate": "2026-11-05",
+          "amount": 500000,
+          "status": "unconfirmed",
+          "note": "No bank message seen."
+        },
+        {
+          "id": "draw-3",
+          "plannedDate": "2026-12-20",
+          "amount": 500000,
+          "status": "planned"
+        },
+        {
+          "id": "draw-4",
+          "plannedDate": "2027-03-15",
+          "amount": 500000,
+          "status": "planned"
+        },
+        {
+          "id": "draw-5",
+          "plannedDate": "2027-06-15",
+          "amount": 500000,
+          "status": "planned"
+        }
+      ],
+      "drawRequirements": [
+        "Stage certificate from the architect",
+        "Bills or invoices for the stage",
+        "Margin money for the stage paid in"
+      ]
+    },
+    "construction": {
+      "builder": "Example Builders",
+      "agreementDate": "2026-10-05",
+      "contractAmount": 2000000,
+      "durationNote": "Eight months from the agreement, no start date written",
+      "targetDate": "2027-07-01",
+      "signedByAllParties": false,
+      "stages": [
+        {
+          "id": "stage-1",
+          "title": "Foundation",
+          "amount": 500000,
+          "condition": "Foundation and plinth complete",
+          "status": "complete"
+        },
+        {
+          "id": "stage-2",
+          "title": "Ground floor slab",
+          "amount": 400000,
+          "condition": "Ground floor slab cast",
+          "status": "inProgress",
+          "note": "Shuttering started."
+        },
+        {
+          "id": "stage-3",
+          "title": "First floor slab",
+          "amount": 600000,
+          "condition": "First floor slab cast",
+          "status": "notStarted"
+        },
+        {
+          "id": "stage-4",
+          "title": "Finishing and fittings",
+          "amount": 400000,
+          "condition": "Plaster, flooring and fittings complete",
+          "status": "notStarted"
+        },
+        {
+          "id": "stage-5",
+          "title": "Handover",
+          "amount": 100000,
+          "condition": "Keys handed over with completion papers",
+          "status": "notStarted"
+        }
+      ],
+      "paymentIDs": [
+        "example-payment-foundation"
+      ],
+      "lastProgress": "Foundation walls up; ground floor shuttering started.",
+      "lastProgressDate": "2026-10-30"
+    },
+    "questions": [
+      {
+        "id": "q-draw-2",
+        "title": "Was the November draw released?",
+        "detail": "The schedule shows it for 5 November and no bank message was seen. Ask the branch.",
+        "dueDate": "2026-11-17",
+        "resolved": false
+      },
+      {
+        "id": "q-receipts",
+        "title": "Collect receipts for payments made to individuals",
+        "detail": "The bank asks for bills and payment to the builder.",
+        "dueDate": "2026-11-20",
+        "resolved": false
+      },
+      {
+        "id": "q-signature",
+        "title": "Get the builder's signature on the agreement",
+        "detail": "The bank wants the signed original.",
+        "resolved": false
+      }
+    ]
+  },
+  "pendingPatches": [
+    {
+      "id": "example-2026-11-bank-cash",
+      "summary": "Example: refresh the fictional bank cash snapshot",
+      "ops": [
+        {
+          "op": "test",
+          "path": "/financeWorkspace/bankCash",
+          "value": 500000
+        },
+        {
+          "op": "replace",
+          "path": "/financeWorkspace/bankCash",
+          "value": 550000
+        }
+      ]
+    }
+  ],
+  "moveIn": {
+    "month": "2027-03",
+    "city": "Example City",
+    "refreshPrompt": "For each category below, find current prices for delivery in Example City in the possession month. Read each price on the seller's own page. For every option give the name, the price in INR, the seller, an https link, any sale or bank offer, and whether the price was read on the seller's page. Recommend one option per category within its budget, and say what to check before buying.",
+    "items": [
+      {
+        "id": "mi-geyser-bath",
+        "category": "Geyser",
+        "title": "Bathroom geyser, 15 L",
+        "status": "shortlisted",
+        "budgetINR": 12000,
+        "chosenOptionID": "mi-geyser-bath-a",
+        "note": "Wall-mounted, high efficiency rating",
+        "options": [
+          {
+            "id": "mi-geyser-bath-a",
+            "name": "Example Heater 15 L",
+            "priceINR": 11490,
+            "seller": "Example Appliances",
+            "url": "https://example.com/move-in/heater-15",
+            "saleNote": "Festive offer until the month ends",
+            "checkedOn": "2026-11-10",
+            "verified": true
+          },
+          {
+            "id": "mi-geyser-bath-b",
+            "name": "Sample Geyser Pro 15",
+            "priceINR": 10990,
+            "seller": "Sample Electronics",
+            "url": "https://example.com/move-in/geyser-pro-15",
+            "checkedOn": "2026-11-10",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "mi-geyser-kitchen",
+        "category": "Geyser",
+        "title": "Kitchen instant geyser, 3 L",
+        "status": "toResearch",
+        "budgetINR": 5000,
+        "options": [
+          {
+            "id": "mi-geyser-kitchen-a",
+            "name": "Demo Instant 3 L",
+            "priceINR": 4290,
+            "seller": "Example Appliances",
+            "url": "https://example.com/move-in/instant-3",
+            "checkedOn": "2026-11-10",
+            "verified": true
+          }
+        ]
+      },
+      {
+        "id": "mi-chimney",
+        "category": "Chimney",
+        "title": "Kitchen chimney, 60 cm",
+        "status": "shortlisted",
+        "budgetINR": 15000,
+        "chosenOptionID": "mi-chimney-a",
+        "note": "Auto-clean; ducting to the outer wall",
+        "options": [
+          {
+            "id": "mi-chimney-a",
+            "name": "Example Auto-clean 60",
+            "priceINR": 14990,
+            "seller": "Example Appliances",
+            "url": "https://example.com/move-in/chimney-60",
+            "checkedOn": "2026-11-08",
+            "verified": true
+          },
+          {
+            "id": "mi-chimney-b",
+            "name": "Sample Filterless 60",
+            "priceINR": 16490,
+            "seller": "Sample Electronics",
+            "url": "https://example.com/move-in/filterless-60",
+            "saleNote": "Card offer: 10% off",
+            "checkedOn": "2026-11-08",
+            "verified": true
+          }
+        ]
+      },
+      {
+        "id": "mi-fridge",
+        "category": "Refrigerator",
+        "title": "Double-door refrigerator",
+        "status": "bought",
+        "budgetINR": 35000,
+        "chosenOptionID": "mi-fridge-a",
+        "options": [
+          {
+            "id": "mi-fridge-a",
+            "name": "Example Frost-free 340 L",
+            "priceINR": 33990,
+            "seller": "Example Appliances",
+            "url": "https://example.com/move-in/fridge-340",
+            "checkedOn": "2026-11-05",
+            "verified": true
+          }
+        ]
+      },
+      {
+        "id": "mi-washer",
+        "category": "Washing machine",
+        "title": "Front-load washing machine, 7 kg",
+        "status": "toResearch",
+        "note": "Fits the utility niche",
+        "options": [
+          {
+            "id": "mi-washer-a",
+            "name": "Sample Wash 7",
+            "priceINR": 27990,
+            "seller": "Sample Electronics",
+            "url": "https://example.com/move-in/wash-7",
+            "checkedOn": "2026-11-09",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "mi-desk",
+        "category": "Standing desk",
+        "title": "Electric standing desk",
+        "status": "shortlisted",
+        "budgetINR": 25000,
+        "chosenOptionID": "mi-desk-b",
+        "options": [
+          {
+            "id": "mi-desk-a",
+            "name": "Example Lift Desk",
+            "priceINR": 22999,
+            "seller": "Example Furniture",
+            "url": "https://example.com/move-in/lift-desk",
+            "checkedOn": "2026-11-07",
+            "verified": true
+          },
+          {
+            "id": "mi-desk-b",
+            "name": "Demo Dual Motor Desk",
+            "seller": "Example Furniture",
+            "url": "https://example.com/move-in/dual-motor",
+            "saleNote": "Price on request",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "mi-curtains",
+        "category": "Curtains and blinds",
+        "title": "Living room curtains",
+        "status": "toResearch",
+        "budgetINR": 8000,
+        "note": "Blackout lining",
+        "options": []
+      },
+      {
+        "id": "mi-sofa",
+        "category": "Sofa",
+        "title": "Three-seat sofa",
+        "status": "toResearch",
+        "budgetINR": 40000,
+        "options": [
+          {
+            "id": "mi-sofa-a",
+            "name": "Sample Comfort 3-seater",
+            "priceINR": 38500,
+            "seller": "Example Furniture",
+            "url": "https://example.com/move-in/comfort-3",
+            "saleNote": "Clearance sale",
+            "checkedOn": "2026-11-06",
+            "verified": true
+          }
+        ]
+      },
+      {
+        "id": "mi-dining",
+        "category": "Dining table",
+        "title": "Four-seat dining table",
+        "status": "toResearch",
+        "options": []
+      }
+    ]
+  }
+}

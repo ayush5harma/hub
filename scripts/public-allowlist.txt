@@ -1,0 +1,41 @@
+# What scripts/export_public.sh publishes: tracked files and folders (a trailing "/"), one per line.
+# A line starting with "!" takes files back out. Anything not listed is left out, and the export prints it.
+.github/
+.gitignore
+AGENTS.md
+CODE_OF_CONDUCT.md
+CONTRIBUTING.md
+LICENSE
+PRIVACY.md
+README.md
+SECURITY.md
+
+Hub/
+Hub.xcodeproj/
+HubTests/
+HubUITests/
+Core/
+Design/
+HubWidgets/
+Shared/
+docs/images/
+site/
+template/
+tools/hub-ledger/
+
+scripts/build-ipa.sh
+scripts/export_public.sh
+scripts/generate_project.py
+scripts/hub_profile.py
+scripts/make_demo_rich_seed.py
+scripts/make_loan_statement_fixture.py
+scripts/make_statement_fixture.py
+scripts/make_tax_import_fixture.py
+scripts/own-source.py
+scripts/public-allowlist.txt
+scripts/public-tree-check.sh
+scripts/release_personal.sh
+scripts/screenshot_tour.sh
+scripts/tests/
+# The rename is run once, before the first export, and names what it replaces.
+!scripts/tests/rename_test.sh

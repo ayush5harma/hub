@@ -1,0 +1,170 @@
+import SwiftUI
+
+struct HubConnectionsView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(PlanStore.self) private var store
+    @State private var service = HubScheduleService.shared
+    @State private var preview: HubSchedulePreview?
+    @State private var busy = false
+    @State private var feedback: String?
+    @State private var error: String?
+    @State private var confirmingCalendarApply = false
+
+    var body: some View {
+        @Bindable var editable = store
+        @Bindable var connection = service
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    // A pill keeps to one line, and was cut to "Preview bef..." at accessibility sizes.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Label("Preview before apply", systemImage: "eye")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(HubTheme.secondaryText)
+                    } else {
+                        HubPill(text: "Preview before apply", tone: .tint(HubTheme.Area.home.tint), symbol: "eye")
+                    }
+                    Text("Your plan, where you use it.").font(.title3.weight(.semibold))
+                    Text("Grant access, choose a destination, and review a preview. Apple records change only when you tap Apply, after a local backup.")
+                        .font(.subheadline).foregroundStyle(HubTheme.secondaryText)
+                }
+                .padding(.vertical, 4)
+            }
+            Section("Reminders") {
+                Button("Allow access & load lists", systemImage: "checklist") {
+                    run { try await service.loadReminderDestinations(store: store); feedback = "Writable reminder lists loaded. No reminders changed." }
+                }
+                Picker("Destination list", selection: $editable.connections.reminderListID) {
+                    Text("Automatic · unique Master Plan or Hub Health").tag("")
+                    ForEach(service.reminderDestinations) { Text($0.title).tag($0.id) }
+                    if !store.connections.reminderListID.isEmpty && !service.reminderDestinations.contains(where: { $0.id == store.connections.reminderListID }) {
+                        Text("Saved list · load to verify").tag(store.connections.reminderListID)
+                    }
+                }
+                Button("Preview Health reminder changes") {
+                    run { preview = try await service.previewHealthReminders(store: store) }
+                }.accessibilityIdentifier("connections.previewReminders")
+                Text("Milestone reminders use dates from this sprint. Missing legacy identifiers are shown as conflicts and skipped. Completed reminders are retained.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                Text("Last applied: \(store.connections.lastReminderSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastReminderSync))")
+                    .font(.caption).foregroundStyle(HubTheme.secondaryText)
+            }
+            Section("Calendar") {
+                Button("Allow access & load calendars", systemImage: "calendar") {
+                    run { try await service.loadCalendarDestinations(store: store); feedback = "Writable calendars loaded. No events changed." }
+                }
+                Picker("Destination calendar", selection: $editable.connections.eventCalendarID) {
+                    Text("Automatic · iCloud Calendar").tag("")
+                    ForEach(service.calendarDestinations) { Text($0.title).tag($0.id) }
+                    if !store.connections.eventCalendarID.isEmpty && !service.calendarDestinations.contains(where: { $0.id == store.connections.eventCalendarID }) {
+                        Text("Saved calendar · load to verify").tag(store.connections.eventCalendarID)
+                    }
+                }
+                Button("Preview Health calendar changes") {
+                    run { preview = try await service.previewHealthCalendar(store: store) }
+                }.accessibilityIdentifier("connections.previewCalendar")
+                Text("Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family, so it is not listed. A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Only Hub’s marked future series can be replaced. Past entries and other calendar events are retained. Checkpoints are planning blocks, not appointments.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                Text("Last applied: \(store.connections.lastCalendarSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastCalendarSync))")
+                    .font(.caption).foregroundStyle(HubTheme.secondaryText)
+            }
+            Section("Clinical checkpoints") {
+                Toggle("I confirmed current checkpoint instructions with my clinician", isOn: $connection.clinicalItemsConfirmed)
+                Text("Off by default each app session. This only allows reviewed clinical checkpoints into the preview. Medication, supplement and clinical routines are never mirrored into Calendar. A restart does not extend a course.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+            }
+            if let preview {
+                Section("\(preview.kind) preview · \(preview.destination)") {
+                    Text("\(preview.writableCount) proposed changes · \(preview.rows.count) items reviewed")
+                        .font(.headline)
+                    ForEach(preview.rows) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(item.title)
+                                Spacer()
+                                Text(item.action).font(.caption.weight(.semibold))
+                                    .foregroundStyle(item.action == "Conflict" ? HubTheme.cautionText : HubTheme.secondaryText)
+                            }
+                            Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
+                        }
+                    }
+                    Text("Apply is in the bar below. A private local backup is saved before records are changed. Read the result below for actual counts and any skipped conflicts.")
+                        .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                }
+            }
+            if busy { Section { ProgressView("Working…") } }
+            if let error { Section("Could not complete") { Text(error).foregroundStyle(HubTheme.cautionText).textSelection(.enabled) } }
+            if let feedback { Section("Result") { Text(feedback).textSelection(.enabled) } }
+            if !store.connections.syncNote.isEmpty { Section("Last saved result") { Text(store.connections.syncNote).font(.footnote) } }
+            Section("Home Screen widget") {
+                Text(store.widgetMessage ?? "Latest saved summary shared with the Hub widget.")
+                    .font(.footnote).foregroundStyle(store.widgetMessage == nil ? HubTheme.secondaryText : HubTheme.cautionText)
+                Button("Refresh widget", systemImage: "arrow.clockwise") { store.publishWidget() }
+                Text("The widget shows a dated saved summary. On your Home Screen, touch and hold an empty area, choose Edit → Add Widget, search for Hub, and choose the extra-large portrait layout when available. Place it manually where you want it.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                Text("Shared storage errors appear above. Open Hub and refresh after changing the saved plan.")
+                    .font(.caption).foregroundStyle(HubTheme.secondaryText)
+            }
+            Section("Siri & Shortcuts") {
+                Text("In Shortcuts, add a Hub action to open Health, review Finance, or add a reminder to your selected list. Run the shortcut by its name with Siri.")
+                Text("Examples: ‘Open Health in Hub’, ‘Add a reminder in Hub’. Weight and other measurements go in Apple Health. Available actions appear under Hub in the Shortcuts app.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+            }
+            Section("Existing Apple records") {
+                Text("Existing Apple records are unchanged until an Apply action succeeds. This preview shows what this iPhone can match. Unmatched historical records are retained for review in Apple’s apps.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+            }
+        }
+        .navigationTitle("Connections")
+        // As large, the title was drawn over the rows (iOS 27.0 simulator, 27 Dec 2026).
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaBar(edge: .bottom) { applyBar }
+        .disabled(busy)
+        .onChange(of: store.connections.reminderListID) { _, _ in preview = nil }
+        .onChange(of: store.connections.eventCalendarID) { _, _ in preview = nil }
+        .onChange(of: service.clinicalItemsConfirmed) { _, _ in preview = nil }
+    }
+    /// Apply sits in a bottom bar once a preview is on screen, the one prominent
+    /// action, so it stays in reach under a long preview instead of at its end.
+    @ViewBuilder private var applyBar: some View {
+        if let preview {
+            HStack(spacing: 12) {
+                Button("Discard", systemImage: "xmark") { self.preview = nil }
+                    .buttonStyle(.glass)
+                    .accessibilityIdentifier("connections.discardPreview")
+                Button("Apply \(preview.kind) changes", systemImage: "checkmark.circle") {
+                    // Calendar already holds the sprint's own blocks, so Hub's are opt-in.
+                    if preview.kind == "Reminders" { apply(preview) } else { confirmingCalendarApply = true }
+                }
+                .buttonStyle(.glassProminent)
+                .disabled(preview.writableCount == 0)
+                .accessibilityIdentifier("connections.apply")
+                .confirmationDialog("Add Hub’s blocks to Calendar?", isPresented: $confirmingCalendarApply, titleVisibility: .visible) {
+                    Button("Add Hub’s blocks") { apply(preview) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("Blocks you already keep in Calendar with the same title, days and time are left as they are; Hub adds only the ones the preview lists. Events you made yourself are not changed.")
+                }
+            }
+            .controlSize(.large)
+            .padding(.horizontal, HubTheme.Space.margin)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func apply(_ preview: HubSchedulePreview) {
+        run {
+            if preview.kind == "Reminders" { feedback = try await service.syncHealthReminders(store: store, expectedPreviewID: preview.id) }
+            else { feedback = try await service.syncHealthCalendar(store: store, expectedPreviewID: preview.id) }
+            self.preview = nil
+        }
+    }
+    private func run(_ action: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }
+        busy = true; error = nil; feedback = nil
+        Task { @MainActor in
+            defer { busy = false }
+            do { try await action() }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}

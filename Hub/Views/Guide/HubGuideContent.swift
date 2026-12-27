@@ -1,0 +1,443 @@
+import SwiftUI
+
+/// The words of "How to use Hub" and of every page's "How to use this page", kept in one file so
+/// the Guide and the pages can never describe the same screen two ways. Plain, short sentences;
+/// no figure, name, place or date from anyone's plan: a page's own cards show those.
+enum HubPageHelp {
+    static let heading = "How to use this page"
+
+    /// The help in each area overview's About.
+    static func lines(for area: HubTheme.Area) -> [String] {
+        switch area {
+        case .home:
+            ["The top card shows which step of the house is under way, the days to possession and the track of every step.",
+             "To do lists what is past its day and the next step. Tap a circle to tick one, or the row to open it.",
+             "Under Loan and construction, tap a card to open its page. Coming up lists dated house items, and the rows below open each part.",
+             "Tap Ask Hub, the speech bubbles at the top right, to ask about the house."]
+        case .finance:
+            ["The top card shows what is in the bank and the lowest it gets ahead.",
+             "Do next lists what is overdue or due today, then the next actions. Tap the circle to mark one done; Undo takes it back.",
+             "Your money opens each part. Update, top right, records a balance or uploads a paper."]
+        case .health:
+            ["The top card shows the sprint day and how many days are left. Tap it for checkpoints.",
+             "Today lists the next blocks from your week plan, the ones Calendar shows. Show All opens the whole day.",
+             "Tracked in your apps opens Health, Fitness or Fitia for weight, sleep, steps, workouts, food and medicines.",
+             "Tap Ask Hub, the speech bubbles at the top right, to ask about the sprint."]
+        }
+    }
+
+    /// The help in each category page's About.
+    static func lines(for category: HubCategory) -> [String] {
+        switch category {
+        case .status:
+            ["Phases shows each step from purchase to repayment and which one is current. Key dates lists the dates that matter.",
+             "Open questions lists what is still to settle. Tap a question's circle once it is answered; Resolved shows the answered ones."]
+        case .ownership:
+            ["Ownership lists the property facts. Documents lists each paper with its status and where the original is kept.",
+             "A document marked In Hub opens here: a PDF to read or a video to play. One marked Not in Hub is only listed, with where its original is kept.",
+             "Mutation lists the to-dos checked on government portals, each Done or In progress. Tap one to see the last answer or check now.",
+             "Status says what a fact rests on: Document verified, Reported or Pending."]
+        case .loanDraws:
+            ["Draws lists each release of the loan: drawn, planned or not confirmed. Drawn adds up only the draws you marked drawn.",
+             "Tap Mark as Drawn once the bank's message or statement shows the release, and pick the day. Tap Edit to change a draw's status or day.",
+             "Log each month's interest under Loan account: tap Add a month's interest when the statement shows it, and tap a month to mark it paid. Or tap Upload statement there: Hub reads the bank's .xlsx loan statement on this phone and shows what it changes before you save.",
+             "Monthly interest shows the bank's schedule figure first and Hub's estimate on the drawn amount under it. Bank's repayment schedule opens the bank's table month by month, and Payoff opens Home loan in Finance. Once a month tap Check the rate under Loan rate: a connected Hub looks it up, and Update rate records a change; Enter it yourself does it by hand. When a check is due, Today lists it under To do."]
+        case .construction:
+            ["Stages lists each construction stage with its amount, condition and status. Paid adds up payments marked paid.",
+             "Tap a stage's status to change it as the site moves on. Tap a payment to edit it.",
+             "Planned payments are drawn lighter and are not added to Paid."]
+        case .todos:
+            ["Open to-dos are listed by due date. Tap the circle to tick one done; tap the row to change its date or add notes.",
+             "Done to-dos are folded away. Tap Show done to-dos to see them again.",
+             "A to-do with a website shows it under Website: a button opens the page, and Copy copies its note for the page's search box.",
+             "A tick is your own record that something is done, not proof by itself."]
+        case .handover:
+            ["Handover holds the possession to-dos, repairs and furniture.",
+             "Tap Add under Repairs to record one, with photos kept on this device. A repair stays open until you mark it reinspected and accepted.",
+             "Tap a furniture item to mark it confirmed or still to confirm."]
+        case .moveIn:
+            ["Move-in shopping lists what to buy for the possession month, grouped by category, with the budget against what you chose.",
+             "Tap Add item to add one. Hub researches it as soon as you save, and a line under the item says how far the research has got.",
+             "Tap an item's circle to mark it bought. Tap the item for its options, the seller's page and Research Again.",
+             "Refresh prices asks your hub to check sellers' prices for the whole list. Each change waits for your approval; without a hub, copy the prompt instead."]
+        case .history:
+            ["Purchase record is what was agreed and paid for the house: price, payments and tax withheld, the property and your notes. Nothing on it can be edited.",
+             "Sources and documents opens the papers behind the figures. Before you bought keeps the banks, offers and meeting papers weighed at the time.",
+             "Open it from Ownership & documents, or search for it."]
+        case .roadmap:
+            ["To do lists the actions. Tap the circle to tick one, or tap it for why it matters and how to do it.",
+             "Cash flow shows the balance ahead month by month. Tap an item there to Mark done, Skip, or move it Back to planned.",
+             "Add alerts to Reminders shows a preview first. Nothing is written to Reminders until you apply it."]
+        case .homeLoan:
+            ["The top shows the month the loan is paid off on your plan; tap the goal line to set or turn off the debt-free goal.",
+             "Prepayments are items on your money roadmap. Add one here, and tick it when it is paid.",
+             "Ways to pay it off compares your plan with the EMI alone, a job switch and any extra you try. Update, top right, reads a new loan statement."]
+        case .cards:
+            ["Cards are listed soonest due first. Open one for its payment date and amount.",
+             "Import statement reads a card PDF on this phone, masks card numbers, PAN, e-mail addresses, long runs of digits and the words you list, and sends only that text to your hub. Check the rows before you save.",
+             "Which card suggests the best card for each kind of spend. Card rules checks the issuers' published terms; nothing changes until you approve.",
+             "Dates to Reminders previews due-date reminders before writing them."]
+        case .holdings:
+            ["Holdings are grouped by how soon each can become cash. A value is what its source said on its date, not what a sale would pay.",
+             "Tap a holding to change its value or date, say which group it is in, or note what it is for.",
+             "Update at the top right adds a holding. Selling estimate appears when purchases are on record."]
+        case .tax:
+            ["Tax shows what is left to pay or due back for the tax year, and when to pay it.",
+             "Every figure has its source and date. Add your tax papers to update them; nothing is saved until you apply it."]
+        case .heldMoney:
+            ["Held for others lists money of other people that sits in your accounts, and what you owe each of them today.",
+             "Add a payment when you pay some back, or upload a bank statement to keep the record up to date."]
+        case .jobSwitch:
+            ["Job switch keeps your current pay, the roles you are chasing and where each one stands.",
+             "Add a role, then update it as you apply and interview.",
+             "Your résumé is at the top: share it, or have your hub update it. Nothing is kept until you say.",
+             "With a résumé in place each open job shows how well it fits, and why."]
+        case .today:
+            ["Today lists the day's blocks by time: training, walks, care sessions and the weigh-in.",
+             "Your Watch and Apple's apps record what you did, so there is nothing to tick here.",
+             "Clinical items carry a reminder to confirm them with your clinician."]
+        case .checkpoints:
+            ["Checkpoints lists the sprint's milestones by group. Tick one when it is done.",
+             "Tap Sprint start to restart the sprint on a new day. The new cycle keeps your checkpoint history."]
+        case .planApps:
+            ["Open buttons go to Fitness, Health, your nutrition app and Reminders, when they are installed.",
+             "Plan holds the reference for meals, training and care from your imported plan.",
+             "Reminders & calendars opens Connections, where Hub previews changes before it writes them."]
+        }
+    }
+}
+
+/// One screen of the Guide.
+enum HubGuideChapter: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case gettingAround = "getting-around", askHub = "ask-hub", home, finance, health, iphoneApps = "iphone-apps", privacy
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .gettingAround: "Getting around"
+        case .askHub: "Ask Hub and Siri"
+        case .home: "Home"
+        case .finance: "Finance"
+        case .health: "Health"
+        case .iphoneApps: "Hub and your iPhone's apps"
+        case .privacy: "Your hub and privacy"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .gettingAround: "Today, the tabs, search, adding papers and Settings"
+        case .askHub: "Asking, changes you apply, who answers, Siri and Shortcuts"
+        case .home: "The overview, the house pages and move-in shopping"
+        case .finance: "Roadmap, loan, cards, investments, tax and more"
+        case .health: "Sprint, today's blocks, checkpoints and linked apps"
+        case .iphoneApps: "Calendar, Reminders, Health, Notes and updates"
+        case .privacy: "Hub connection and what is sent"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .gettingAround: "map.fill"
+        case .askHub: "bubble.left.and.text.bubble.right"
+        case .home: HubTheme.Area.home.filledSymbol
+        case .finance: HubTheme.Area.finance.filledSymbol
+        case .health: HubTheme.Area.health.filledSymbol
+        case .iphoneApps: "iphone"
+        case .privacy: "lock.fill"
+        }
+    }
+
+    var area: HubTheme.Area? {
+        switch self {
+        case .home: .home
+        case .finance: .finance
+        case .health: .health
+        case .gettingAround, .askHub, .iphoneApps, .privacy: nil
+        }
+    }
+
+    var topics: [HubGuideTopic] { HubGuide.topics.filter { $0.chapter == self } }
+}
+
+/// One titled part of a Guide chapter, with a link to the page it describes when there is one.
+struct HubGuideTopic: Identifiable, Hashable, Sendable {
+    let id: String
+    let chapter: HubGuideChapter
+    let title: String
+    let symbol: String
+    let lines: [String]
+    let keywords: [String]
+    let opens: HubRoute?
+
+    /// Title and keywords only: matching the chapter name or "help" would list a whole chapter
+    /// for one word ("home"), burying the categories and tools above it.
+    func matches(_ query: String) -> Bool {
+        HubSearch.matches(query, in: [title] + keywords)
+    }
+}
+
+enum HubGuide {
+    static let title = "How to use Hub"
+
+    /// Words that find the Guide itself in search.
+    static let keywords = ["guide", "help", "how to", "tutorial", "learn", "tips", "what's new", "whats new", "new in \(HubWhatsNew.version)"]
+
+    static func matches(_ query: String) -> Bool { HubSearch.matches(query, in: [title] + keywords) }
+
+    static func topic(_ id: String) -> HubGuideTopic? { topics.first { $0.id == id } }
+
+    static let topics: [HubGuideTopic] = gettingAround + askHub + areaTopics(.home) + homeExtras + areaTopics(.finance)
+        + areaTopics(.health) + healthExtras + financeExtras + iphoneApps + privacy
+
+    private static func topic(_ id: String, _ chapter: HubGuideChapter, _ title: String, symbol: String,
+                              keywords: [String] = [], opens: HubRoute? = nil, _ lines: [String]) -> HubGuideTopic {
+        HubGuideTopic(id: id, chapter: chapter, title: title, symbol: symbol, lines: lines, keywords: keywords, opens: opens)
+    }
+
+    private static let gettingAround: [HubGuideTopic] = [
+        topic("today", .gettingAround, "Today", symbol: "checklist", keywords: ["tab", "home screen", "start", "to-do", "overdue", "tick"],
+              ["Today is the first tab. To do lists what is overdue, then what is due today and in the next week, from every area.",
+               "Tap a circle to mark something done; Undo appears under the list. A draw asks for the day it was released. Tap a row to open it.",
+               "All … to do shows one area's full list. Under Your areas, each row says how that area stands and opens its tab.",
+               "Rows your assistants suggest wait under From your assistants until you accept or decline them."]),
+        topic("tabs", .gettingAround, "The tabs", symbol: "rectangle.split.3x1", keywords: ["tab", "areas", "pages", "home", "finance", "health"],
+              ["Home, Finance and Health each open their own overview, with every page of that area listed on it.",
+               "Search is the round button beside the tabs."]),
+        topic("search", .gettingAround, "Search", symbol: "magnifyingglass", keywords: ["find", "search"],
+              ["Search finds pages, to-dos, money plan rows, cards, holdings and Guide topics, and says which area each is in.",
+               "Type a page's name or a word you would use for it, such as EMI, statement or tax."]),
+        topic("add-a-paper", .gettingAround, "Add a paper", symbol: "doc.badge.plus",
+              keywords: ["upload", "import", "statement", "payslip", "tax", "loan", "bank", "pdf", "excel"],
+              ["Add a paper is on Search and in the Update menu at the top of each area.",
+               "It lists the papers Hub reads, what each file is and where its figures land. Nothing is saved until you confirm."]),
+        topic("ipad", .gettingAround, "On iPad", symbol: "ipad.landscape",
+              keywords: ["ipad", "landscape", "sidebar", "columns", "tablet"],
+              ["On iPad the tabs sit in the bar at the top in portrait and in a sidebar in landscape.",
+               "Each iPad keeps its own copy of your plan."]),
+        topic("colours", .gettingAround, "Colours", symbol: "paintpalette.fill", keywords: ["colour", "color", "category", "tint"],
+              ["Each category has its own colour on its page and in search.",
+               "Home is teal, Finance indigo and Health pink; each area's main category keeps that colour. Red marks what is overdue."]),
+        topic("tour", .gettingAround, "The tour", symbol: "play.circle.fill",
+              keywords: ["tour", "onboarding", "walkthrough", "how this works", "learn", "replay", "take the tour"],
+              ["The tour walks through Hub on your own plan: Hub basics, then Home, Finance and Health. It only moves between pages and never changes anything.",
+               "Start it from Settings, under Help: Take the Tour, the whole tour or one part. How this works, at the end of the Home, Finance and Health pages, plays that area's part, and each Guide chapter offers its part at the top.",
+               "Next and Back move between steps; Skip Tour stops it at any step. More in the Guide opens the topic behind a step."]),
+        topic("settings", .gettingAround, "Settings", symbol: "person.crop.circle.fill", keywords: ["avatar", "export", "import", "reset", "backup", "restore", "connections", "name"],
+              ["Tap the round avatar at the top right of Today for Settings.",
+               "There you set the name behind the avatar, open Connections and Hub connection, and back up or restore Hub. This Guide and the tour are under Help.",
+               "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after a phone reset, choose Restore from a backup."]),
+    ]
+
+    /// Ask Hub and Siri. The answer badges are read from HubAIProvider, so the Guide names them as
+    /// the sheet shows them.
+    private static let askHub: [HubGuideTopic] = [
+        topic("ask-hub", .askHub, "Asking a question", symbol: "bubble.left.and.text.bubble.right",
+              keywords: ["ask hub", "question", "ai", "assistant", "sparkle", "dictate", "claude"],
+              ["Tap Ask Hub, the speech bubbles at the top right of Today, the Home, Finance or Health overview, or Move-in shopping. Ask Hub answers about that section.",
+               "Tap a question under Try asking, or type your own in the field below it. To dictate, tap the microphone on the keyboard.",
+               "Tap Send. The answer names who answered. Tap Close when you are done."]),
+        topic("ask-hub-apply", .askHub, "Suggested changes and Apply", symbol: "checkmark.circle.fill",
+              keywords: ["ask hub", "apply", "skip", "card", "suggested changes", "change"],
+              ["When you ask for a change, such as moving a to-do to Friday, it appears under Suggested changes as a card: what it acts on, what it is now and what it will become.",
+               "Nothing changes until you tap Apply. Tap Skip to leave everything as it is.",
+               "Apply makes the change on this iPhone, with the same actions Siri uses. A suggestion that fails Hub's checks is left out, with a short line under the answer."]),
+        topic("ask-hub-changes", .askHub, "What Ask Hub can change", symbol: "list.bullet.rectangle",
+              keywords: ["ask hub", "reminder", "event", "calendar", "to-do", "move", "interest", "move-in"],
+              ["Reminders: create one, or move, complete or add a note to one Hub links to. Moving a reminder moves its alert too.",
+               "Calendar: create an event, or move one Hub links to. Events always go to your iCloud calendar named Calendar, never to Family.",
+               "Hub's to-dos: add one, change its date or complete it. Move-in shopping: add an item. Loan: mark a month's interest paid, which records the payment and does not make one.",
+               "Hub can move only the reminders and events it is linked to, through its to-dos and checkpoints. Each section offers only the changes that fit it."]),
+        topic("ask-hub-who", .askHub, "Who answers", symbol: "server.rack",
+              keywords: ["ask hub", "claude", "apple intelligence", "provider", "offline", "no answer"],
+              opens: .tool("hubConnection"),
+              ["When your hub is connected and reachable, \(HubAIProvider.hub.label) answers.",
+               "Otherwise Apple Intelligence answers, marked \(HubAIProvider.onDevice.label). It answers from Hub's plan only and cannot check prices or pages. Apple's cloud model is not used.",
+               "If your hub was tried and could not answer, the answer says so. If nothing can answer, Ask Hub shows No answer and why, with Open Hub connection when the hub would help."]),
+        topic("siri", .askHub, "Siri and Shortcuts", symbol: "mic.fill",
+              keywords: ["siri", "shortcuts", "voice", "say", "phrase", "ask hub"],
+              ["Say “Ask Hub” or “Ask Hub about Health”, and Siri reads the answer with who answered. By voice, Ask Hub only answers; it suggests no changes.",
+               "Say “Add a reminder in Hub”, “Add a to-do in Hub”, “Add an event in Hub” or “Add an item to my move-in list in Hub”. Siri asks for what it needs.",
+               "Say “Open Health in Hub” to open a section, or “Open Which card in Hub” to open a screen. “Update health reminders in Hub” prepares the checkpoint reminders and asks before it changes them.",
+               "“Move a reminder in Hub” asks for a reminder ID, so moves are easier in Ask Hub: ask, then tap Apply.",
+               "Each phrase is also an action under Hub in the Shortcuts app."]),
+    ]
+
+    private static func areaTopics(_ area: HubTheme.Area) -> [HubGuideTopic] {
+        let chapter: HubGuideChapter = switch area {
+        case .home: .home
+        case .finance: .finance
+        case .health: .health
+        }
+        let overview = topic("\(area.rawValue)-overview", chapter, "The \(area.title) overview", symbol: area.filledSymbol,
+                             keywords: ["overview", "area"], opens: .area(HubSection(area)), HubPageHelp.lines(for: area))
+        return [overview] + HubCategory.categories(in: area).map { category in
+            topic("category-\(category.rawValue)", chapter, category.title, symbol: category.symbol,
+                  keywords: category.keywords, opens: .category(category), HubPageHelp.lines(for: category))
+        }
+    }
+
+    /// Home tools that need more than a page's few lines.
+    private static let homeExtras: [HubGuideTopic] = [
+        topic("move-in-add", .home, "Adding a move-in item", symbol: "cart.badge.plus",
+              keywords: ["shopping", "move-in", "add item", "budget", "category", "fit"], opens: .category(.moveIn),
+              ["On Move-in shopping, tap Add item.",
+               "Type a name, then pick a category or choose New category. Add a budget and what it must fit, such as size or room, if you know them.",
+               "Tap Save. Research starts at once. You can also add an item from Ask Hub or with Siri."]),
+        topic("move-in-research", .home, "How items are researched", symbol: "sparkle.magnifyingglass",
+              keywords: ["research", "research again", "retry", "prices", "apple intelligence", "claude", "move-in"],
+              ["With your hub connected, Claude via your Hub reads the pages of allowed shops and adds options with live prices.",
+               "Without it, Apple Intelligence suggests options marked as having no live price. When your hub connects, those items are researched again automatically.",
+               "A line under each added item says where its research stands: researching, waiting, suggested by Apple Intelligence, checked by your Hub with the day, or failed with Retry.",
+               "To check an item again, open it and tap Research Again. If it has options other than Apple suggestions you have not chosen, your hub checks it and you approve each change, as with Refresh prices."]),
+        topic("move-in-refresh", .home, "Refreshing move-in prices", symbol: "arrow.triangle.2.circlepath",
+              keywords: ["shopping", "prices", "refresh", "sale", "approve", "prompt"], opens: .category(.moveIn),
+              ["Refresh prices sends the list's categories, budgets and notes to your hub, which checks sellers' pages. Nothing changes until you approve each new price, sale note or option; approved ones are stamped with the day they were checked.",
+               "Refresh Prices waits while an item is being researched. Without a hub connection, copy the prompt and ask an assistant yourself."]),
+        topic("move-in-walkthrough", .home, "The house walkthrough", symbol: "video.fill",
+              keywords: ["walkthrough", "video", "rooms", "already in the house", "not seen", "move-in"], opens: .category(.moveIn),
+              ["The House walkthrough card at the top of Move-in shopping plays your video of the house, one room at a time. Tap a room to jump to it.",
+               "Under each room, In the house lists what the video shows and Not seen lists what was looked for and is missing. Tap an item under a room to open it.",
+               "An item can be marked Already in the house: it then leaves the totals and the list of what is left to buy. Open Watch at on an item to see the moment it is shown.",
+               "To add or change the video, tap Add a walkthrough video, or the menu on the walkthrough page and Replace video. It stays on this phone."]),
+        topic("todo-website", .home, "To-dos with a website", symbol: "link",
+              keywords: ["website", "link", "copy", "to-do", "search box", "status"], opens: .category(.todos),
+              ["Some to-dos carry a website. Open the to-do and look under Website.",
+               "Tap the button to open the page in Safari. If a note shows beside it, tap Copy, then paste the note into the page's search box."]),
+        topic("todo-land-record", .home, "To-dos that check the land record", symbol: "map.fill",
+              keywords: ["land record", "khasra", "survey", "bhulekh", "owner", "mutation", "code", "captcha", "live status"],
+              opens: .category(.todos),
+              ["This is a regional feature, for land in Madhya Pradesh, India.",
+               "A to-do can ask the Madhya Pradesh land records portal who is recorded as owner of your survey number, and tell you whether your name is on it yet. Open the to-do and look under Live status.",
+               "The portal asks for a typed code each time. Hub reads it by itself; only when it cannot, the code appears in Live status for you to type, with New code to fetch another.",
+               "Other owners' names show under Owners listed now for that visit only. Hub saves your own share and a fingerprint of the record, so it can tell you when the record changes."]),
+    ]
+
+    /// What Health keeps now that Apple's apps track the rest (3.1).
+    private static let healthExtras: [HubGuideTopic] = [
+        topic("health-apple-apps", .health, "What Hub keeps, and what Apple's apps keep", symbol: "heart.text.square.fill",
+              keywords: ["weight", "sleep", "steps", "blood pressure", "medicines", "habits", "quick log", "apple health", "fitness"],
+              ["Hub keeps the sprint clock, the checkpoints linked to Reminders, the week plan and its Calendar blocks, the plan text, and links to Health, Fitness, Fitia and Notes.",
+               "Weight, body measurements, steps, sleep and blood pressure are no longer logged in Hub, and there are no habits to tick. Record them in Health and Fitness; your Watch fills in much of it.",
+               "Medicine, sleep and meal reminders come from Apple's apps and Fitia: Medications and the sleep schedule in Health, meals in Fitia."]),
+    ]
+
+    /// Card tools that need more than a page's few lines.
+    private static let financeExtras: [HubGuideTopic] = [
+        topic("tax-this-year", .finance, "Tax this year", symbol: "percent",
+              keywords: ["tax", "advance tax", "salary", "refund", "interest", "dividend", "gains"], opens: .area(.finance),
+              ["The Tax this year card on the Finance page shows what is left to pay or due back for the tax year, and when to pay it.",
+               "Its page leads with what is left, then tax to-dos and the papers on file. Open How it is worked out for every figure with its source and date; tap one to change it, or add one no paper carries.",
+               "A figure you change stays when you add papers. When a change moves your advance tax, Hub offers to update the reminder, and you see the change first.",
+               "Tap Update at the top right and pick your payslips, tax statements, bank statements and broker reports. Hub reads them on this phone and shows what would change, file by file. If a bank statement shows money paid to the tax department, it asks what the payment was for. Nothing is saved until you tap Apply.",
+               "It is an estimate, not a tax return. Check with a tax professional before filing."]),
+        topic("statement-import", .finance, "Importing a statement", symbol: "doc.text.magnifyingglass",
+              keywords: ["statement", "pdf", "import", "password", "mask"], opens: .tool("cardImport"),
+              ["Choose a PDF, unlock it if it has a password, and pick the card.",
+               "Hub shows exactly what will be sent: card numbers and long runs of digits down to their last four, with PAN, e-mail addresses and the words you list masked. Then tap Send to the hub.",
+               "Check the rows and their categories against the printed total, then Save or Discard."]),
+        topic("which-card", .finance, "Which card", symbol: "creditcard.and.123", keywords: ["best card", "reward", "spend"],
+              opens: .tool("whichCard"),
+              ["Which card lists the best two cards for each kind of spend, worked out from the card rules."]),
+        topic("card-rules", .finance, "Refreshing card rules", symbol: "arrow.triangle.2.circlepath", keywords: ["rules", "refresh", "approve", "issuer", "terms"],
+              opens: .tool("cardRules"),
+              ["Refresh rules asks your hub to read each issuer's published terms.",
+               "Each proposed change waits for you: tap Approve or Reject. Undo sets a refreshed card back.",
+               "Cards with no published source are listed as skipped."]),
+    ]
+
+    private static let iphoneApps: [HubGuideTopic] = [
+        topic("calendar-reminders", .iphoneApps, "Calendar and Reminders", symbol: "calendar.badge.plus",
+              keywords: ["calendar", "reminders", "preview", "apply", "alarm", "alert", "linked", "family"], opens: .tool("connections"),
+              ["Hub can add Health blocks to your iCloud calendar named Calendar, never to Family, and checkpoints, card due dates and money alerts to Reminders.",
+               "It always shows a preview or an Ask Hub card first. Nothing changes in Calendar or Reminders until you tap Apply, and the change runs on this iPhone.",
+               "Some to-dos and checkpoints are linked to a reminder or an event. Hub can move only those, and moving a reminder moves its alert too.",
+               "Allow access when iOS asks. Connections, in Settings, is where the Health previews live."]),
+        topic("health-fitness", .iphoneApps, "Apple Health and Fitness", symbol: "heart.fill",
+              keywords: ["apple health", "fitness", "rings", "workouts", "medicines", "healthkit", "weight", "sleep", "steps", "blood pressure"],
+              ["Weight, body measurements, sleep, blood pressure and medicines live in Apple Health; rings, steps and workouts in Fitness.",
+               "Hub keeps no measurements or habit ticks of its own. Tracked in your apps, on the Health page, opens the right app in one tap."]),
+        topic("nutrition", .iphoneApps, "Meals", symbol: "fork.knife", keywords: ["meals", "food", "nutrition", "diet"],
+              ["Log meals in your nutrition app; it also reminds you about them. Plan & apps opens it, and keeps the meal plan for reference."]),
+        topic("notes", .iphoneApps, "Notes", symbol: "note.text", keywords: ["notes", "workout plan", "gym log"],
+              ["Keep workout plans and gym logs in Notes. Hub does not read or change Notes."]),
+        topic("updates", .iphoneApps, "Where updates come from", symbol: "arrow.down.app.fill", keywords: ["update", "version", "data update"],
+              ["New versions of Hub arrive as app updates.",
+               "An update can carry a one-time data update for your plan. It runs once, the first time the new version opens."]),
+    ]
+
+    /// What leaves the phone, checked against the code at 3.1 (20): the four hub jobs (statement,
+    /// terms, shopping, assistant) are the only requests that carry plan data, and Ask Hub's
+    /// Apple fallback is the on-device model while HubUsePrivateCloudCompute is off.
+    private static let privacy: [HubGuideTopic] = [
+        topic("hub-connection", .privacy, "Connecting your hub", symbol: "network",
+              keywords: ["hub connection", "connect", "server", "address", "token", "keychain", "test connection", "claude"],
+              opens: .tool("hubConnection"),
+              ["Your hub is a small server of your own that runs Claude for Ask Hub, move-in research, card statements and card rules.",
+               "Open Hub connection from Settings, under Connections, from Cards & rewards, or by searching.",
+               "Paste your hub's address and its app token, tap Save, then tap Test connection.",
+               "The address and token are kept in this iPhone's keychain. The token opens only the hub's routes for this app."]),
+        topic("privacy", .privacy, "What stays on this phone", symbol: "lock.fill",
+              keywords: ["privacy", "private", "data", "network", "hub", "sent", "mask", "claude", "apple intelligence"],
+              ["Your plan and its photos stay on this phone. Changes to Reminders and Calendar always run on this iPhone.",
+               "Hub sends text to your hub, and from it to Claude, only when you use one of these:",
+               "Card statements: the statement's text after masking, with the card's name and last four digits. Card numbers and any run of nine or more digits keep only their last four, PAN and e-mail addresses are masked, the words you list become [MASKED], and the PDF never leaves the phone.",
+               "Card rules: which cards to check, the rules Hub has for them and their issuers' published terms pages, which your hub reads.",
+               "Move-in research and price refreshes: item names, categories, budgets, what they must fit and their notes, with the list's city, month and research prompt.",
+               "Ask Hub: your question and a short text summary of that section, in which account and card numbers keep only their last four digits. When Apple Intelligence answers on this iPhone, the question and summary stay on the phone.",
+               "A backup or plan export holds personal information; share it only with people you mean to.",
+               "The app switcher shows Hub's last screen, as it does for Apple's apps, so figures on that screen can show there."]),
+    ]
+}
+
+/// What's new in this version: shown once after the update and kept in the Guide. The root's
+/// onboarding hook (HubTourHost) shows the sheet while the stored `seenKey` differs from `version`,
+/// then stores `version`, so moving `version` on (3.1 to 3.2) shows the new list once to everyone
+/// who saw the old one. For 3.2 the sheet is also the tour's welcome card (HubOnboarding).
+enum HubWhatsNew {
+    static let version = "3.2"
+    /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
+    /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
+    /// build 46 added the résumé and job fit.
+    static let edition = "3.2-47"
+    static let seenKey = "hub.whatsNew.seenVersion"
+
+    struct Item: Identifiable {
+        let symbol: String
+        let title: String
+        let detail: String
+        var id: String { title }
+    }
+
+    static let items: [Item] = [
+        Item(symbol: "doc.text.fill", title: "Résumé and job fit",
+             detail: "Job switch keeps your résumé: preview it, share it, or tell your hub what to change and see the new page before you keep it. Each open job shows how well it fits and what is missing."),
+        Item(symbol: "checklist", title: "One to-do list",
+             detail: "Today, Home, Finance and Money roadmap now count the same things. Every row has a circle to tick and opens one page that says what, why and how."),
+        Item(symbol: "indianrupeesign.circle.fill", title: "One bank balance",
+             detail: "Tap the figure at the top of Finance to change it. It keeps its own date, and the forecast starts from it."),
+        Item(symbol: "house.fill", title: "Home loan at a glance",
+             detail: "The page opens on the month you are debt-free and how much sooner than the EMI alone, then what to pay this month. Cards show each bill's amount and can be recorded as paid."),
+        Item(symbol: "sparkles", title: "Update with AI",
+             detail: "On Finance, Money roadmap, Investments and Home loan: paste a bank message or type what changed. Your hub proposes the changes and Hub saves only the ones you confirm."),
+        Item(symbol: "list.bullet.clipboard", title: "Money roadmap to-dos",
+             detail: "The roadmap opens on To do: each action with why it matters and the steps to finish it."),
+        Item(symbol: "chart.pie.fill", title: "Investments and Tax",
+             detail: "Investments shows what you can sell any time and what is locked. Tax leads with what is left to pay and by when."),
+        Item(symbol: "briefcase.fill", title: "Job switch",
+             detail: "Search remote roles through your hub, paste leads any assistant found, and keep them in step with your shared sheet."),
+        Item(symbol: "externaldrive.fill", title: "Backup",
+             detail: "Settings, Backup & restore saves everything Hub holds into one file and brings it back after a reset."),
+    ]
+
+    /// Under UI tests the sheet would cover the screens they drive, so a DEBUG launch can skip it
+    /// (`-HubSkipWhatsNew`) or force it however often it was seen (`-HubShowWhatsNew`).
+    static func shouldShow(seenVersion: String, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        #if DEBUG
+        if arguments.contains("-HubShowWhatsNew") { return true }
+        if arguments.contains("-HubSkipWhatsNew") || arguments.contains("-HubDesignGallery") { return false }
+        #endif
+        return seenVersion != edition
+    }
+}

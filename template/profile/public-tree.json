@@ -1,0 +1,6 @@
+{
+  "private": ["Private/", "PersonalDocuments/", "PersonalResume/"],
+  "words": ["Quillfeather", "Marrowgate", "asha.quillfeather@example.com"],
+  "allowed": ["quillfeather-labs"],
+  "expected": {}
+}

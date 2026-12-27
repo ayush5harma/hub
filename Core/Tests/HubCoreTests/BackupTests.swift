@@ -1,0 +1,422 @@
+import XCTest
+@testable import HubCore
+
+private final class Settings: BackupSettings, @unchecked Sendable {
+    var values: [String: Any] = [:]
+    func all() -> [String: Any] { values }
+    func set(_ value: Any?, forKey key: String) { values[key] = value }
+}
+
+private final class Secrets: BackupSecrets, @unchecked Sendable {
+    var values: [[String]: String] = [:]
+    func items() throws -> [BackupSecret] {
+        values.compactMap { key, value in
+            if case .derived = BackupInventory.classify(service: key[0]) { return nil }
+            return BackupSecret(service: key[0], account: key[1], value: value)
+        }
+    }
+    func value(service: String, account: String) throws -> String? { values[[service, account]] }
+    func set(_ item: BackupSecret) throws { values[[item.service, item.account]] = item.value }
+    func remove(service: String, account: String) throws { values[[service, account]] = nil }
+}
+
+/// A phone made of a temporary folder, a dictionary of settings and a dictionary of Keychain items.
+private struct Phone {
+    let root: URL
+    let settings = Settings()
+    let secrets = Secrets()
+    var engine: BackupEngine
+
+    init() {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("backup-test-\(UUID().uuidString)")
+        self.root = root
+        let folders = Dictionary(uniqueKeysWithValues: BackupInventory.folders.map { ($0.name, root.appendingPathComponent($0.path)) })
+        engine = BackupEngine(locations: BackupLocations(folders: folders, work: root.appendingPathComponent("Library/HubRestore")),
+                              settings: settings, secrets: secrets)
+        engine.iterations = 1_000
+    }
+
+    func write(_ path: String, _ data: Data) throws {
+        let url = root.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: url)
+    }
+
+    /// Every file in the backed-up folders, with its bytes.
+    var files: [String: Data] {
+        var result: [String: Data] = [:]
+        for (_, path) in BackupInventory.folders {
+            let folder = root.appendingPathComponent(path)
+            for file in BackupEngine.filePaths(under: folder) { result[path + "/" + file] = try? Data(contentsOf: folder.appendingPathComponent(file)) }
+        }
+        return result
+    }
+
+    var state: State {
+        // Without the derived items, such as what an undo would put back.
+        State(files: files, settings: settings.values as NSDictionary,
+              secrets: secrets.values.filter { BackupInventory.classify(service: $0.key[0]) == .backedUp })
+    }
+
+    func wipe() {
+        for (_, path) in BackupInventory.folders { try? FileManager.default.removeItem(at: root.appendingPathComponent(path)) }
+        settings.values = [:]
+        secrets.values = [:]
+    }
+
+    func backUp(password: String?) throws -> URL {
+        let url = root.appendingPathComponent("\(UUID().uuidString).hubbackup")
+        try engine.pack(engine.capture(), to: url, password: password, createdAt: Date(timeIntervalSince1970: 1_800_000_000),
+                        appVersion: "3.2", appBuild: "43")
+        return url
+    }
+
+    func restore(_ url: URL, password: String? = nil) throws {
+        try engine.restore(engine.open(url, password: password))
+    }
+
+    /// Fills every inventoried location with its own value. A location added to the inventory without
+    /// one here fails testFillCoversTheWholeInventory.
+    func fill(_ tag: String) throws {
+        let plan = PlanData()
+        let data = "Library/Application Support/\(BackupInventory.dataFolderName)"
+        try write("\(data)/plan.json", JSONEncoder().encode(plan) + Data(tag.utf8.map { _ in 32 }))
+        try write("\(data)/cards.json", Data("cards \(tag)".utf8))
+        try write("\(data)/Photos/\(tag).jpg", Data("photo \(tag)".utf8))
+        try write("\(data)/Documents/paper-\(tag).pdf", Data("pdf \(tag)".utf8))
+        // Over two chunks, so the streaming is exercised.
+        try write("\(data)/Media/walkthrough-\(tag).mov", Data((0..<(5 << 19)).map { UInt8(truncatingIfNeeded: $0 &* 31) }))
+        try write("\(data)/before-import-\(tag).json", Data("old \(tag)".utf8))
+        try write("Library/Application Support/HubScheduleBackups/reminder-\(tag).json", Data("schedule \(tag)".utf8))
+        try write("Library/Application Support/SomeLaterFeature/x.bin", Data("later \(tag)".utf8))
+        try write("Documents/\(tag).txt", Data())
+        for key in BackupInventory.settingsKeys.keys { settings.values[key] = "\(key) \(tag)" }
+        for prefix in BackupInventory.settingsPrefixes.keys { settings.values[prefix + tag] = true }
+        settings.values["hub.summary.pins"] = ["a", tag]
+        for (service, account) in [(BackupInventory.bridgeService, "url"), (BackupInventory.bridgeService, "token"),
+                                   (BackupInventory.ledgerService, "url"), (BackupInventory.ledgerService, "key"),
+                                   (BackupInventory.statementService, "card-1"), (BackupInventory.statementService, "card-2")] {
+            secrets.values[[service, account]] = "\(account) \(tag)"
+        }
+    }
+}
+
+private func assertSame(_ a: State, _ b: State, _ note: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(a.files, b.files, "files " + note, file: file, line: line)
+    XCTAssertEqual(a.settings, b.settings, "settings " + note, file: file, line: line)
+    XCTAssertEqual(a.secrets, b.secrets, "secrets " + note, file: file, line: line)
+}
+
+private struct State: Equatable {
+    var files: [String: Data]
+    var settings: NSDictionary
+    var secrets: [[String]: String]
+}
+
+final class BackupTests: XCTestCase {
+    private var phone = Phone()
+    override func tearDown() { try? FileManager.default.removeItem(at: phone.root) }
+
+    func testFillCoversTheWholeInventory() throws {
+        try phone.fill("a")
+        XCTAssertTrue(BackupInventory.settingsKeys.keys.allSatisfy { phone.settings.values[$0] != nil })
+        for (_, path) in BackupInventory.folders { XCTAssertTrue(phone.files.keys.contains { $0.hasPrefix(path + "/") }, path) }
+        for service in [BackupInventory.bridgeService, BackupInventory.ledgerService, BackupInventory.statementService] {
+            XCTAssertTrue(phone.secrets.values.keys.contains { $0[0] == service }, service)
+        }
+    }
+
+    func testWithAPasswordEverythingComesBack() throws {
+        try phone.fill("a")
+        let before = phone.state
+        let url = try phone.backUp(password: "correct horse")
+        XCTAssertNil(try Data(contentsOf: url).range(of: Data("token a".utf8)))
+        XCTAssertNil(try Data(contentsOf: url).range(of: Data("photo a".utf8)))
+        phone.wipe()
+        try phone.restore(url, password: "correct horse")
+        assertSame(phone.state, before)
+    }
+
+    func testWithoutAPasswordEverythingButTheSecretsComesBack() throws {
+        try phone.fill("a")
+        var expected = phone.state
+        let url = try phone.backUp(password: nil)
+        let bytes = try Data(contentsOf: url)
+        for secret in ["token a", "key a", "card-1 a", "card-2 a"] { XCTAssertNil(bytes.range(of: Data(secret.utf8)), secret) }
+        let contents = try phone.engine.open(url, password: nil)
+        XCTAssertEqual(contents.manifest.leftOut, ["Hub app token", "Shared sheet key", "2 statement passwords"])
+        phone.wipe()
+        try phone.restore(url)
+        expected.secrets = expected.secrets.filter { $0.key[1] == "url" }
+        assertSame(phone.state, expected)
+    }
+
+    func testRestoreReplacesWhatWasThereAndUndoPutsItBackOnce() throws {
+        try phone.fill("a")
+        let backedUp = phone.state
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.fill("b")
+        phone.settings.values["AppleLanguages"] = ["en"]
+        let replaced = phone.state
+        XCTAssertNil(phone.engine.undoableRestore)
+        try phone.restore(url, password: "correct horse")
+        var expected = backedUp
+        let system = NSMutableDictionary(dictionary: expected.settings)
+        system["AppleLanguages"] = ["en"]
+        expected.settings = system
+        assertSame(phone.state, expected)
+        XCTAssertNotNil(phone.engine.undoableRestore)
+        try phone.engine.undoRestore()
+        assertSame(phone.state, replaced)
+        XCTAssertNil(phone.engine.undoableRestore)
+        XCTAssertFalse(phone.secrets.values.keys.contains { $0[0] == BackupInventory.undoService })
+    }
+
+    func testAPlainFileCannotSendTheSavedTokenToAnotherAddress() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: nil)
+        try phone.restore(url)
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.bridgeService, "token"]], "token a", "same address keeps it")
+        phone.secrets.values[[BackupInventory.bridgeService, "url"]] = "https://elsewhere.example"
+        try phone.restore(url)
+        XCTAssertNil(phone.secrets.values[[BackupInventory.bridgeService, "token"]])
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.bridgeService, "url"]], "url a")
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.ledgerService, "key"]], "key a")
+    }
+
+    func testAChangedByteAnywhereOrACutFileIsRefusedAndNothingChanges() throws {
+        try phone.fill("a")
+        for password in [nil, "correct horse"] {
+            let url = try phone.backUp(password: password)
+            let good = try Data(contentsOf: url)
+            phone.wipe()
+            try phone.fill("b")
+            let before = phone.state
+            var bad: [Data] = [Data(good.dropLast()), good + Data([0]), Data(good.prefix(good.count / 2))]
+            for offset in [12, 40, good.count / 3, good.count / 2, good.count - 10] {
+                var copy = good
+                copy[offset] ^= 1
+                bad.append(copy)
+            }
+            for (number, data) in bad.enumerated() {
+                try data.write(to: url)
+                XCTAssertThrowsError(try phone.restore(url, password: password), "case \(number)")
+                assertSame(phone.state, before, "\(number)")
+                XCTAssertNil(phone.engine.undoableRestore)
+            }
+        }
+    }
+
+    func testWrongOrMissingPasswordIsRefused() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: "correct horse")
+        let before = phone.state
+        XCTAssertThrowsError(try phone.restore(url, password: "wrong horse")) { XCTAssertEqual($0 as? BackupError, .wrongPassword) }
+        XCTAssertThrowsError(try phone.restore(url)) { XCTAssertEqual($0 as? BackupError, .needsPassword) }
+        assertSame(phone.state, before)
+    }
+
+    func testNewerFormatAndOtherFilesAreRefusedPlainly() throws {
+        let url = phone.root.appendingPathComponent("x.hubbackup")
+        try FileManager.default.createDirectory(at: phone.root, withIntermediateDirectories: true)
+        let header = Data(#"{"format":2,"somethingNew":true}"#.utf8)
+        try (Data("HUBBACKUP\n".utf8) + Data([0, 0, 0, UInt8(header.count)]) + header).write(to: url)
+        XCTAssertThrowsError(try BackupEngine.header(of: url)) { XCTAssertEqual($0 as? BackupError, .newerFormat) }
+        try Data("{\"price\":1}".utf8).write(to: url)
+        XCTAssertThrowsError(try BackupEngine.header(of: url)) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+    }
+
+    func testAPathThatLeavesTheFoldersIsRefused() throws {
+        try phone.fill("a")
+        for path in ["ApplicationSupport/../../escape", "Elsewhere/x", "ApplicationSupport", "Documents//x"] {
+            let url = phone.root.appendingPathComponent("evil.hubbackup")
+            let writer = try BackupWriter(url: url, header: BackupHeader(createdAt: "", appVersion: "", appBuild: ""), password: nil)
+            let manifest = BackupManifest(entries: [.init(path: path, size: 0, sha256: "")], counts: [], leftOut: [])
+            let encoded = try JSONEncoder().encode(manifest)
+            try writer.write(BackupFormat.bytes(UInt32(encoded.count)) + encoded)
+            try writer.finish()
+            XCTAssertThrowsError(try phone.engine.open(url, password: nil), path) { XCTAssertEqual($0 as? BackupError, .damaged) }
+        }
+    }
+
+    /// Each point the app could be killed at: the next launch finds the phone as it was, or fully restored.
+    func testAnInterruptedRestoreIsPutBack() throws {
+        for point in ["moved-out", "moved-in", "replaced"] {
+            phone.wipe()
+            try phone.fill("a")
+            let url = try phone.backUp(password: "correct horse")
+            phone.wipe()
+            try phone.fill("b")
+            let before = phone.state
+            var killed = phone.engine
+            killed.interrupt = { if $0 == point { throw CancellationError() } }
+            XCTAssertThrowsError(try killed.restore(killed.open(url, password: "correct horse")))
+            try phone.engine.recoverIfInterrupted()
+            assertSame(phone.state, before, point)
+            XCTAssertNil(phone.engine.undoableRestore)
+        }
+    }
+
+    func testAFailedRestoreLeavesThePhoneAndTheEarlierUndo() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: nil)
+        phone.wipe()
+        try phone.fill("b")
+        let original = phone.state
+        try phone.restore(url)
+        let restored = phone.state
+        var failing = phone.engine
+        failing.interrupt = { if $0 == "moved-in" { throw BackupError.damaged } }
+        XCTAssertThrowsError(try failing.restore(failing.open(url, password: nil)))
+        assertSame(phone.state, restored)
+        XCTAssertNotNil(phone.engine.undoableRestore)
+        try phone.engine.undoRestore()
+        assertSame(phone.state, original)
+    }
+
+    /// The screen keeps the opened backup after a failure, and offers Restore again.
+    func testTheSameOpenedBackupRestoresInFullAfterAFailure() throws {
+        try phone.fill("a")
+        let backedUp = phone.state
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.fill("b")
+        let opened = try phone.engine.open(url, password: "correct horse")
+        for point in ["moved-in", "replaced"] {
+            var failing = phone.engine
+            failing.interrupt = { if $0 == point { throw BackupError.damaged } }
+            XCTAssertThrowsError(try failing.restore(opened))
+        }
+        try phone.engine.restore(opened)
+        assertSame(phone.state, backedUp)
+    }
+
+    /// Once restored or cancelled, the unpacked files are gone: applying them would empty the phone.
+    func testADiscardedBackupIsNotApplied() throws {
+        try phone.fill("a")
+        let opened = try phone.engine.open(phone.backUp(password: nil), password: nil)
+        phone.engine.discard(opened)
+        let before = phone.state
+        XCTAssertThrowsError(try phone.engine.restore(opened)) { XCTAssertEqual($0 as? BackupError, .damaged) }
+        assertSame(phone.state, before)
+    }
+
+    func testCountsAreOnesTheOwnerKnows() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: nil)
+        let counts = try phone.engine.open(url, password: nil).manifest.counts
+        XCTAssertEqual(counts.first { $0.name == "Photos" }?.count, 1)
+        XCTAssertEqual(counts.first { $0.name == "Videos" }?.count, 1)
+        XCTAssertEqual(counts.first { $0.name == "PDFs" }?.count, 1)
+    }
+
+    /// An attached paper is often the only copy on the phone.
+    func testAnAttachedPDFComesBack() throws {
+        try phone.fill("a")
+        let path = "Library/Application Support/\(BackupInventory.dataFolderName)/Documents/paper-a.pdf"
+        let url = try phone.backUp(password: nil)
+        phone.wipe()
+        try phone.restore(url)
+        XCTAssertEqual(phone.files[path], Data("pdf a".utf8))
+    }
+
+    func testTheInventoryNamesWhatItDoesNotKnow() {
+        XCTAssertEqual(BackupInventory.classify(containerPath: "Library/Application Support/New/file"), .backedUp)
+        XCTAssertEqual(BackupInventory.classify(containerPath: "Library/NewStore/file"), .unclassified)
+        XCTAssertEqual(BackupInventory.classify(containerPath: "stray.json"), .unclassified)
+        XCTAssertEqual(BackupInventory.classify(settingsKey: "hub.new.switch"), .unclassified)
+        XCTAssertEqual(BackupInventory.classify(service: "hub.Hub.new.v1"), .unclassified)
+        XCTAssertTrue(BackupInventory.isSecret(service: "hub.Hub.new.v1", account: "url"))
+    }
+
+    // MARK: build names
+
+    /// A test run has no Info.plist of its own, so these are what a build with no settings gets.
+    func testTheDefaultNamesAreNeutral() {
+        XCTAssertEqual(BackupInventory.dataFolderName, "Hub")
+        XCTAssertEqual(BackupInventory.servicePrefix, "hub")
+        XCTAssertEqual(BackupInventory.bridgeService, "hub.Hub.bridge.v1")
+        XCTAssertEqual(BackupInventory.ledgerService, "hub.Hub.ledger.v1")
+        XCTAssertEqual(BackupInventory.statementService, "hub.Hub.statement-password.v1")
+    }
+
+    func testAServiceIsKnownByWhatItHoldsWhateverTheBuildsPrefix() {
+        XCTAssertEqual(BackupInventory.classify(service: "org.example.Hub.bridge.v1"), .backedUp)
+        XCTAssertEqual(BackupInventory.classify(service: "org.example.Hub.statement-password.v1"), .backedUp)
+        for service in ["Hub.bridge.v1", ".Hub.bridge.v1", "org.example.bridge.v1", "org.example.Hub.bridge.v2"] {
+            XCTAssertEqual(BackupInventory.classify(service: service), .unclassified, service)
+        }
+    }
+
+    /// A file anyone can make must not be able to put any item or setting it likes on the phone.
+    func testARestoreWritesOnlyWhatTheInventoryLists() throws {
+        try phone.fill("a")
+        for service in ["elsewhere.example.service", "hub.Hub.new.v1"] { phone.secrets.values[[service, "x"]] = "planted" }
+        phone.settings.values["hub.new.switch"] = "planted"
+        phone.settings.values["AppleLanguages"] = ["planted"]
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.restore(url, password: "correct horse")
+        XCTAssertNil(phone.secrets.values[["elsewhere.example.service", "x"]])
+        XCTAssertNil(phone.secrets.values[["hub.Hub.new.v1", "x"]])
+        XCTAssertNil(phone.settings.values["hub.new.switch"])
+        XCTAssertNil(phone.settings.values["AppleLanguages"])
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.bridgeService, "token"]], "token a")
+
+        // Nor does it take away what it does not know about.
+        phone.secrets.values[["hub.Hub.new.v1", "x"]] = "mine"
+        phone.settings.values["hub.new.switch"] = "mine"
+        try phone.restore(url, password: "correct horse")
+        XCTAssertEqual(phone.secrets.values[["hub.Hub.new.v1", "x"]], "mine")
+        XCTAssertEqual(phone.settings.values["hub.new.switch"] as? String, "mine")
+    }
+
+    /// A build under other names (another prefix, another data folder) made the file.
+    private func otherBuildBackup(address: String, password: String?) throws -> URL {
+        try phone.write("Library/Application Support/OtherName/plan.json", Data("their plan".utf8))
+        try phone.write("Library/Application Support/OtherName/Photos/one.jpg", Data("their photo".utf8))
+        phone.secrets.values = [["org.example.Hub.bridge.v1", "url"]: address,
+                                ["org.example.Hub.bridge.v1", "token"]: "their token",
+                                ["org.example.Hub.statement-password.v1", "card-1"]: "their password"]
+        let url = try phone.backUp(password: password)
+        phone.wipe()
+        return url
+    }
+
+    func testABackupMadeUnderOtherNamesRestoresUnderThisBuilds() throws {
+        let url = try otherBuildBackup(address: "https://hub.example", password: "correct horse")
+        try phone.fill("b")
+        let before = phone.state
+        try phone.restore(url, password: "correct horse")
+        XCTAssertEqual(phone.files["Library/Application Support/Hub/plan.json"], Data("their plan".utf8))
+        XCTAssertEqual(phone.files["Library/Application Support/Hub/Photos/one.jpg"], Data("their photo".utf8))
+        XCTAssertFalse(phone.files.keys.contains { $0.hasPrefix("Library/Application Support/OtherName/") })
+        XCTAssertEqual(phone.secrets.values.filter { BackupInventory.classify(service: $0.key[0]) == .backedUp },
+                       [[BackupInventory.bridgeService, "url"]: "https://hub.example",
+                        [BackupInventory.bridgeService, "token"]: "their token",
+                        [BackupInventory.statementService, "card-1"]: "their password"])
+        try phone.engine.undoRestore()
+        assertSame(phone.state, before)
+    }
+
+    func testAPlainFileFromAnotherBuildCannotSendTheSavedTokenElsewhere() throws {
+        let url = try otherBuildBackup(address: "https://elsewhere.example", password: nil)
+        try phone.fill("b")
+        phone.secrets.values[[BackupInventory.bridgeService, "url"]] = "https://mine.example"
+        try phone.restore(url)
+        XCTAssertNil(phone.secrets.values[[BackupInventory.bridgeService, "token"]])
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.bridgeService, "url"]], "https://elsewhere.example")
+    }
+
+    /// The folder is renamed only when it can be told apart: this build's own folder, when present, wins.
+    func testABackupWithThisBuildsFolderIsRestoredAsItIs() throws {
+        try phone.fill("a")
+        try phone.write("Library/Application Support/OtherName/plan.json", Data("old".utf8))
+        let before = phone.state
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.restore(url, password: "correct horse")
+        assertSame(phone.state, before)
+    }
+}

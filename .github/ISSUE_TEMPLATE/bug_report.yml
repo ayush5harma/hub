@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in Hub does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste or attach your own plan, statement, backup or screenshots
+        with real figures. Reproduce it with sample data. A vulnerability goes
+        through the Security tab, not here.
+  - type: input
+    id: version
+    attributes:
+      label: Hub version
+      description: Settings shows it at the bottom, as "3.2 (45)".
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: iOS version and device
+      placeholder: iOS 27.1, iPhone 17
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How it was installed
+      options:
+        - Release IPA, sideloaded
+        - Eider
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got.
+    validations:
+      required: true
+  - type: input
+    id: hub
+    attributes:
+      label: Hub server connected?
+      description: Yes or no. Never its address or token.

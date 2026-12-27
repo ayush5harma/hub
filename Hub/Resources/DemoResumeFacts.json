@@ -1,0 +1,11 @@
+{
+  "note": "Invented facts for the demo résumé. An AI update may use these and the résumé, nothing else.",
+  "canClaim": [
+    "Built the billing service that raises 40,000 invoices a month.",
+    "Ran the on-call rota for the payments team for a year."
+  ],
+  "neverClaim": [
+    "Machine learning experience",
+    "Managing a team"
+  ]
+}

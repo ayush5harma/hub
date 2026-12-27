@@ -1,0 +1,136 @@
+{
+  "unauthorized": {
+    "ok": false,
+    "error": "unauthorized",
+    "message": "The key does not match this ledger."
+  },
+  "claim": {
+    "ok": true,
+    "version": 1,
+    "key": "0000000000004000800000000000000100000000000040008000000000000002",
+    "sheet": {
+      "name": "Hub ledger",
+      "url": "https://docs.google.com/spreadsheets/d/EXAMPLE/edit"
+    }
+  },
+  "already_claimed": {
+    "ok": false,
+    "error": "already_claimed",
+    "message": "This ledger is already connected to an app. Use Hub ledger > Reset connection in the sheet, then connect again."
+  },
+  "ping": {
+    "ok": true,
+    "version": 1,
+    "sheet": {
+      "name": "Hub ledger",
+      "url": "https://docs.google.com/spreadsheets/d/EXAMPLE/edit"
+    }
+  },
+  "sync": {
+    "ok": true,
+    "version": 1,
+    "sheet": {
+      "name": "Hub ledger",
+      "url": "https://docs.google.com/spreadsheets/d/EXAMPLE/edit"
+    },
+    "wrote": {
+      "leadsUpdated": 0,
+      "leadsAdded": 0,
+      "agendaRows": null,
+      "inboxHandled": 0
+    },
+    "leads": [
+      {
+        "company": "Example Systems",
+        "role": "Staff Engineer",
+        "pay": "Rs 80 lakh",
+        "workMode": "remote",
+        "location": "India",
+        "link": "https://www.example.com/jobs/1/?utm_source=mail",
+        "source": "Careers page",
+        "foundOn": "2026-12-25",
+        "status": "applied",
+        "note": "Spoke to the recruiter",
+        "nextDate": "2027-01-12",
+        "updatedOn": "2026-12-25",
+        "updatedBy": "Duet",
+        "id": "https://example.com/jobs/1",
+        "row": 2
+      },
+      {
+        "company": "Contoso",
+        "role": "Staff Engineer",
+        "pay": "Rs 80 lakh",
+        "workMode": "unknown",
+        "location": "India",
+        "link": "https://contoso.example/j/2",
+        "source": "Careers page",
+        "foundOn": "2026-12-25",
+        "status": "new",
+        "note": "",
+        "nextDate": "",
+        "updatedOn": "2026-12-25",
+        "updatedBy": "Duet",
+        "id": "https://contoso.example/j/2",
+        "row": 4
+      }
+    ],
+    "leadsSkipped": [
+      {
+        "row": 3,
+        "reason": "Status is not one of: new, shortlisted, applied, interviewing, offer, rejected, skipped."
+      }
+    ],
+    "inbox": [
+      {
+        "addedOn": "2026-12-26",
+        "addedBy": "Duet",
+        "kind": "bill",
+        "title": "Electricity bill",
+        "date": "2027-01-05",
+        "amount": "Rs 2,340",
+        "detail": "From the board email",
+        "link": "https://example.com/bill",
+        "status": "new",
+        "handledOn": "",
+        "id": "2736fe89df398c164f087086db9ef259",
+        "row": 2
+      },
+      {
+        "addedOn": "2026-12-26",
+        "addedBy": "Muse",
+        "kind": "note",
+        "title": "Renew insurance",
+        "date": "early January",
+        "amount": "",
+        "detail": "",
+        "link": "",
+        "status": "new",
+        "handledOn": "",
+        "id": "2daaf0e9517cd9ca4e2f33e0c7c4fd9f",
+        "row": 3
+      }
+    ],
+    "inboxSkipped": [
+      {
+        "row": 4,
+        "reason": "Title is empty."
+      }
+    ]
+  },
+  "bad_request": {
+    "ok": false,
+    "error": "bad_request",
+    "message": "today must be a date such as 2026-12-25."
+  },
+  "layout_changed": {
+    "ok": false,
+    "error": "layout_changed",
+    "message": "The Leads tab has no \"Status\" column."
+  },
+  "too_large": {
+    "ok": false,
+    "error": "too_large",
+    "message": "The Leads tab has more than 2000 rows."
+  }
+}

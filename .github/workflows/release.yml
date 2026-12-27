@@ -1,0 +1,38 @@
+name: Release
+
+# A version tag builds the unsigned IPA and attaches it to a DRAFT release; nothing is public until you publish
+# it. After publishing, record it in the source with the file the release carries (a rebuild would have another
+# checksum, which installers refuse) and commit site/apps.json, which Pages then publishes:
+#
+#   gh release download vX.Y --pattern '*.ipa' --dir build/release
+#   scripts/own-source.py --version X.Y --ipa build/release/Hub-X.Y.ipa --notes "What changed"
+#
+# Without this workflow the same release is made on any Mac with Xcode 27: scripts/build-ipa.sh, then
+# gh release create vX.Y build/release/Hub-X.Y.ipa, then own-source.py on that file.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    # GitHub's image with Xcode 27 (generally available since October 2026).
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Test the build scripts
+        run: python3 -m unittest discover -s scripts/tests
+
+      - name: Build the unsigned IPA
+        run: scripts/build-ipa.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Attach it to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/release/*.ipa --draft --verify-tag \
+            --title "Hub ${GITHUB_REF_NAME#v}" \
+            --notes "Unsigned IPA for iOS 27. SHA-256: $(shasum -a 256 build/release/*.ipa | awk '{print $1}')"

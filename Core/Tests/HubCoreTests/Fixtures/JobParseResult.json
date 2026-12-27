@@ -1,0 +1,12 @@
+{
+  "leads": [
+    {"company": "Example Orbit", "role": "Platform Engineer", "payText": "34 LPA", "workMode": "hybrid",
+     "location": "Example City", "link": "https://example.com/orbit/9", "source": "Muse", "postedOn": null, "note": "From a message."}
+  ],
+  "incomplete": [
+    {"company": "Sample Nolink Labs", "role": "Data Engineer", "payText": "30 LPA", "workMode": "remote",
+     "location": null, "note": "Sent without a link.", "missing": "link"},
+    {"company": null, "role": "Engineer", "payText": null, "workMode": "unknown", "location": null, "note": "A referral.",
+     "missing": ["company", "link"]}
+  ]
+}

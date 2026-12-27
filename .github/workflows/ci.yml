@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Needs no Mac and no secret: nothing private may be in the tree.
+  public-tree:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leak check
+        run: scripts/public-tree-check.sh
+      - name: Tests of the check and the export
+        run: bash scripts/tests/public_tree_test.sh
+
+  core:
+    # The one image with Xcode 27 in the actions/runner-images README on
+    # 2026-12-27 (default Xcode 27.1); macos-26 and macos-latest stop at 26.6.
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests
+        run: swift test --package-path Core
+      - name: The checked-in project is what the generator writes
+        run: |
+          python3 scripts/generate_project.py
+          git diff --exit-code -- '*.xcodeproj/*'
+      - name: Script tests
+        run: |
+          if ls scripts/tests/test_*.py >/dev/null 2>&1; then
+            python3 -m unittest discover -s scripts/tests -v
+          fi
