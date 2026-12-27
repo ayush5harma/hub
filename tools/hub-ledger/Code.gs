@@ -107,10 +107,6 @@ function sync_(req) {
     throw fail_('too_large', 'The snapshot has more than ' + MAX_SNAPSHOT_ROWS + ' rows.');
   }
 
-  // A tab of the owner's own under the snapshot's name stops the call here, with nothing written.
-  var snapshotTab = Array.isArray(req.snapshot) && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.snapshot.name);
-  if (snapshotTab && snapshotTab.getLastRow()) open_(TABS.snapshot);
-
   if (Array.isArray(req.leads) && req.leads.length) {
     var w = writeLeads_(open_(TABS.leads), req.leads, today, by);
     wrote.leadsUpdated = w.updated;
@@ -118,17 +114,25 @@ function sync_(req) {
   }
   // agenda absent means "leave the tab alone"; an empty list clears it.
   if (Array.isArray(req.agenda)) wrote.agendaRows = writeAgenda_(open_(TABS.agenda), req.agenda);
-  // The same rule for the snapshot.
-  if (Array.isArray(req.snapshot)) wrote.snapshotRows = writeSnapshot_(req.snapshot);
   if (Array.isArray(req.inboxHandled) && req.inboxHandled.length) {
     wrote.inboxHandled = markInbox_(open_(TABS.inbox), req.inboxHandled, today);
+  }
+  // The same rule for the snapshot. It comes last and never throws: a Snapshot tab someone has edited must
+  // not stop the leads, the agenda or the inbox. What went wrong is said in the answer instead.
+  var snapshotProblem;
+  if (Array.isArray(req.snapshot)) {
+    try {
+      wrote.snapshotRows = writeSnapshot_(req.snapshot);
+    } catch (err) {
+      snapshotProblem = err.code ? err.message : 'The Snapshot tab could not be written.';
+    }
   }
   SpreadsheetApp.flush();
 
   var leads = readLeads_(open_(TABS.leads));
   var inbox = readInbox_(open_(TABS.inbox));
   return {ok: true, version: VERSION, sheet: sheetInfo_(), wrote: wrote, leads: leads.rows, leadsSkipped: leads.skipped,
-    inbox: inbox.rows, inboxSkipped: inbox.skipped};
+    inbox: inbox.rows, inboxSkipped: inbox.skipped, snapshotProblem: snapshotProblem};
 }
 
 // ---- reading -------------------------------------------------------------
@@ -266,14 +270,25 @@ function writeAgenda_(t, items) {
 function writeSnapshot_(items) {
   var book = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = book.getSheetByName(TABS.snapshot.name);
-  // Nothing to clear where nothing was ever written.
-  if (!items.length && (!sheet || !sheet.getLastRow())) return 0;
+  if (!items.length) return clearSnapshot_(sheet);
   if (!sheet) sheet = book.insertSheet(TABS.snapshot.name);
   if (!sheet.getLastRow()) {
     var header = TABS.snapshot.cols.map(function (c) { return c[1]; });
     sheet.getRange(1, 1, 1, header.length).setNumberFormat('@').setValues([header]);
   }
   return replace_(open_(TABS.snapshot), items);
+}
+
+// Emptying has to work on a tab someone has edited, or figures stay that the owner switched off: most of
+// the header is enough to know it as Hub's. A tab that is not Hub's is left as it is.
+function clearSnapshot_(sheet) {
+  if (!sheet || !sheet.getLastRow()) return 0;
+  var values = sheet.getDataRange().getDisplayValues();
+  var header = values[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  var known = TABS.snapshot.cols.filter(function (c) { return header.indexOf(c[1].toLowerCase()) >= 0; }).length;
+  if (known < 4) throw fail_('layout_changed', 'The Snapshot tab is not laid out as Hub writes it, so it was left as it is.');
+  if (values.length > 1) sheet.getRange(2, 1, values.length - 1, header.length).clearContent();
+  return 0;
 }
 
 // Every row under the header is replaced by the items.

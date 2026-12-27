@@ -41,12 +41,17 @@ What the columns take: **Work mode** is `remote`, `hybrid`, `office` or `unknown
 ## The Snapshot tab
 
 Off until you switch on **Share headline figures** in Hub. The script creates the tab the first time figures
-arrive, so there is nothing to make by hand. Each sync replaces its rows; switching the toggle off empties it on
-the next sync. Columns: **Area**, **Section**, **Item**, **Value**, **As of**, **Note**, at most 200 rows.
+arrive, so there is nothing to make by hand. Each sync replaces its rows, and Hub syncs whenever it opens or comes
+to the front. Switching the toggle off empties it on the next sync, and **Disconnect** empties it first; if it
+cannot, Hub says so, and deleting the tab removes the figures. Columns: **Area**, **Section**, **Item**, **Value**,
+**As of**, **Note**, at most 200 rows; past that the longest lists are cut and the last line says by how many.
+
+The script never fails a sync over this tab. If you rename a column it stops writing there and Hub says why (it
+can still empty the tab). A tab of your own called Snapshot, with other columns, is left as it is.
 
 It holds your bank and account balances, investments, tax, card bills, money held for others (with the person's
 name), job-switch counts, house, loan and move-in figures, and the health sprint's day, training blocks and the
-date of the next checkpoint. Figures the app does not know have no row. Parts of the app you have switched off are left out.
+date of the next checkpoint. Four or more digits together in a name or title are masked. Figures the app does not know have no row. Parts of the app you have switched off are left out.
 Anyone, or any assistant, who can open the sheet can read all of it.
 
 **If your sheet was set up before this tab existed**, paste the new `Code.gs` over the old one and deploy a new

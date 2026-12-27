@@ -111,13 +111,32 @@ t('snapshot: the tab is created with its header, replaced, cleared, and left alo
   const writes = S.writes; assert.strictEqual(send(w, key, {agenda: []}).wrote.snapshotRows, null); assert.strictEqual(S.writes, writes);
   assert.strictEqual(send(w, key, {snapshot: []}).wrote.snapshotRows, 0); assert.strictEqual(S.getLastRow(), 1); assert.deepStrictEqual(S.rows[0], H.Snapshot);
 });
-t('snapshot: a blank tab of that name gets the header; one with other columns is not overwritten', () => {
+t('snapshot: a blank tab of that name gets the header; one with other columns is not touched and stops nothing else', () => {
   const {w, key} = claimed(); w.ctx.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Snapshot');
   assert.strictEqual(send(w, key, {snapshot: [F()]}).wrote.snapshotRows, 1); assert.deepStrictEqual(w.sheets.Snapshot.rows[0], H.Snapshot);
   w.sheets.Snapshot.rows = [['My', 'Notes'], ['a', 'b']];
-  const agenda = w.sheets.Agenda.writes;
-  assert.strictEqual(send(w, key, {snapshot: [F()], agenda: [{date: '2026-12-28', item: 'x'}]}).error, 'layout_changed');
-  assert.deepStrictEqual(w.sheets.Snapshot.rows[1], ['a', 'b']); assert.strictEqual(w.sheets.Agenda.writes, agenda, 'nothing else was written');
+  for (const snapshot of [[F()], []]) {
+    const writes = w.sheets.Agenda.writes, r = send(w, key, {snapshot: snapshot, agenda: [{date: '2026-12-28', item: 'x'}]});
+    assert.strictEqual(r.ok, true); assert.strictEqual(r.wrote.snapshotRows, null); assert.strictEqual(r.wrote.agendaRows, 1);
+    assert.ok(w.sheets.Agenda.writes > writes); assert.ok(Array.isArray(r.leads) && Array.isArray(r.inbox));
+    assert.match(r.snapshotProblem, /Snapshot/); assert.deepStrictEqual(w.sheets.Snapshot.rows, [['My', 'Notes'], ['a', 'b']]);
+  }
+});
+t('snapshot: a renamed column stops the writing, said in the answer, and never the emptying', () => {
+  const {w, key} = claimed(); send(w, key, {snapshot: [F(), F({item: 'Reserve floor'})]});
+  const S = w.sheets.Snapshot; S.rows[0][3] = 'Amount';
+  const refused = send(w, key, {snapshot: [F()]});
+  assert.strictEqual(refused.wrote.snapshotRows, null); assert.match(refused.snapshotProblem, /"Value"/); assert.strictEqual(S.getLastRow(), 3);
+  const cleared = send(w, key, {snapshot: []});
+  assert.strictEqual(cleared.wrote.snapshotRows, 0); assert.strictEqual(cleared.snapshotProblem, undefined);
+  assert.strictEqual(S.getLastRow(), 1); assert.strictEqual(S.rows[0][3], 'Amount');
+});
+t('snapshot: a tab that cannot be written stops nothing else', () => {
+  const {w, key} = claimed(); send(w, key, {snapshot: [F()]});
+  w.sheets.Snapshot.getRange = () => { throw new Error('protected'); };
+  const r = send(w, key, {snapshot: [F()], inboxHandled: [], agenda: [{date: '2026-12-28', item: 'x'}]});
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.wrote.agendaRows, 1); assert.strictEqual(r.wrote.snapshotRows, null);
+  assert.ok(r.snapshotProblem);
 });
 t('snapshot: formula-looking text is written as text', () => {
   const {w, key} = claimed(); send(w, key, {snapshot: [F()]}); const raw = [];
