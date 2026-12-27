@@ -615,7 +615,7 @@ public enum HubAssistantValidator {
         case .addMoveInItem:
             guard let name = required(p.itemName, titleLimit) else { return fail("an item needs a name.") }
             guard let category = required(p.category, 60) else { return fail("an item needs a category.") }
-            if let budget = p.budgetINR, !budget.isFinite || budget < 0 {
+            if let budget = p.budgetINR, !AmountLimit.holds(budget) || budget < 0 {
                 return fail("the budget must be a positive amount in rupees.")
             }
             let budgetText = p.budgetINR.map { ", budget \(Rupees.text($0))" } ?? ""

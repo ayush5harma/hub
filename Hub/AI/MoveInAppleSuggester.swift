@@ -95,7 +95,7 @@ struct MoveInAppleSuggester: MoveInSuggesting {
 
     static func prompt(_ request: MoveInSuggestionRequest) -> String {
         var lines = ["Item: \(request.title)", "Category: \(request.category)"]
-        if let budget = request.budgetINR { lines.append("Budget: about INR \(Int(budget.rounded()))") }
+        if let budget = request.budgetINR { lines.append("Budget: about INR \(Int(saturating: budget.rounded()))") }
         if let needs = request.needs, !needs.isEmpty { lines.append("It must fit: \(needs)") }
         if !request.city.isEmpty { lines.append("City: \(request.city)") }
         if !request.month.isEmpty { lines.append("Buying in: \(request.month)") }

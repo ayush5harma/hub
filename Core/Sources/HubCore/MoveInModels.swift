@@ -394,7 +394,7 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     }
 
     static func validBudget(_ budget: Double?) -> Bool {
-        budget.map { $0.isFinite && $0 >= 0 } ?? true
+        budget.map { AmountLimit.holds($0) && $0 >= 0 } ?? true
     }
 
     /// Lowercase letters and digits joined by dashes, at most 30 characters; "item" when none are left.

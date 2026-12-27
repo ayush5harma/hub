@@ -77,7 +77,7 @@ public struct HomeStatusSummary: Equatable, Sendable {
             // paid" check would read as unpaid interest. A part payment on the statement leaves its month
             // unticked, but the part it covered is no longer owed.
             let covered = HomeLoanPaymentAllocation(payments: account.payments ?? [], interest: account.interest).covered
-            func paise(_ value: Double) -> Int { Int((value * 100).rounded()) }
+            func paise(_ value: Double) -> Int { Int(saturating: (value * 100).rounded()) }
             let applied = account.interest.reduce(0) { $0 + paise($1.amount) }
             let unpaid = account.interest.filter { !$0.isPaid }
                 .reduce(0) { $0 + max(paise($1.amount) - paise(covered[$1.id] ?? 0), 0) }

@@ -218,7 +218,7 @@ public enum LoanStatementParser {
                 // it came (a transfer), so it stays a payment.
                 var left = -change
                 for index in entries.indices.reversed() where left > 0 && entries[index].kind == .interest {
-                    let amount = Int((entries[index].amount * 100).rounded())
+                    let amount = Int(saturating: (entries[index].amount * 100).rounded())
                     let taken = min(left, amount)
                     left -= taken
                     let old = entries[index]

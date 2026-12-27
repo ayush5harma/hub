@@ -46,7 +46,7 @@ extension PlanData {
         }
         guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: bytes),
               root["schemaVersion"] != nil || root["inputs"] != nil else { throw PlanReadError.notAPlan }
-        let version: Int = if case .number(let number) = root["schemaVersion"] { Int(number) } else { 1 }
+        let version: Int = if case .number(let number) = root["schemaVersion"] { Int(saturating: number) } else { 1 }
         guard version <= currentSchemaVersion else { throw PlanReadError.newer(version: version) }
         if version < 2 { upgradeFromOne(&root) }
         root["schemaVersion"] = .number(Double(currentSchemaVersion))

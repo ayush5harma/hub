@@ -185,6 +185,29 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(phone.secrets.values[[BackupInventory.ledgerService, "key"]], "key a")
     }
 
+    func testABackupHoldingAnAbsurdAmountIsRefusedAndNothingChanges() throws {
+        let data = "Library/Application Support/\(BackupInventory.dataFolderName)"
+        for (file, text) in [("plan.json", #"{"homeStatus":{"loan":{"account":{"interest":[{"amount":1e300}]}}}}"#),
+                             ("cards.json", #"{"transactions":[{"amountINR":-1e13}]}"#)] {
+            try phone.fill("a")
+            try phone.write("\(data)/\(file)", Data(text.utf8))
+            let url = try phone.backUp(password: nil)
+            phone.wipe()
+            try phone.fill("b")
+            let before = phone.state
+            XCTAssertThrowsError(try phone.restore(url)) { XCTAssertEqual($0 as? BackupError, .unusableAmount) }
+            assertSame(phone.state, before, file)
+            phone.wipe()
+        }
+    }
+
+    func testARuleSetAlreadySetAsideDoesNotStopARestore() throws {
+        try phone.fill("a")
+        try phone.write("Library/Application Support/\(BackupInventory.dataFolderName)/cards.json",
+                        Data(#"{"quarantinedOverrides":[{"thresholdINR":1e300}]}"#.utf8))
+        XCTAssertNoThrow(try phone.restore(phone.backUp(password: nil)))
+    }
+
     func testAChangedByteAnywhereOrACutFileIsRefusedAndNothingChanges() throws {
         try phone.fill("a")
         for password in [nil, "correct horse"] {

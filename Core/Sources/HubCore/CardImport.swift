@@ -330,7 +330,13 @@ public enum CardImporter {
         for r in ex.transactions {
             guard HealthEngine.date(r.date) != nil else { throw CardImportError.invalidExtraction("row date \(r.date)") }
             guard r.amount.isFinite, r.amount > 0, r.amount <= 1e9 else { throw CardImportError.invalidExtraction("row amount") }
+            guard r.foreignAmount.map(AmountLimit.holds) ?? true else { throw CardImportError.invalidExtraction("row amount") }
         }
+        let t = ex.totals, s = ex.rewardSummary
+        let figures = [t.openingBalance, t.totalDue, t.minimumDue, t.creditLimit, t.availableLimit, t.purchases, t.payments,
+                       s?.pointsOpening, s?.pointsEarned, s?.pointsRedeemed, s?.pointsClosing, s?.cashbackEarned]
+            + ex.rewardLines.map(\.amount)
+        guard figures.compactMap({ $0 }).allSatisfy(AmountLimit.holds) else { throw CardImportError.invalidExtraction("statement total") }
     }
 }
 

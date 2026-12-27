@@ -258,10 +258,34 @@ public struct BackupEngine: Sendable {
             guard let plist = extras["@settings"], let keychain = extras["@keychain"],
                   let items = try? JSONDecoder().decode([BackupSecret].self, from: keychain) else { throw BackupError.damaged }
             _ = try Self.values(plist)
+            for entry in manifest.entries where Self.holdsAmounts(entry.path) {
+                let data = try Data(contentsOf: destination(for: entry.path, in: staging))
+                // A file that does not parse restores as before: the app's recovery page deals with it.
+                if let tree = try? JSONDecoder().decode(JSONValue.self, from: data), !Self.onlyUsableNumbers(tree) {
+                    throw BackupError.unusableAmount
+                }
+            }
             return BackupContents(header: reader.header, manifest: manifest, folder: staging, settings: plist, secrets: items)
         } catch {
             try? files.removeItem(at: staging)
             throw error
+        }
+    }
+
+    /// The records every page reads.
+    private static func holdsAmounts(_ path: String) -> Bool {
+        !path.hasPrefix("@") && ["plan.json", "cards.json"].contains((path as NSString).lastPathComponent)
+    }
+
+    /// A figure past `AmountLimit` is refused before anything changes. Only the numbers are judged, so a
+    /// backup taken while a record failed some other rule still restores (2026-12-27).
+    private static func onlyUsableNumbers(_ value: JSONValue) -> Bool {
+        switch value {
+        case .number(let number): AmountLimit.holds(number)
+        case .array(let list): list.allSatisfy(onlyUsableNumbers)
+        // A rule set set aside as wrong stays aside, and nothing reads its figures.
+        case .object(let object): object.allSatisfy { $0.key == "quarantinedOverrides" || onlyUsableNumbers($0.value) }
+        default: true
         }
     }
 

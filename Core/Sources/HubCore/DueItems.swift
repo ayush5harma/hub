@@ -315,7 +315,7 @@ public extension HomeLoanAccount {
     /// account already covered.
     var unpaidInterest: [HomeUnpaidInterest] {
         let covered = HomeLoanPaymentAllocation(payments: payments ?? [], interest: interest).covered
-        func paise(_ value: Double) -> Int { Int((value * 100).rounded()) }
+        func paise(_ value: Double) -> Int { Int(saturating: (value * 100).rounded()) }
         return interest.filter { !$0.isPaid }
             .compactMap { entry in
                 let owed = paise(entry.amount) - paise(covered[entry.id] ?? 0)

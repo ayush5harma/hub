@@ -199,7 +199,7 @@ public enum RoadmapEngine {
                 throw FinanceError.invalidInput("Roadmap opening balance")
             }
         }
-        if let floor = roadmap.reserveFloor, !(floor.isFinite && floor >= 0) {
+        if let floor = roadmap.reserveFloor, !(AmountLimit.holds(floor) && floor >= 0) {
             throw FinanceError.invalidInput("Roadmap reserve floor")
         }
     }
