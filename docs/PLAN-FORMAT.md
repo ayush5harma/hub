@@ -544,7 +544,7 @@ One line of money in or out, or a dated thing to do.
 | `remind` | true or false |  | whether to add a reminder | `false` |
 | `action` | object: [`RoadmapAction`](#roadmapaction) |  | what you have to do; without it the event is only a money line |  |
 
-<!-- `covers` on a roadmap event is being added by another change: add it to RoadmapEvent in scripts/plan_schema.py and drop it from PENDING there. -->
+A line may also name the to-dos it stands for, in `covers`: see [the profile guide](../template/profile/README.md#a-money-plan-line-that-stands-for-a-to-do).
 
 ## RoadmapAction
 

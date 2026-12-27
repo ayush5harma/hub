@@ -58,6 +58,16 @@ class PlanCheckTests(unittest.TestCase):
         self.assertIn('"inflow", "outflow"', output)
         self.assertNotIn("zarquon", output)
 
+    def test_covers_is_accepted_and_its_shape_checked(self) -> None:
+        event = self.plan["financeWorkspace"]["roadmap"]["events"][1]
+        event["covers"] = [{"kind": "loanInterest", "sourceID": "sample-interest-dec"}]
+        self.assertEqual(plan_schema.check_plan(self.plan).errors, [])
+        self.assertEqual(plan_schema.check_plan(self.plan).notes, [])
+        for wrong in ("tax", [{"kind": 1}], ["tax"]):
+            event["covers"] = wrong
+            self.assertEqual([path for path, _ in plan_schema.check_plan(self.plan).errors],
+                             ["financeWorkspace.roadmap.events[1].covers"], wrong)
+
     def test_a_reference_to_nothing_is_refused(self) -> None:
         plan = plan_schema.example("PlanData")
         plan["decisionWorkspace"]["bankTerms"][0]["bankID"] = "no-such-bank"

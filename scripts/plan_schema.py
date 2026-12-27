@@ -401,8 +401,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         word("status", ("confirmed", "toConfirm"), "\"toConfirm\" when absent"), text("source"),
         text("title", "a few words for the list"),
     ]),
-    # Another change is adding an optional `covers` to RoadmapEvent. NOT DOCUMENTED HERE: whoever adds it
-    # adds its line below and removes it from PENDING.
+        # `covers` is described once, in template/profile/README.md; only its shape is checked (check_rules).
+        # It is listed in PENDING so that it is not reported as a key Hub ignores.
     "RoadmapEvent": ("One line of money in or out, or a dated thing to do.", [
         F("id", "text", "letters, digits, `.`, `_`, `-`, at most 80", "example-event", required=True,
           pattern=r"(?!\.+$)[A-Za-z0-9._-]{1,80}", says="at most 80 of letters, digits, . _ - and not only dots"),
@@ -806,7 +806,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
     ]),
 }
 
-# Keys another change is adding: accepted without comment until their line is written above.
+# Keys described in template/profile/README.md instead of a table above; check_rules checks their shape.
 PENDING = {("RoadmapEvent", "covers")}
 
 
@@ -1120,6 +1120,12 @@ def check_rules(plan: dict, out: Found) -> None:
     finance = part(plan, "financeWorkspace")
     within(finance, "financeWorkspace", out, "cards", "heldMoney", "accounts")
     within(part(finance, "roadmap"), "financeWorkspace.roadmap", out, "events", "assumptions")
+    for where, event in listed(part(finance, "roadmap"), "events", "financeWorkspace.roadmap"):
+        covers = event.get("covers")
+        if covers is not None and not (isinstance(covers, list) and all(
+                isinstance(c, dict) and all(isinstance(c.get(k) or "", str) for k in ("kind", "sourceID"))
+                for c in covers)):
+            out.error(f"{where}.covers", 'must be a list of objects, each {"kind": "...", "sourceID": "..."}')
     for where, held in listed(finance, "heldMoney", "financeWorkspace"):
         unique(listed(held, "payments", where), out, scope="within payments")
         earlier = ""

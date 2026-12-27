@@ -36,8 +36,9 @@ small plan is [template/profile/plan/PersonalPlan.json](../template/profile/plan
 "Needed" says when a key must be there once the object holding it is.
 """
 
-COVERS = ("<!-- `covers` on a roadmap event is being added by another change: add it to RoadmapEvent in "
-          "scripts/plan_schema.py and drop it from PENDING there. -->")
+# Described once, beside the other things only a profile can set.
+COVERS = ("A line may also name the to-dos it stands for, in `covers`: see "
+          "[the profile guide](../template/profile/README.md#a-money-plan-line-that-stands-for-a-to-do).")
 
 
 def anchor(name: str) -> str:
