@@ -6,8 +6,9 @@
 
 The folder is described in its own README (template/profile/README.md). `check` prints file names and counts
 only, never anything a file holds, so its output can be pasted into a bug report. The names and limits are the
-app's (Core/Sources/HubCore/ProfileFolder.swift); the app also checks the plan field by field, which this
-cannot.
+app's (Core/Sources/HubCore/ProfileFolder.swift). The plan is checked field by field against the rules the app
+applies when it loads one (scripts/plan_schema.py; docs/PLAN-FORMAT.md says what each field takes), and
+build.json against the generator's (scripts/hub_identity.py).
 
 A file iCloud has evicted is reported as not checked and does not fail the check; only a real fault does.
 """
@@ -23,6 +24,11 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
+# Isolated mode (python3 -I) leaves this script's own folder off the path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import plan_schema
+from hub_identity import identity
+
 TEMPLATE = Path(__file__).resolve().parent.parent / "template" / "profile"
 
 MB = 1_000_000
@@ -34,8 +40,11 @@ PICTURES = (".jpg", ".jpeg", ".png")
 RESUME = ("facts.json", "name.txt", "resume.pdf", "resume.tex")
 OPERATIONS = ("test", "replace", "add", "remove")
 SHEET = re.compile(r"https://script\.google\.com/macros/s/[A-Za-z0-9_\-]+/exec")
+PLAN = "plan/PersonalPlan.json"
+# Folders where a file under another name is read by nothing, so a misspelt one would pass unnoticed.
+NAMED = {"plan": ("PersonalPlan.json",), "cards": ("CardsPersonal.json",), "hub": ("connection.json",),
+         "resume": RESUME}
 # A profile carries addresses and settings. A private key never belongs in it.
-PLAN_VERSIONS = (1, 2)
 KEY_FILES = (".p12", ".pfx", ".pem", ".key", ".p8")
 SIGNING_FILES = ("appProfile", "widgetProfile", "appEntitlements", "widgetEntitlements")
 
@@ -171,16 +180,19 @@ def check_head(report: Report) -> None:
         report.error("profile.json", "made for a newer Hub")
 
 
-def check_plan(report: Report) -> list[str]:
-    """The names of the files the plan expects the folder to hold."""
-    file = report.file("plan/PersonalPlan.json", "plan")
-    plan = read_json(report, "plan/PersonalPlan.json", file) if file else None
+def check_plan(report: Report) -> tuple[list[str], dict | None]:
+    """The names of the files the plan expects the folder to hold, and the plan when the app would load it."""
+    file = report.file(PLAN, "plan")
+    plan = read_json(report, PLAN, file) if file else None
     if plan is None:
-        report.lines.append(f"plan: {report.absent('plan/PersonalPlan.json', 'none')}")
-        return []
-    if not isinstance(plan, dict) or plan.get("schemaVersion") not in PLAN_VERSIONS:
-        report.error("plan/PersonalPlan.json", "not a plan this Hub reads")
-        return []
+        report.lines.append(f"plan: {report.absent(PLAN, 'none')}")
+        return [], None
+    found = plan_schema.check_plan(plan)
+    for where, why in found.errors:
+        report.error(f"{PLAN}: {where}", why)
+    report.notes += [f"note: {PLAN}: {where}: {why}" for where, why in found.notes]
+    if not isinstance(plan, dict):
+        return [], None
 
     def rows(*path: str) -> list:
         value: object = plan
@@ -190,11 +202,26 @@ def check_plan(report: Report) -> list[str]:
 
     report.lines.append(f"plan: 1 ({len(rows('financeWorkspace', 'roadmap', 'events'))} roadmap items, "
                         f"{len(rows('tasks'))} to-dos, {len(rows('pendingPatches'))} updates inside)")
-    return [d["bundledFile"] for d in rows("homeStatus", "documents")
-            if isinstance(d, dict) and isinstance(d.get("bundledFile"), str)]
+    named = [d["bundledFile"] for d in rows("homeStatus", "documents")
+             if isinstance(d, dict) and isinstance(d.get("bundledFile"), str)]
+    return named, None if found.errors else plan
 
 
-def check_updates(report: Report) -> None:
+def try_update(report: Report, path: str, ops: list, plan: dict) -> None:
+    """What the group would do to the folder's plan. A phone that already holds a plan keeps it on a rebuild,
+    so a change reaches it only as a group: say which groups the folder's plan already holds."""
+    tree, failed = plan_schema.apply(plan, ops)
+    if failed is None:
+        for where, why in plan_schema.check_plan(tree).errors:
+            report.error(path, f"applied to {PLAN}, {where}: {why}")
+        report.notes.append(f"note: {path} applies to {PLAN}: a new install starts without this change until "
+                            "Apply a plan update is used")
+    else:
+        report.notes.append(f"note: {path} would be skipped against {PLAN} as written (operation {failed} does not "
+                            "match): expected if the plan already holds the change, otherwise fix the test value")
+
+
+def check_updates(report: Report, plan: dict | None) -> None:
     files = report.folder("plan/updates", "update", lambda n: n.endswith(".json"), "not a .json file", "updates")
     seen: set[str] = set()
     for file in files:
@@ -219,6 +246,8 @@ def check_updates(report: Report) -> None:
         else:
             if not any(op.get("op") == "test" for op in ops):
                 report.notes.append(f"note: {path} checks nothing, so it would overwrite edits made on the phone")
+            if plan is not None:
+                try_update(report, path, ops, plan)
     report.lines.append(f"plan updates: {names(files)}")
 
 
@@ -311,6 +340,10 @@ def check_build(report: Report) -> None:
     if not isinstance(signing, dict):
         report.error("build.json", "signing must be an object")
         return
+    try:
+        identity(build, "build.json")
+    except SystemExit as problem:
+        report.error("build.json", str(problem).removeprefix("build.json: "))
     for key in SIGNING_FILES:
         value = signing.get(key)
         if value and not signing_path(report.root, str(value)).is_file():
@@ -322,6 +355,21 @@ def signing_path(root: Path, value: str) -> Path:
     """A path in build.json: absolute, from the home folder (~/), or inside the profile."""
     path = Path(os.path.expanduser(value))
     return path if path.is_absolute() else root / path
+
+
+def check_strays(report: Report) -> None:
+    for folder, known in NAMED.items():
+        directory = report.root / folder
+        if directory.is_symlink() or not directory.is_dir():
+            continue
+        try:
+            entries = sorted(directory.iterdir())
+        except OSError:
+            continue  # reported by the check that reads this folder
+        for entry in entries:
+            if entry.is_file() and not entry.name.startswith(".") and entry.name not in known:
+                report.notes.append(f"note: {folder}/{entry.name}: Hub does not read this file; it reads "
+                                    f"{', '.join(known)}")
 
 
 def check_keys(report: Report) -> None:
@@ -338,12 +386,13 @@ def check(root: Path) -> int:
         return 1
     report = Report(root)
     check_head(report)
-    named = check_plan(report)
-    check_updates(report)
+    named, plan = check_plan(report)
+    check_updates(report, plan)
     check_cards(report)
     check_files(report, named)
     check_connection(report)
     check_build(report)
+    check_strays(report)
     check_keys(report)
     if report.total > LIMITS["total"]:
         report.error(".", "the folder is larger than the app imports")

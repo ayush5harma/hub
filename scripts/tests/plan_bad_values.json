@@ -1,0 +1,24 @@
+{
+  "_about": "Invented mistakes, each made to template/profile/plan/PersonalPlan.json as update operations. path is where hub_profile.py check must point. The app refuses each, or silently reads something other than what was written (Core/Tests/HubCoreTests/PlanFormatTests.swift).",
+  "cases": [
+    { "name": "an amount written with commas", "path": "financeWorkspace.roadmap.events[0].amount",
+      "ops": [ { "op": "replace", "path": "/financeWorkspace/roadmap/events/0/amount", "value": "1,00,000" } ] },
+    { "name": "a date written day first", "path": "financeWorkspace.roadmap.events[1].date",
+      "ops": [ { "op": "replace", "path": "/financeWorkspace/roadmap/events/1/date", "value": "05/02/2027" } ] },
+    { "name": "a direction that does not exist", "path": "financeWorkspace.roadmap.events[1].direction",
+      "ops": [ { "op": "replace", "path": "/financeWorkspace/roadmap/events/1/direction", "value": "expense" } ] },
+    { "name": "a to-do date in words", "path": "tasks[0].dueDate",
+      "ops": [ { "op": "replace", "path": "/tasks/0/dueDate", "value": "15 Feb 2027" } ] },
+    { "name": "two to-dos with one id", "path": "tasks[1].id",
+      "ops": [ { "op": "replace", "path": "/tasks/1/id", "value": "sample-check-title" } ] },
+    { "name": "a rate with a percent sign", "path": "homeStatus.loan.annualRate",
+      "ops": [ { "op": "replace", "path": "/homeStatus/loan/annualRate", "value": "8.5%" } ] },
+    { "name": "a loan without its instalment", "path": "homeStatus.loan.emi",
+      "ops": [ { "op": "remove", "path": "/homeStatus/loan/emi" } ] },
+    { "name": "a misspelt budget", "path": "moveIn.items[0].budget",
+      "ops": [ { "op": "add", "path": "/moveIn/items/0/budget", "value": 30000 },
+               { "op": "remove", "path": "/moveIn/items/0/budgetINR" } ] },
+    { "name": "a price below nothing", "path": "inputs.price",
+      "ops": [ { "op": "replace", "path": "/inputs/price", "value": -1 } ] }
+  ]
+}
