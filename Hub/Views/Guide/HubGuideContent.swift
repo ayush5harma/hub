@@ -401,7 +401,7 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.3-48"
+    static let edition = "3.4-49"
     static let seenKey = "hub.whatsNew.seenVersion"
 
     struct Item: Identifiable {
@@ -412,6 +412,10 @@ enum HubWhatsNew {
     }
 
     static let items: [Item] = [
+        Item(symbol: "calendar.badge.checkmark", title: "Your plan wins",
+             detail: "A payment you have already planned on the Money roadmap, such as advance tax or loan interest, now stands in for Hub's own reminder of it, so it is listed once, on the day you chose."),
+        Item(symbol: "lock.shield.fill", title: "Safer restore and updates",
+             detail: "Restoring a backup asks before it changes where Hub sends data. What you confirm after an AI update is exactly what is saved, its time and notes included."),
         Item(symbol: "arrow.down.circle.fill", title: "Update check",
              detail: "When you open Hub it asks GitHub, at most once a day, whether a newer version is out, and shows a banner on Today if one is. Switch it off in Settings."),
         Item(symbol: "doc.text.fill", title: "Résumé and job fit",
@@ -426,10 +430,6 @@ enum HubWhatsNew {
              detail: "On Finance, Money roadmap, Investments and Home loan: paste a bank message or type what changed. Your hub proposes the changes and Hub saves only the ones you confirm."),
         Item(symbol: "list.bullet.clipboard", title: "Money roadmap to-dos",
              detail: "The roadmap opens on To do: each action with why it matters and the steps to finish it."),
-        Item(symbol: "chart.pie.fill", title: "Investments and Tax",
-             detail: "Investments shows what you can sell any time and what is locked. Tax leads with what is left to pay and by when."),
-        Item(symbol: "briefcase.fill", title: "Job switch",
-             detail: "Search remote roles through your hub, paste leads any assistant found, and keep them in step with your shared sheet."),
     ]
 
     /// Under UI tests the sheet would cover the screens they drive, so a DEBUG launch can skip it

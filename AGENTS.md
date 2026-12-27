@@ -2,20 +2,132 @@
 
 A SwiftUI app for iOS 27 with a Foundation-only Swift package, `Core/`
 (HubCore), for models and calculations. India-first: rupees, Indian tax year
-2026-27. `README.md` says what it is for; `CONTRIBUTING.md` has the rules.
+2026-27. `README.md` says what it is for; `CONTRIBUTING.md` has the rules for
+people; this file is what an agent must not undo. Each rule names the change that
+taught it, so read the code it points at before altering that behaviour.
+
+## Standing rules
 
 - Financial inputs keep missing and unknown states. Never silently invent duty,
   valuation, sanction, tax lots or available cash. Show a figure's source date and
   evidence status.
 - Every stored field added is optional with a safe default, with a test that a
   plan saved before it still loads. A blank plan validates and prints no invented
-  figure.
+  figure. A new field also goes into `docs/PLAN-FORMAT.md`
+  (`scripts/plan_format.py` writes it; a test fails when the two drift).
 - All data in the repository is invented. Personal bundles, raw financial
   documents, profiles and credentials stay outside git; run
-  `scripts/public-tree-check.sh` before committing.
-- The Xcode project is generated: `python3 scripts/generate_project.py`.
+  `scripts/public-tree-check.sh` before committing. Screenshots show the sample
+  plan only.
+- The Xcode project is generated: `python3 scripts/generate_project.py`. Never
+  edit `Hub.xcodeproj` by hand; CI fails when the checked-in project differs.
 - Core checks: `swift test --package-path Core`. App checks use the generated
-  project and a simulator.
+  project and one simulator.
 - Do not perform brokerage or bank transactions, and do not send anything to a
   real hub or service from a test.
-- No emoji in code, comments, documentation or commits.
+- No emoji in code, comments, documentation or commits. Comments say why and
+  what was measured, with the date.
+
+## One public tree, private data beside it
+
+- The public build and a person's own build come from the same source. What is
+  theirs lives in a profile folder outside git (`template/profile/` is the
+  shape, `scripts/hub_profile.py check` validates it, `scripts/release_personal.sh`
+  builds from it). Nothing about one person may become a default in the source:
+  no name, city, bank, employer, bundle id, team id or figure.
+- A person's own changes to their plan travel as update groups (JSON-patch
+  `test` then `replace`/`add`/`remove`). A built copy applies the groups listed
+  in the bundled plan's `pendingPatches`, once, on first open; a file in the
+  profile's `plan/updates/` is only what the in-app import reads. Writing the
+  file alone changes nothing in a build (27 Dec 2026: a build shipped without
+  its group for exactly this reason). Pin an added field to its object with a
+  `test` on that object's `id`.
+- The plan saved on the phone wins over a rebuilt profile. Never ship code that
+  overwrites a saved plan from a bundle.
+- `Shared/HubBuildConfig.swift` is the only place build identity is read. A
+  build someone makes for themselves follows no repository for updates unless
+  its `build.json` names one (`updateRepository`); the published build follows
+  `ayush5harma/hub`.
+
+## The to-do list
+
+- There is one list: `TodoList.items` on `Overdue` (`Core/Sources/HubCore/TodoList.swift`,
+  `DueItems.swift`). Every screen, count, widget line and the assistants' agenda
+  reads it. Do not build a second list or a second "late" rule.
+- Some rows are derived from records (advance tax from the tax year, loan
+  interest from the loan account). A money roadmap line may name the rows it
+  stands for in `covers`; while that line is open the derived row is not listed,
+  and closing the line settles nothing in the record. Keep both halves.
+
+## Security rules (review of 27 Dec 2026)
+
+- Restoring a backup never silently changes where the app sends data. A hub or
+  sheet address that differs from the one in use is applied only after the
+  person confirms it (`BackupEngine.addressChanges`); a refused change keeps the
+  phone's own address and secret; a backup that has no connection does not
+  remove one.
+- No number from a file, a backup, a hub answer or a typed field reaches a
+  trapping conversion. Use `Int(saturating:)` and `AmountLimit.holds`
+  (`Core/Sources/HubCore/AmountLimit.swift`); never write `Int(someDouble)` on a
+  value that did not come from the code itself. Validation refuses non-finite
+  and out-of-range amounts at every import boundary.
+- What "Apply" writes after an AI answer is exactly what the preview showed:
+  every field an action saves, its time and notes included, appears in the
+  preview. Text that is not shown is not written. Invisible characters are
+  stripped; links in AI-supplied notes are shown or refused.
+- An AI answer is data. It is validated on the phone, previewed, and applied
+  only on the person's tap. A proposal that would overwrite a bank balance
+  starts unticked. Removing a to-do is its own confirmed step.
+- `PRIVACY.md` lists everything that leaves the phone, to whom and when. A
+  change that sends something new updates that file in the same pull request,
+  and nothing personal (a resume, a statement, a plan) is sent merely because a
+  screen opened: the control that sends it says so.
+- Secrets (hub token, ledger key, broker sign-in) live in the Keychain only,
+  never in the plan, a backup in the clear, a log or a screenshot. A broker
+  sign-in is used on the phone and revoked there; it never goes to a hub.
+- The ledger script gives its key only inside the ten-minute window its owner
+  opens from the sheet's menu.
+- Report a vulnerability privately (`SECURITY.md`); private reporting is on for
+  the repository.
+
+## The update check
+
+- On open, at most once a day, a failed automatic check shows nothing, "Later"
+  hides the banner until the next open, "Skip this version" survives automatic
+  checks. Only stable tags `v<major>.<minor>.<patch>` that carry the IPA count.
+- "Update" tries the Eider link and then the release page. A build that bundles
+  a person's own plan never hands over to Eider (it would replace their build
+  with the public one). Release notes are untrusted text: plain text with light
+  Markdown, cut at 20,000 characters.
+
+## Changing and releasing
+
+- `main` changes only by pull request with the `public-tree` and `core` checks
+  green; do not rename those two jobs. Read the check results before merging:
+  `gh pr checks --watch` followed by a merge does not stop on a failure
+  (27 Dec 2026: a pull request was merged with `core` red that way).
+- Release tags are final: a `v*` tag cannot be moved or deleted. A mistake is
+  fixed by the next version.
+- To release: raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in
+  `scripts/generate_project.py` and `HubWhatsNew.edition`, regenerate, merge,
+  tag, let the Release workflow build the IPA, publish its draft, then record
+  the file with `scripts/own-source.py` in `site/apps.json` by pull request.
+  What's New holds five to nine items (a test enforces it): drop the oldest when
+  adding one.
+- `site/` is the public page and the Eider source. `apps.json` entries must
+  point at release files; never hand-edit a size or hash.
+
+## Testing on this kind of machine
+
+- One simulator at a time. Under heavy load simulators fail to launch and
+  timing tests fail; wait, do not loosen the test. `CaptchaReaderTests` skips
+  where text recognition returns nothing (hosted runners).
+- A walk on a real phone checks `app.state == .runningForeground` before every
+  step and runs only when its owner says the phone is free: taps sent while the
+  owner uses the phone land in whatever app is in front.
+
+## Known limits, on purpose
+
+Tax tables end 31 March 2027, the currency is rupees, and the app cannot write
+a profile folder back out. `docs/EXTENDING.md` says where each lives. Do not
+paper over them with partial support.

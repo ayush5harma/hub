@@ -73,6 +73,7 @@ import XCTest
         XCTAssertTrue((5...9).contains(HubWhatsNew.items.count))
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Résumé and job fit" }, "build 46's résumé and fit are listed")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Update check" }, "3.3 says that Hub now asks GitHub for a newer version")
+        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Your plan wins" }, "3.4 says a planned roadmap line stands in for the record's to-do")
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "", arguments: []))
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "2.4", arguments: []))
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "3.0", arguments: []), "someone who saw an older list sees the new one once")
