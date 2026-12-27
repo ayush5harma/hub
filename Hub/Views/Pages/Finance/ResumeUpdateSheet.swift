@@ -148,7 +148,7 @@ struct ResumeUpdateSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 ProgressView()
-                Text("Your hub rewrites the résumé, then builds the PDF. This can take a minute or two.")
+                Text("Your hub is rewriting the résumé. This can take a minute or two.")
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -164,14 +164,22 @@ struct ResumeUpdateSheet: View {
     // MARK: Answer
 
     @ViewBuilder private func result(_ proposal: ResumeUpdateModel.Proposal) -> some View {
-        Button { preview = proposal.preview } label: {
-            ResumeThumbnail(url: proposal.preview, width: dynamicTypeSize.isAccessibilitySize ? 180 : 230)
+        if let url = proposal.preview {
+            Button { preview = url } label: {
+                ResumeThumbnail(url: url, width: dynamicTypeSize.isAccessibilitySize ? 180 : 230)
+            }
+            .buttonStyle(HubCardPressStyle())
+            .accessibilityLabel("First page of the new résumé, not yet kept")
+            .accessibilityHint("Opens the PDF")
+            .accessibilityIdentifier("resume.update.preview")
+            .frame(maxWidth: .infinity)
+        } else {
+            Text("Your hub does not build PDFs, so the page preview was not refreshed. Keeping this saves the new LaTeX source "
+                 + "without a PDF; a PDF you keep as your main résumé now moves to Earlier versions.")
+                .fixedSize(horizontal: false, vertical: true)
+                .hubCardSurface()
+                .accessibilityIdentifier("resume.update.noPDF")
         }
-        .buttonStyle(HubCardPressStyle())
-        .accessibilityLabel("First page of the new résumé, not yet kept")
-        .accessibilityHint("Opens the PDF")
-        .accessibilityIdentifier("resume.update.preview")
-        .frame(maxWidth: .infinity)
 
         VStack(alignment: .leading, spacing: 8) {
             Text("Not saved yet").font(.title3.bold()).accessibilityAddTraits(.isHeader)
@@ -190,10 +198,12 @@ struct ResumeUpdateSheet: View {
 
         changes(proposal)
 
-        VStack(alignment: .leading) {
-            ResumeCheckLine(check: proposal.reading.check, identifier: "resume.update.check")
+        if let reading = proposal.reading {
+            VStack(alignment: .leading) {
+                ResumeCheckLine(check: reading.check, identifier: "resume.update.check")
+            }
+            .hubCardSurface()
         }
-        .hubCardSurface()
 
         if let problem = model.problem { ResumeProblemCard(problem: problem, prefix: "resume.update") }
         keepButtons(proposal)
@@ -269,20 +279,7 @@ struct ResumeUpdateSheet: View {
 
     private func keepButtons(_ proposal: ResumeUpdateModel.Proposal) -> some View {
         VStack(spacing: 12) {
-            Button { if model.keep(forJobOnly: false) { dismiss() } } label: {
-                Text("Keep as my main résumé").font(HubType.sectionAction).frame(maxWidth: .infinity, minHeight: 32)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(HubTheme.prominentFill)
-            .accessibilityIdentifier("resume.update.keepMain")
-            if let job = proposal.job {
-                Button { if model.keep(forJobOnly: true) { dismiss() } } label: {
-                    Text("Keep for this job only").font(HubType.sectionAction).frame(maxWidth: .infinity, minHeight: 32)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityHint("Kept for \(job.company). Your main résumé stays as it is.")
-                .accessibilityIdentifier("resume.update.keepJob")
-            }
+            if proposal.canKeep { saveButtons(proposal) }
             Button(role: .destructive) { model.discard() } label: {
                 Text("Discard").font(HubType.sectionAction).frame(maxWidth: .infinity, minHeight: 32)
             }
@@ -291,5 +288,22 @@ struct ResumeUpdateSheet: View {
         }
         .buttonBorderShape(.capsule)
         .controlSize(.large)
+    }
+
+    @ViewBuilder private func saveButtons(_ proposal: ResumeUpdateModel.Proposal) -> some View {
+        Button { if model.keep(forJobOnly: false) { dismiss() } } label: {
+            Text("Keep as my main résumé").font(HubType.sectionAction).frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(HubTheme.prominentFill)
+        .accessibilityIdentifier("resume.update.keepMain")
+        if let job = proposal.job {
+            Button { if model.keep(forJobOnly: true) { dismiss() } } label: {
+                Text("Keep for this job only").font(HubType.sectionAction).frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityHint("Kept for \(job.company). Your main résumé stays as it is.")
+            .accessibilityIdentifier("resume.update.keepJob")
+        }
     }
 }

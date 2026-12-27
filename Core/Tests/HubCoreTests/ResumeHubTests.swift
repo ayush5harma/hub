@@ -21,10 +21,10 @@ final class ResumeHubTests: XCTestCase {
         let result = try decode(ResumeUpdateResult.self, answer())
         XCTAssertEqual(result.tex, "\\begin{document}x\\end{document}")
         XCTAssertEqual(result.summary, "Shortened.")
-        XCTAssertEqual(result.build.pdf, pdf)
-        XCTAssertEqual(result.build.pages, 1)
-        XCTAssertEqual(result.build.warnings, ["One warning."])
-        XCTAssertEqual(result.build.engine, "tectonic 0.15.0")
+        XCTAssertEqual(result.build?.pdf, pdf)
+        XCTAssertEqual(result.build?.pages, 1)
+        XCTAssertEqual(result.warnings, ["One warning."])
+        XCTAssertEqual(result.build?.engine, "tectonic 0.15.0")
     }
 
     func testAPDFThatIsNotBase64OrNotAPDFIsRefused() {
@@ -33,6 +33,23 @@ final class ResumeHubTests: XCTestCase {
         XCTAssertThrowsError(try decode(ResumeUpdateResult.self, answer(["pdf": ""])))
         XCTAssertThrowsError(try decode(ResumeUpdateResult.self, answer(["pdf": nil])))
         XCTAssertThrowsError(try decode(ResumeBuild.self, ["pdf": Data("PK".utf8).base64EncodedString(), "pages": 1]))
+    }
+
+    /// A hub with PDF builds off (its default since 27 Dec 2026) answers with null for the PDF and says why.
+    func testAnUpdateWithNoPDFDecodesWhenTheHubSaysItSkippedIt() throws {
+        let why = "PDF builds are off on this hub."
+        let skipped = answer(["pdf": NSNull(), "pages": NSNull(), "engine": NSNull(), "pdfSkipped": why,
+                              "warnings": ["The preamble was put back.", why]])
+        let result = try decode(ResumeUpdateResult.self, skipped)
+        XCTAssertNil(result.build)
+        XCTAssertEqual(result.tex, "\\begin{document}x\\end{document}")
+        XCTAssertEqual(result.summary, "Shortened.")
+        // The app says in its own words that there is no PDF, so the hub's sentence is not listed with the warnings.
+        XCTAssertEqual(result.warnings, ["The preamble was put back."])
+        // Left out altogether reads the same as null.
+        XCTAssertNil(try decode(ResumeUpdateResult.self, answer(["pdf": nil, "pages": nil, "pdfSkipped": why])).build)
+        // A compile job is asked for nothing but the PDF.
+        XCTAssertThrowsError(try decode(ResumeBuild.self, skipped))
     }
 
     func testAMissingOrEmptySourceIsRefused() {
@@ -111,5 +128,19 @@ final class ResumeHubTests: XCTestCase {
         XCTAssertEqual(ResumeJobFailure(message: "resume-compile"), .build(log: ""))
         XCTAssertEqual(ResumeJobFailure(message: "resume-engine-missing: no tectonic here"), .noEngine)
         XCTAssertEqual(ResumeJobFailure(message: "timed out after 300 s"), .other)
+    }
+
+    func testTheCodesAHubWithPDFBuildsAndLinkRulesSends() {
+        XCTAssertEqual(ResumeJobFailure(message: "unapproved-source: the rewrite uses a command; nothing was built"),
+                       .unapprovedSource)
+        XCTAssertEqual(ResumeJobFailure(message: "resume-link: the rewrite adds a link: https://example.com/x"), .addedLink)
+        // errorDetail.class says the same as fields, and is read when it is there.
+        XCTAssertEqual(ResumeJobFailure(message: "", detailClass: "unapproved-source"), .unapprovedSource)
+        XCTAssertEqual(ResumeJobFailure(message: "", detailClass: "resume-link"), .addedLink)
+        // A failed build's class is "compile"; the message still names the code.
+        XCTAssertEqual(ResumeJobFailure(message: "resume-compile: the PDF did not build (source line 3).", detailClass: "compile"),
+                       .build(log: "the PDF did not build (source line 3)."))
+        // Only the code the message starts with counts for these two: the rest may quote the source.
+        XCTAssertEqual(ResumeJobFailure(message: "resume-unsafe: the source uses resume-link"), .unsafe)
     }
 }

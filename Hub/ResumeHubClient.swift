@@ -56,20 +56,32 @@ enum ResumeHub {
         static let notConnected = Problem(message: "Your hub is not connected, so nothing was sent.", opensSettings: true)
         static let cannotBuild = Problem(message: "This hub cannot build PDFs yet. Update the hub, then try again.",
                                          opensSettings: true)
+        /// A hub that rewrites but does not compile: nothing to update, so no settings link.
+        static let noPDFBuilds = Problem(message: "Your hub does not build PDFs, so nothing was built. Build it on your computer, "
+                                         + "then bring in the PDF together with its .tex.")
     }
 
     /// The hub for a job of `type`, after checking that it can run it now.
     @MainActor static func ready(for type: String, hub: @MainActor () throws -> (any ResumeHubbing)?) async throws -> any ResumeHubbing {
         guard let client = try hub() else { throw Problem.notConnected }
-        guard try await client.resumeTypes().contains(type) else { throw Problem.cannotBuild }
+        let types = try await client.resumeTypes()
+        // Since 27 Dec 2026 a hub leaves resume-compile out while its PDF builds are off, and still updates.
+        guard types.contains(type) else {
+            throw type == "resume-compile" && types.contains("resume-update") ? Problem.noPDFBuilds : Problem.cannotBuild
+        }
         return client
     }
 
     static func problem(_ error: Error) -> Problem {
         switch error {
         case let problem as Problem: return problem
-        case HubBridgeError.jobFailed(let why):
-            switch ResumeJobFailure(message: why) {
+        case HubBridgeError.jobFailed(let why, let detailClass):
+            switch ResumeJobFailure(message: why, detailClass: detailClass) {
+            case .unapprovedSource:
+                return Problem(message: "Your hub has not approved this résumé's layout for building a PDF. "
+                               + "Its operator approves it once with the hub's tex-approve tool.")
+            case .addedLink:
+                return Problem(message: "The change added a link that was not in your résumé, so it was not kept.")
             case .unsafe:
                 return Problem(message: "The rewrite used LaTeX commands your résumé does not use, so it was not accepted.")
             case .build(let log):
@@ -89,11 +101,15 @@ enum ResumeHub {
 /// The stub hub (-HubCardsStubBridge -HubResumeStub): it rewords a line or two of whatever it is sent and
 /// draws its own small PDF, so no test needs a TeX engine.
 /// -HubResumeStubFail unsafe|compile: the next job fails that way.
+/// -HubResumeStubNoPDF: a hub with PDF builds off.
 /// -HubResumeStubDelay <seconds>: how long a job takes, so the progress row can be seen.
 extension HubBridgeStub: ResumeHubbing {
     func resumeTypes() async throws -> [String] {
-        ProcessInfo.processInfo.arguments.contains("-HubResumeStub") ? ["resume-update", "resume-compile"] : []
+        guard ProcessInfo.processInfo.arguments.contains("-HubResumeStub") else { return [] }
+        return Self.buildsPDF ? ["resume-update", "resume-compile"] : ["resume-update"]
     }
+
+    private static var buildsPDF: Bool { !ProcessInfo.processInfo.arguments.contains("-HubResumeStubNoPDF") }
 
     private func wait() async throws {
         let seconds = UserDefaults.standard.double(forKey: "HubResumeStubDelay")
@@ -108,12 +124,14 @@ extension HubBridgeStub: ResumeHubbing {
     func resumeUpdate(_ input: ResumeUpdateRequest) async throws -> ResumeUpdateResult {
         try await wait()
         let tex = Self.reworded(input.tex)
-        let build = await MainActor.run { ResumeStubPDF.build(tex) }
+        let build = Self.buildsPDF ? await MainActor.run { ResumeStubPDF.build(tex) } : nil
         let asked = input.listing.map { " for \($0.role) at \($0.company)" } ?? ""
         return ResumeUpdateResult(
             tex: tex,
             summary: "Stub summary\(asked): tightened the summary and moved one point up. Nothing your résumé does not say was added.",
-            build: ResumeBuild(pdf: build.pdf, pages: build.pages, warnings: ["Test hub: this PDF is a stand-in."], engine: "stub"))
+            build: build.map {
+                ResumeBuild(pdf: $0.pdf, pages: $0.pages, warnings: ["Test hub: this PDF is a stand-in."], engine: "stub")
+            })
     }
 
     func resumeCompile(_ input: ResumeCompileRequest) async throws -> ResumeBuild {

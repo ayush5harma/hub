@@ -14,13 +14,18 @@ import HubCore
         var pdf = ResumeStoreTests.pdf("New words")
         private(set) var updates: [ResumeUpdateRequest] = []
         private(set) var compiles: [ResumeCompileRequest] = []
+        /// False is a hub with PDF builds off: no compile job, and an update answers without a PDF.
+        var buildsPDF = true {
+            didSet { types = buildsPDF ? ["resume-update", "resume-compile"] : ["resume-update"] }
+        }
 
         func resumeTypes() async throws -> [String] { types }
         func resumeUpdate(_ input: ResumeUpdateRequest) async throws -> ResumeUpdateResult {
             updates.append(input)
             if let failure { throw failure }
             return ResumeUpdateResult(tex: tex, summary: "A summary that says nothing about the change.",
-                                      build: ResumeBuild(pdf: pdf, pages: 1, warnings: ["A warning."]))
+                                      build: buildsPDF ? ResumeBuild(pdf: pdf, pages: 1, warnings: ["A warning."]) : nil,
+                                      warnings: ["A warning."])
         }
         func resumeCompile(_ input: ResumeCompileRequest) async throws -> ResumeBuild {
             compiles.append(input)
@@ -325,7 +330,7 @@ import HubCore
         XCTAssertNil(hub.updates.first?.listing)
         XCTAssertEqual(proposal.changes, [ResumeChange(kind: .changed, before: "Old words", after: "New words")])
         XCTAssertEqual(proposal.warnings, ["A warning."])
-        XCTAssertEqual(proposal.preview.lastPathComponent, "Alex Rivers - Resume.pdf")
+        XCTAssertEqual(proposal.preview?.lastPathComponent, "Alex Rivers - Resume.pdf")
         XCTAssertEqual(store.library, before, "nothing is saved before Keep")
         XCTAssertEqual(read("resume.tex"), Data(Self.source.utf8))
         XCTAssertFalse(model.keep(forJobOnly: true), "there is no job to keep it for")
@@ -335,7 +340,7 @@ import HubCore
         XCTAssertEqual(store.main?.instruction, "Say it better")
         XCTAssertEqual(store.main?.from, before.mainID)
         XCTAssertEqual(read("resume.tex"), Data(hub.tex.utf8))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: proposal.preview.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(proposal.preview).path))
     }
 
     func testALeadFromItsRowIsSentAsTheListingAndCanBeKeptForThatJobOnly() async throws {
@@ -349,7 +354,7 @@ import HubCore
         XCTAssertEqual(listing.company, "Example Robotics")
         XCTAssertEqual(listing.role, "Platform Engineer")
         XCTAssertTrue(listing.text.contains("A friend works there."))
-        XCTAssertEqual(model.proposal?.preview.lastPathComponent, "Alex Rivers - Resume - Example Robotics.pdf")
+        XCTAssertEqual(model.proposal?.preview?.lastPathComponent, "Alex Rivers - Resume - Example Robotics.pdf")
         XCTAssertTrue(model.keep(forJobOnly: true))
         XCTAssertEqual(read("resume.tex"), Data(Self.source.utf8))
         XCTAssertEqual(store.library.jobCopies.first?.job, ResumeJob(lead: lead()))
@@ -399,6 +404,123 @@ import HubCore
         await answered(broken)
         XCTAssertNil(broken.proposal)
         XCTAssertEqual(broken.problem?.message, "The PDF the hub sent could not be opened.")
+    }
+
+    // MARK: a hub that does not build PDFs
+
+    func testAnUpdateWithNoPDFKeepsTheNewSource() async throws {
+        hub.buildsPDF = false
+        let store = filled()
+        let before = store.library
+        let oldPDF = try XCTUnwrap(read("resume.pdf"))
+        let model = model(store)
+        model.instruction = "Say it better"
+        model.send()
+        await answered(model)
+
+        XCTAssertNil(model.problem, "no PDF is not a failure")
+        let proposal = try XCTUnwrap(model.proposal)
+        XCTAssertNil(proposal.preview)
+        XCTAssertNil(proposal.reading)
+        XCTAssertEqual(proposal.warnings, ["A warning."])
+        XCTAssertEqual(proposal.changes, [ResumeChange(kind: .changed, before: "Old words", after: "New words")])
+        XCTAssertEqual(store.library, before, "nothing is saved before Keep")
+
+        XCTAssertTrue(model.keep(forJobOnly: false))
+        let main = try XCTUnwrap(store.main)
+        XCTAssertTrue(main.hasTex)
+        XCTAssertFalse(main.hasPDF, "the old PDF does not belong to the new source")
+        XCTAssertEqual(read("resume.tex"), Data(hub.tex.utf8))
+        XCTAssertNil(read("resume.pdf"))
+        let earlier = try XCTUnwrap(store.library.history.first)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(store.pdfURL(of: earlier))), oldPDF)
+    }
+
+    /// The old PDF still matches an unchanged source, so saving a copy without one would only lose it.
+    func testAnUnchangedSourceWithNoPDFIsNotKept() async throws {
+        hub.buildsPDF = false
+        hub.tex = Self.source
+        let store = filled()
+        let before = store.library
+        let model = model(store)
+        model.instruction = "Anything"
+        model.send()
+        await answered(model)
+        XCTAssertEqual(model.proposal?.canKeep, false)
+        XCTAssertFalse(model.keep(forJobOnly: false))
+        XCTAssertEqual(store.library, before)
+    }
+
+    func testNoCompileIsStartedOnAHubThatDoesNotBuildPDFs() async throws {
+        hub.buildsPDF = false
+        let store = filled()
+        XCTAssertFalse(store.lacksPDFBuilds, "not known before the hub was asked")
+        await store.checkHub()
+        XCTAssertTrue(store.lacksPDFBuilds)
+
+        var done = await store.rebuild()
+        XCTAssertFalse(done)
+        XCTAssertEqual(store.problem, .noPDFBuilds)
+        done = await store.bringIn([try file("new.tex", Data("alone".utf8))])
+        XCTAssertFalse(done)
+        XCTAssertEqual(store.problem, .noPDFBuilds)
+        XCTAssertEqual(hub.compiles.count, 0)
+
+        hub.buildsPDF = true
+        await store.checkHub()
+        XCTAssertFalse(store.lacksPDFBuilds)
+
+        let unconnected = ResumeStore(directory: folder, seed: ResumeSeed(), hub: { nil }, openLeadIDs: { [] })
+        await unconnected.checkHub()
+        XCTAssertFalse(unconnected.lacksPDFBuilds, "with no hub the existing connection message says what is wrong")
+    }
+
+    func testTheNewRefusalsReadAsPlainSentencesWithNoServerText() {
+        let unapproved = "Your hub has not approved this résumé's layout for building a PDF. Its operator approves it once with the hub's tex-approve tool."
+        let link = "The change added a link that was not in your résumé, so it was not kept."
+        for (message, detail, expected) in [
+            ("unapproved-source: the rewrite has a preamble this hub does not approve; nothing was built", nil, unapproved),
+            ("something else", "unapproved-source", unapproved),
+            ("resume-link: the rewrite adds a link: https://example.com/x; nothing was built", nil, link),
+            ("something else", "resume-link", link),
+        ] as [(String, String?, String)] {
+            let problem = ResumeHub.problem(HubBridgeError.jobFailed(message, detailClass: detail))
+            XCTAssertEqual(problem, ResumeHub.Problem(message: expected), message)
+        }
+    }
+
+    /// The job view carries `errorDetail` beside `error`; an older hub sends only `error`.
+    func testTheHubClientReadsTheErrorDetail() async throws {
+        let client = HubBridgeClientTests.client()
+        for (view, expected) in [
+            (#"{"status":"failed","error":"x","errorDetail":{"class":"unapproved-source","rule":"preamble"}}"#,
+             HubBridgeError.jobFailed("x", detailClass: "unapproved-source")),
+            (#"{"status":"failed","error":"x"}"#, .jobFailed("x")),
+        ] {
+            StubHub.shared.reset { method, _ in
+                if method == "POST" { return (202, Data(#"{"jobId":"a3"}"#.utf8)) }
+                return (200, Data(view.utf8))
+            }
+            do {
+                _ = try await client.resumeCompile(ResumeCompileRequest(tex: "x"))
+                XCTFail("a failed job should throw")
+            } catch {
+                XCTAssertEqual(error as? HubBridgeError, expected)
+            }
+        }
+    }
+
+    func testTheHubClientReadsAnUpdateWithNoPDF() async throws {
+        let answer = #"{"status":"done","result":{"tex":"t","summary":"s","pdf":null,"pages":null,"engine":null,"warnings":["off"],"pdfSkipped":"off"}}"#
+        StubHub.shared.reset { method, _ in
+            if method == "POST" { return (202, Data(#"{"jobId":"a4"}"#.utf8)) }
+            return (200, Data((method == "GET" ? answer : "{}").utf8))
+        }
+        let request = try ResumeUpdateRequest(tex: "x", instruction: "y", today: "2026-12-27", facts: nil, listing: nil)
+        let result = try await HubBridgeClientTests.client().resumeUpdate(request)
+        XCTAssertNil(result.build)
+        XCTAssertEqual(result.tex, "t")
+        XCTAssertEqual(result.warnings, [])
     }
 
     func testTheHubClientSendsTheJobAndReadsItsCode() async throws {

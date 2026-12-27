@@ -59,7 +59,8 @@ enum HubBridgeError: LocalizedError, Equatable {
     /// Still queued or running at the deadline; the job is left on the hub until the owner decides.
     case stillRunning(jobId: String, minutes: Int)
     case redirected
-    case jobFailed(String)
+    /// `detailClass` is the job's `errorDetail.class`; only some failures, and newer hubs, carry one.
+    case jobFailed(String, detailClass: String? = nil)
     case invalidResponse(String)
 
     var errorDescription: String? {
@@ -76,7 +77,7 @@ enum HubBridgeError: LocalizedError, Equatable {
         case .unreachable(let why): "The hub could not be reached: \(why)"
         case .stillRunning(_, let minutes): "The hub is still working on this after \(minutes) minutes. Keep waiting, or stop the job. Nothing is saved until it finishes."
         case .redirected: "The hub answered with a redirect. Hub never follows one, so the app token stays with the hub's own address; check the address in Hub connection."
-        case .jobFailed(let why): why.isEmpty ? "The hub could not finish the job." : "The hub could not finish the job: \(why)"
+        case .jobFailed(let why, _): why.isEmpty ? "The hub could not finish the job." : "The hub could not finish the job: \(why)"
         case .invalidResponse(let why): "The hub's answer could not be read: \(why)"
         }
     }
@@ -260,10 +261,15 @@ struct HubBridgeClient: HubBridging {
     private struct Accepted: Decodable { let jobId: String }
     private struct JobView<Result: Decodable>: Decodable {
         struct Progress: Decodable { let done: Int?; let total: Int? }
+        struct ErrorDetail: Decodable {
+            let errorClass: String?
+            enum CodingKeys: String, CodingKey { case errorClass = "class" }
+        }
         let status: String
         let progress: Progress?
         let result: Result?
         let error: String?
+        let errorDetail: ErrorDetail?
     }
 
     func runJob<Input: Encodable & Sendable, Result: Decodable & Sendable>(
@@ -305,7 +311,7 @@ struct HubBridgeClient: HubBridging {
                     return result
                 case "failed":
                     await purge(jobId)
-                    throw HubBridgeError.jobFailed(view.error ?? "")
+                    throw HubBridgeError.jobFailed(view.error ?? "", detailClass: view.errorDetail?.errorClass)
                 default:
                     break
                 }

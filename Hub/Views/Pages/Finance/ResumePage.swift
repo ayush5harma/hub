@@ -169,6 +169,7 @@ struct ResumePage: View {
             // With no résumé the page's one button already brings it in.
             if store.main != nil { ToolbarItem(placement: .topBarTrailing) { files } }
         }
+        .task { await store.checkHub() }
         .quickLookPreview($preview)
         .sheet(isPresented: $updating) { ResumeUpdateSheet() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, Self.texType, .plainText],
@@ -221,6 +222,11 @@ struct ResumePage: View {
             .controlSize(.large)
             if !main.hasTex {
                 note("There is no LaTeX source. Bring in the .tex from the menu at the top to update it with AI.")
+            } else if store.lacksPDFBuilds {
+                note(main.hasPDF ? "Your hub does not build PDFs, so Rebuild PDF is not offered."
+                     : "There is no PDF, and your hub does not build them. Build it on your computer, then bring in "
+                     + "both files from the menu at the top.")
+                    .accessibilityIdentifier("resume.noBuilds")
             } else if !main.hasPDF {
                 note("There is no PDF yet. Rebuild PDF, in the menu at the top, makes one.")
             }
@@ -305,7 +311,7 @@ struct ResumePage: View {
             }
             Button("Bring in from Files", systemImage: "folder") { importing = true }
                 .accessibilityIdentifier("resume.files.bringIn")
-            if store.main?.hasTex == true {
+            if store.main?.hasTex == true, !store.lacksPDFBuilds {
                 Button("Rebuild PDF", systemImage: "arrow.clockwise") { confirmingRebuild = true }
                     .accessibilityIdentifier("resume.files.rebuild")
             }

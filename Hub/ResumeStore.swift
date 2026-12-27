@@ -52,6 +52,8 @@ final class ResumeStore {
     var problem: ResumeHub.Problem?
     /// What a build started on the page is doing, while it runs.
     private(set) var working: String?
+    /// True once the hub has said it has no `resume-compile`. Unknown counts as false: a build asks again.
+    private(set) var lacksPDFBuilds = false
 
     @ObservationIgnored let directory: URL
     @ObservationIgnored private let seed: ResumeSeed
@@ -305,6 +307,12 @@ final class ResumeStore {
             built = pdf
         }
         return keep(ResumeDraft(tex: source, pdf: built, label: "Brought in from Files", from: main?.id, fileName: fileName, made: made))
+    }
+
+    /// Asks the hub whether it compiles, so the page does not offer what it would refuse.
+    func checkHub() async {
+        guard let client = try? hub(), let types = try? await client.resumeTypes() else { return }
+        lacksPDFBuilds = !types.contains("resume-compile")
     }
 
     /// Has the hub build the main source again; the PDF it replaces stays under earlier versions.

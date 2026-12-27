@@ -14,11 +14,14 @@ final class ResumeUpdateModel {
         var changes: [ResumeChange]
         /// False only when the source came back character for character.
         var sourceDiffers: Bool
-        var reading: ResumePDF.Reading
+        /// Nil, as is `preview`, when the hub does not build PDFs.
+        var reading: ResumePDF.Reading?
         /// The new PDF under the name it would be shared as, not yet kept.
-        var preview: URL
+        var preview: URL?
         /// Set when it was tailored for a job.
         var job: ResumeJob?
+        /// An unchanged source with no new PDF has nothing to save: the PDF already kept still matches it.
+        var canKeep: Bool { sourceDiffers || draft.pdf != nil }
     }
 
     var instruction: String
@@ -87,20 +90,25 @@ final class ResumeUpdateModel {
 
     private func propose(_ result: ResumeUpdateResult, from main: ResumeCopy, source: String, instruction: String,
                          lead: JobLead?) throws -> Proposal {
-        guard let reading = ResumePDF.read(result.build.pdf) else {
-            throw ResumeHub.Problem(message: "The PDF the hub sent could not be opened.")
-        }
         let job = lead.map(ResumeJob.init(lead:))
-        let name = job.map { ResumeFileName.forJob(main.fileName, company: $0.company) } ?? main.fileName
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("resume-share/proposal-\(UUID().uuidString)",
-                                                                                    isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let preview = folder.appendingPathComponent(name)
-        try result.build.pdf.write(to: preview, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var reading: ResumePDF.Reading?, preview: URL?
+        if let build = result.build {
+            guard let read = ResumePDF.read(build.pdf) else {
+                throw ResumeHub.Problem(message: "The PDF the hub sent could not be opened.")
+            }
+            let name = job.map { ResumeFileName.forJob(main.fileName, company: $0.company) } ?? main.fileName
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("resume-share/proposal-\(UUID().uuidString)",
+                                                                                        isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent(name)
+            try build.pdf.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            reading = read
+            preview = file
+        }
         let label = instruction.count > 60 ? instruction.prefix(59).trimmingCharacters(in: .whitespaces) + "…" : instruction
-        let draft = ResumeDraft(tex: result.tex, pdf: result.build.pdf, label: label, instruction: instruction, from: main.id,
+        let draft = ResumeDraft(tex: result.tex, pdf: result.build?.pdf, label: label, instruction: instruction, from: main.id,
                                 fileName: main.fileName, made: now())
-        return Proposal(draft: draft, summary: result.summary, warnings: result.build.warnings,
+        return Proposal(draft: draft, summary: result.summary, warnings: result.warnings,
                         changes: ResumeDiff.changes(from: source, to: result.tex), sourceDiffers: source != result.tex,
                         reading: reading, preview: preview, job: job)
     }
@@ -112,13 +120,13 @@ final class ResumeUpdateModel {
     }
 
     func discard() {
-        if let folder = proposal?.preview.deletingLastPathComponent() { try? FileManager.default.removeItem(at: folder) }
+        if let folder = proposal?.preview?.deletingLastPathComponent() { try? FileManager.default.removeItem(at: folder) }
         proposal = nil
     }
 
     /// True once the proposal is saved; the sheet then closes.
     func keep(forJobOnly: Bool) -> Bool {
-        guard let proposal, !forJobOnly || proposal.job != nil else { return false }
+        guard let proposal, proposal.canKeep, !forJobOnly || proposal.job != nil else { return false }
         guard store.keep(proposal.draft, job: forJobOnly ? proposal.job : nil) else {
             problem = store.problem
             return false
