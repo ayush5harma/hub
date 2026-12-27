@@ -141,6 +141,12 @@ class PlanFormatTests(unittest.TestCase):
     def test_the_document_is_current(self) -> None:
         self.assertEqual(plan_format.OUTPUT.read_text(encoding="utf-8"), plan_format.document(),
                          "run python3 scripts/plan_format.py")
+        self.assertEqual(plan_format.REQUIRED.read_text(encoding="utf-8"), plan_format.required_keys(),
+                         "run python3 scripts/plan_format.py")
+
+    def test_the_decoder_table_names_real_keys(self) -> None:
+        for name, keys in plan_schema.DECODER.items():
+            self.assertEqual(set(keys.split()) - {field.name for field in plan_schema.fields(name)}, set(), name)
 
 
 if __name__ == "__main__":

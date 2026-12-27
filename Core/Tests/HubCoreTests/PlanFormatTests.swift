@@ -26,6 +26,34 @@ struct PlanFormatTests {
         try PlanValidation.validate(reading.plan)
     }
 
+    private struct RequiredKeys: Decodable {
+        var plan: JSONValue
+        /// One pointer for every key of every type, and those of them the strict decoder cannot do without.
+        var keys: [String]
+        var required: [String]
+    }
+
+    @Test("the template plan decodes strictly, with no key left for the reader to fill in")
+    func templateDecodesStrictly() throws {
+        try PlanValidation.validate(try JSONDecoder().decode(PlanData.self, from: try template()))
+    }
+
+    @Test("the keys the profile check and the plan format call required are the ones the decoder requires")
+    func requiredKeys() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../scripts/tests/plan_required.json").standardizedFileURL
+        let fixture = try JSONDecoder().decode(RequiredKeys.self, from: Data(contentsOf: file))
+        _ = try JSONDecoder().decode(PlanData.self, from: JSONEncoder().encode(fixture.plan))
+        var found: [String] = []
+        for key in fixture.keys {
+            var tree = fixture.plan
+            try apply(PlanPatchOp(op: "remove", path: key, value: nil), to: &tree)
+            if (try? JSONDecoder().decode(PlanData.self, from: JSONEncoder().encode(tree))) == nil { found.append(key) }
+        }
+        #expect(Set(found).subtracting(fixture.required).sorted() == [], "required by the decoder, not in the fixture")
+        #expect(Set(fixture.required).subtracting(found).sorted() == [], "in the fixture, not required by the decoder")
+    }
+
     @Test("every key the template writes survives the app reading and saving the plan")
     func templateKeepsItsKeys() throws {
         let written = try JSONDecoder().decode(JSONValue.self, from: try template())

@@ -5,15 +5,19 @@
 Plan** writes. It holds the Home, Finance and Health areas. Every example value here is invented; a complete,
 small plan is [template/profile/plan/PersonalPlan.json](../template/profile/plan/PersonalPlan.json).
 
-- Write `"schemaVersion": 2`. Every section and almost every field is optional: leave out what you do not know.
-  Hub shows a missing figure as unknown.
+- Write `"schemaVersion": 2`. Every section of the plan that is an object is optional. Inside an object or row
+  that you do write, the keys marked **yes** under "Needed" must be there: give an empty text `""`, an empty list
+  `[]`, `false` or `0` where you have nothing to say. Leave out every other key you do not know; Hub shows a
+  missing figure as unknown.
 - Amounts are plain JSON numbers in rupees, such as `100000`: no quotes, commas or signs.
 - Dates are `"YYYY-MM-DD"`, months `"YYYY-MM"`, times `"HH:mm"`.
 - An `id` is any text you choose, different within its list. Keep it once a phone has the plan.
 - Keys are case sensitive. A key starting `_` is ignored, so it can carry your own comment.
 - Check the file with `python3 scripts/hub_profile.py check <profile folder>`.
 
-"Needed" says when a key must be there once the object holding it is.
+"Needed" says when a key must be there once the object holding it is. The app itself fills most of them in when it
+reads an older or partial file, but it refuses an update group that adds a row without them, and
+`hub_profile.py check` asks for them in a version 2 plan.
 
 ## Contents
 
@@ -25,24 +29,24 @@ The whole plan: the top level of plan/PersonalPlan.json.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `schemaVersion` | a whole number | unless the plan has `inputs` | 2 for a plan written today; 1 is still read and upgraded | `2` |
-| `title` | text |  | a name for the plan | `"Sample plan"` |
-| `asOf` | a date written YYYY-MM-DD or empty |  | the day the plan's figures were gathered | `"2027-01-15"` |
-| `propertyName` | text |  | what Home calls the property | `"Sample House"` |
-| `propertyAddress` | text |  |  | `"Plot 1, Sample Road, Sampletown"` |
-| `mapURL` | an https address or empty |  | where Home's map button goes | `"https://maps.apple.com/?q=Sampletown"` |
-| `meetingDate` | a date written YYYY-MM-DD or empty |  | a coming meeting with the seller or a lender | `"2027-01-15"` |
-| `advertisedPlotSqFt` | a number, 0 or more |  | square feet; 0 or absent is not entered | `1000` |
-| `approvedPlotSqM` | a number, 0 or more |  | square metres; 0 or absent is not entered | `92.9` |
-| `inputs` | object: [`PurchaseInputs`](#purchaseinputs) |  | the purchase figures |  |
-| `banks` | list of [`BankOffer`](#bankoffer) |  | loan offers being compared |  |
-| `evidence` | list of [`EvidenceItem`](#evidenceitem) |  | papers and claims about the property |  |
-| `holdings` | list of [`HoldingSnapshot`](#holdingsnapshot) |  | savings and investments, as a list of values |  |
-| `lots` | list of [`TaxLot`](#taxlot) |  | purchases of investments, for the tax on selling |  |
-| `tasks` | list of [`JourneyTask`](#journeytask) |  | the to-dos of the purchase |  |
-| `snags` | list of [`SnagItem`](#snagitem) |  | repairs to ask the builder for |  |
-| `furniture` | list of [`FurnitureItem`](#furnitureitem) |  | what comes with the house |  |
-| `payments` | list of [`PaymentMilestone`](#paymentmilestone) |  | payments made or due on the purchase |  |
+| `schemaVersion` | a whole number | yes | 2 for a plan written today; 1 is still read and upgraded | `2` |
+| `title` | text | yes | a name for the plan | `"Sample plan"` |
+| `asOf` | a date written YYYY-MM-DD or empty | yes | the day the plan's figures were gathered | `"2027-01-15"` |
+| `propertyName` | text | yes | what Home calls the property | `"Sample House"` |
+| `propertyAddress` | text | yes |  | `"Plot 1, Sample Road, Sampletown"` |
+| `mapURL` | an https address or empty | yes | where Home's map button goes | `"https://maps.apple.com/?q=Sampletown"` |
+| `meetingDate` | a date written YYYY-MM-DD or empty | yes | a coming meeting with the seller or a lender | `"2027-01-15"` |
+| `advertisedPlotSqFt` | a number, 0 or more | yes | square feet; 0 or absent is not entered | `1000` |
+| `approvedPlotSqM` | a number, 0 or more | yes | square metres; 0 or absent is not entered | `92.9` |
+| `inputs` | object: [`PurchaseInputs`](#purchaseinputs) | yes | the purchase figures |  |
+| `banks` | list of [`BankOffer`](#bankoffer) | yes | loan offers being compared |  |
+| `evidence` | list of [`EvidenceItem`](#evidenceitem) | yes | papers and claims about the property |  |
+| `holdings` | list of [`HoldingSnapshot`](#holdingsnapshot) | yes | savings and investments, as a list of values |  |
+| `lots` | list of [`TaxLot`](#taxlot) | yes | purchases of investments, for the tax on selling |  |
+| `tasks` | list of [`JourneyTask`](#journeytask) | yes | the to-dos of the purchase |  |
+| `snags` | list of [`SnagItem`](#snagitem) | yes | repairs to ask the builder for |  |
+| `furniture` | list of [`FurnitureItem`](#furnitureitem) | yes | what comes with the house |  |
+| `payments` | list of [`PaymentMilestone`](#paymentmilestone) | yes | payments made or due on the purchase |  |
 | `decisionWorkspace` | object: [`DecisionWorkspace`](#decisionworkspace) |  | token terms, protections and scenarios |  |
 | `financeWorkspace` | object: [`FinanceWorkspace`](#financeworkspace) |  | the Finance area |  |
 | `ledger` | object: [`LedgerState`](#ledgerstate) |  | written by the app when a shared sheet is connected; leave it out |  |
@@ -54,11 +58,11 @@ The whole plan: the top level of plan/PersonalPlan.json.
 | `moveIn` | object: [`MoveInPlan`](#moveinplan) |  | shopping for the move and the house walkthrough |  |
 | `pendingPatches` | list of [`PlanPatchGroup`](#planpatchgroup) |  | update groups a phone with a saved plan applies once, on its next launch |  |
 | `appliedPatches` | list of [`AppliedPatch`](#appliedpatch) |  | written by the app; leave it out |  |
-| `meetingNotes` | text |  |  | `""` |
+| `meetingNotes` | text | yes |  | `""` |
 | `negotiationTarget` | a number, 0 or more |  | rupees: the price to aim for | `1000` |
 | `maximumOffer` | a number, 0 or more |  | rupees: the most to offer | `1000` |
-| `selectedBankID` | text |  | the `id` of one of `banks` | `"example-bank"` |
-| `generalNotes` | text |  |  | `""` |
+| `selectedBankID` | text | yes | the `id` of one of `banks` | `"example-bank"` |
+| `generalNotes` | text | yes |  | `""` |
 
 ## PurchaseInputs
 
@@ -66,10 +70,10 @@ The figures the purchase sums are worked from. Absent means not entered.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `price` | a number, 0 or more |  | rupees; 0 is not entered | `5000000` |
-| `requestedLoan` | a number, 0 or more |  | rupees | `3000000` |
-| `annualRate` | a number, from 0 to 100 |  | percent per year | `9` |
-| `years` | a whole number, from 1 to 100 |  | the loan's term; 20 when absent | `15` |
+| `price` | a number, 0 or more | yes | rupees; 0 is not entered | `5000000` |
+| `requestedLoan` | a number, 0 or more | yes | rupees | `3000000` |
+| `annualRate` | a number, from 0 to 100 | yes | percent per year | `9` |
+| `years` | a whole number, from 1 to 100 | yes | the loan's term; 20 when absent | `15` |
 | `bankAcceptedCost` | a number, 0 or more |  | rupees: the cost the bank lends against | `1000` |
 | `bankValuation` | a number, 0 or more |  | rupees | `1000` |
 | `sanctionedLoan` | a number, 0 or more |  | rupees | `1000` |
@@ -86,27 +90,27 @@ The figures the purchase sums are worked from. Absent means not entered.
 | `alreadyPaid` | a number, 0 or more |  | rupees | `1000` |
 | `tokenRequested` | a number, 0 or more |  | rupees | `1000` |
 | `sellerResident` | true or false |  | whether the seller is resident in India | `true` |
-| `registeredAgreement` | true or false |  | whether a sale agreement is registered | `false` |
+| `registeredAgreement` | true or false | yes | whether a sale agreement is registered | `false` |
 | `isPromoterSale` | true or false |  | whether a builder or promoter is selling | `false` |
-| `bankCash` | a number, 0 or more |  | rupees; `financeWorkspace.bankCash` replaces it once entered | `1000` |
+| `bankCash` | a number, 0 or more | yes | rupees; `financeWorkspace.bankCash` replaces it once entered | `1000` |
 | `emergencyReserve` | a number, 0 or more |  | rupees kept back and never spent on the house | `1000` |
 | `operatingReserve` | a number, 0 or more |  | rupees | `1000` |
-| `cardDues` | a number, 0 or more |  | rupees | `1000` |
+| `cardDues` | a number, 0 or more | yes | rupees | `1000` |
 | `taxReserve` | a number, 0 or more |  | rupees | `1000` |
 | `otherCommitted` | a number, 0 or more |  | rupees | `1000` |
-| `confirmedAdditionalCash` | a number, 0 or more |  | rupees | `1000` |
-| `confirmedNetRedemptions` | a number, 0 or more |  | rupees | `1000` |
-| `monthlyNetIncome` | a number, 0 or more |  | rupees a month, after tax | `1000` |
+| `confirmedAdditionalCash` | a number, 0 or more | yes | rupees | `1000` |
+| `confirmedNetRedemptions` | a number, 0 or more | yes | rupees | `1000` |
+| `monthlyNetIncome` | a number, 0 or more | yes | rupees a month, after tax | `1000` |
 | `monthlySpending` | a number, 0 or more |  | rupees | `1000` |
 | `otherMonthlyEMIs` | a number, 0 or more |  | rupees | `1000` |
 | `monthlySIPs` | a number, 0 or more |  | rupees | `1000` |
 | `expectedMonthlySurplus` | a number |  | rupees a month; may be negative | `1000` |
-| `closingDate` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `offsetBalance` | a number, 0 or more |  | rupees | `1000` |
-| `offsetRate` | a number, from 0 to 100 |  | percent per year | `8.5` |
-| `alternativeAfterTaxYield` | a number, from 0 to 100 |  | percent per year the offset money would earn elsewhere | `5` |
-| `annualOffsetFees` | a number, 0 or more |  | rupees a year | `1000` |
-| `inputNotes` | text |  |  | `""` |
+| `closingDate` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `offsetBalance` | a number, 0 or more | yes | rupees | `1000` |
+| `offsetRate` | a number, from 0 to 100 | yes | percent per year | `8.5` |
+| `alternativeAfterTaxYield` | a number, from 0 to 100 | yes | percent per year the offset money would earn elsewhere | `5` |
+| `annualOffsetFees` | a number, 0 or more | yes | rupees a year | `1000` |
+| `inputNotes` | text | yes |  | `""` |
 
 ## BankOffer
 
@@ -115,18 +119,18 @@ One lender's offer.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-bank"` |
-| `name` | text |  |  | `"Sample Bank"` |
-| `product` | text |  |  | `"Home loan"` |
+| `name` | text | yes |  | `"Sample Bank"` |
+| `product` | text | yes |  | `"Home loan"` |
 | `rate` | a number, from 0 to 100 |  | percent per year | `8.5` |
 | `offsetRate` | a number, from 0 to 100 |  | percent per year | `8.5` |
-| `quotedOn` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
-| `servicing` | text |  |  | `""` |
-| `structure` | text |  |  | `""` |
-| `costs` | text |  |  | `""` |
-| `questions` | list; each is text |  |  | `["Example"]` |
-| `sourceURLs` | list; each is an https address or empty |  | https pages | `["https://example.com/rates"]` |
-| `notes` | text |  |  | `""` |
+| `quotedOn` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
+| `servicing` | text | yes |  | `""` |
+| `structure` | text | yes |  | `""` |
+| `costs` | text | yes |  | `""` |
+| `questions` | list; each is text | yes |  | `["Example"]` |
+| `sourceURLs` | list; each is an https address or empty | yes | https pages | `["https://example.com/rates"]` |
+| `notes` | text | yes |  | `""` |
 
 ## EvidenceItem
 
@@ -135,13 +139,13 @@ One paper or claim.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-evidence"` |
-| `title` | text |  |  | `"Sample deed"` |
-| `summary` | text |  |  | `""` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
-| `asOf` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `source` | text |  |  | `""` |
+| `title` | text | yes |  | `"Sample deed"` |
+| `summary` | text | yes |  | `""` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
+| `asOf` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `source` | text | yes |  | `""` |
 | `url` | an https address or empty |  |  | `"https://example.com/page"` |
-| `important` | true or false |  |  | `true` |
+| `important` | true or false | yes |  | `true` |
 
 ## HoldingSnapshot
 
@@ -150,13 +154,13 @@ What one holding was worth on a day.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-holding"` |
-| `name` | text |  |  | `"Sample fund"` |
+| `name` | text | yes |  | `"Sample fund"` |
 | `value` | a number, 0 or more | yes | rupees | `1000` |
 | `invested` | a number, 0 or more |  | rupees | `1000` |
-| `asOf` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
-| `source` | text |  |  | `""` |
-| `note` | text |  |  | `""` |
+| `asOf` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
+| `source` | text | yes |  | `""` |
+| `note` | text | yes |  | `""` |
 | `access` | one of "anytime", "locked" |  | whether it can be sold today | `"anytime"` |
 | `availableOn` | a date written YYYY-MM-DD or empty |  | when a locked holding unlocks | `"2027-01-15"` |
 | `plannedUse` | text |  |  | `""` |
@@ -169,13 +173,13 @@ One purchase of an investment.
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-lot"` |
 | `instrument` | text, not empty | yes |  | `"Sample index fund"` |
-| `folio` | text |  | account or folio label | `"1234"` |
+| `folio` | text | yes | account or folio label | `"1234"` |
 | `acquiredOn` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `units` | a number, more than 0 | yes |  | `10` |
 | `unitCost` | a number, 0 or more | yes | rupees a unit | `100` |
-| `taxClass` | one of "Equity / equity-oriented fund", "Slab-rate instrument", "Classification pending" |  | "Classification pending" when absent | `"Equity / equity-oriented fund"` |
-| `exitLoadPercent` | a number, from 0 to 100 |  | percent | `1` |
-| `exitLoadDays` | a whole number, 0 or more |  | days the exit load applies for | `365` |
+| `taxClass` | one of "Equity / equity-oriented fund", "Slab-rate instrument", "Classification pending" | yes | "Classification pending" when absent | `"Equity / equity-oriented fund"` |
+| `exitLoadPercent` | a number, from 0 to 100 | yes | percent | `1` |
+| `exitLoadDays` | a whole number, 0 or more | yes | days the exit load applies for | `365` |
 | `sttPercent` | a number, from 0 to 100 | when `taxClass` is "Equity / equity-oriented fund" | securities transaction tax, percent | `0.001` |
 
 ## JourneyTask
@@ -185,13 +189,13 @@ One to-do of the purchase.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-task"` |
-| `stage` | one of "meeting", "Title & inspection", "Sale agreement", "Loan sanction", "Funds & payments", "Registration", "Possession & repairs", "After purchase" |  | which part of the purchase; "After purchase" when absent | `"Title & inspection"` |
-| `title` | text |  |  | `"Check the title"` |
-| `detail` | text |  |  | `""` |
-| `required` | true or false |  | counted in the progress; true when absent | `true` |
-| `complete` | true or false |  |  | `false` |
-| `dueDate` | a date written YYYY-MM-DD or empty |  | empty when there is none | `"2027-01-15"` |
-| `notes` | text |  |  | `""` |
+| `stage` | one of "meeting", "Title & inspection", "Sale agreement", "Loan sanction", "Funds & payments", "Registration", "Possession & repairs", "After purchase" | yes | which part of the purchase; "After purchase" when absent | `"Title & inspection"` |
+| `title` | text | yes |  | `"Check the title"` |
+| `detail` | text | yes |  | `""` |
+| `required` | true or false | yes | counted in the progress; true when absent | `true` |
+| `complete` | true or false | yes |  | `false` |
+| `dueDate` | a date written YYYY-MM-DD or empty | yes | empty when there is none | `"2027-01-15"` |
+| `notes` | text | yes |  | `""` |
 | `retired` | true or false |  | no longer relevant; kept on record | `false` |
 | `reminderID` | text |  | written by the app when the to-do is linked to an Apple Reminder | `"example-reminder"` |
 | `link` | object: [`TaskLink`](#tasklink) |  | a web page the to-do is done on |  |
@@ -213,8 +217,8 @@ A check of an outside office's status page. Only two Madhya Pradesh portals are 
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `kind` | one of "mpRCMSApplicationStatus", "mpBhulekhOwnerRecord" |  | which page; another word is kept and never checked | `"mpBhulekhOwnerRecord"` |
-| `reference` | text | for a known `kind` | what the page is searched by: letters, digits, `-`, `/`, `.`, `_`, at most 64 | `"12_1"` |
+| `kind` | one of "mpRCMSApplicationStatus", "mpBhulekhOwnerRecord" | yes | which page; another word is kept and never checked | `"mpBhulekhOwnerRecord"` |
+| `reference` | text | yes | what the page is searched by: letters, digits, `-`, `/`, `.`, `_`, at most 64 | `"12_1"` |
 | `lastResult` | object: [`TaskLiveCheckResult`](#tasklivecheckresult) |  | written by the app |  |
 | `changedAt` | a date and time written like 2027-01-15T04:30:00Z |  | when the answer last changed; written by the app | `"2027-01-15T04:30:00Z"` |
 | `landRecord` | object: [`LandRecordQuery`](#landrecordquery) | when `kind` is "mpBhulekhOwnerRecord" | what a land-record check looks up |  |
@@ -270,15 +274,15 @@ One repair.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `id` | text, not empty |  | made up by the app when absent | `"example-snag"` |
-| `room` | text |  |  | `"Kitchen"` |
-| `issue` | text |  |  | `"Tap drips"` |
-| `agreedFix` | text |  |  | `""` |
-| `responsible` | text |  |  | `""` |
-| `dueDate` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `status` | one of "Open", "Builder agreed", "Repair claimed", "Reinspected & accepted" |  |  | `"Open"` |
-| `notes` | text |  |  | `""` |
-| `photoNames` | list; each is text |  | written by the app | `["example.jpg"]` |
+| `id` | text, not empty | yes | made up by the app when absent | `"example-snag"` |
+| `room` | text | yes |  | `"Kitchen"` |
+| `issue` | text | yes |  | `"Tap drips"` |
+| `agreedFix` | text | yes |  | `""` |
+| `responsible` | text | yes |  | `""` |
+| `dueDate` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `status` | one of "Open", "Builder agreed", "Repair claimed", "Reinspected & accepted" | yes |  | `"Open"` |
+| `notes` | text | yes |  | `""` |
+| `photoNames` | list; each is text | yes | written by the app | `["example.jpg"]` |
 
 ## FurnitureItem
 
@@ -287,11 +291,11 @@ One thing that comes with the house.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-furniture"` |
-| `name` | text |  |  | `"Wardrobe"` |
-| `disposition` | text |  | for example whether it stays | `"To confirm"` |
-| `condition` | text |  |  | `"Inspect"` |
+| `name` | text | yes |  | `"Wardrobe"` |
+| `disposition` | text | yes | for example whether it stays | `"To confirm"` |
+| `condition` | text | yes |  | `"Inspect"` |
 | `agreedValue` | a number, 0 or more |  | rupees | `1000` |
-| `confirmed` | true or false |  |  | `false` |
+| `confirmed` | true or false | yes |  | `false` |
 | `notes` | text |  |  | `""` |
 
 ## PaymentMilestone
@@ -300,14 +304,14 @@ One payment on the purchase.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `id` | text, not empty |  | made up by the app when absent | `"example-payment"` |
-| `title` | text |  |  | `"Booking amount"` |
-| `date` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
+| `id` | text, not empty | yes | made up by the app when absent | `"example-payment"` |
+| `title` | text | yes |  | `"Booking amount"` |
+| `date` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
 | `grossAmount` | a number, 0 or more | yes | rupees, tax included | `100000` |
-| `tdsWithheld` | a number, 0 or more |  | tax deducted from it; never more than `grossAmount` | `1000` |
-| `paid` | true or false |  |  | `false` |
-| `receipt` | text |  |  | `""` |
-| `note` | text |  |  | `""` |
+| `tdsWithheld` | a number, 0 or more | yes | tax deducted from it; never more than `grossAmount` | `1000` |
+| `paid` | true or false | yes |  | `false` |
+| `receipt` | text | yes |  | `""` |
+| `note` | text | yes |  | `""` |
 
 ## MeetingPreparation
 
@@ -315,13 +319,13 @@ Notes for a meeting.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `referenceBrief` | list of [`MeetingReference`](#meetingreference) |  |  |  |
-| `lenderRouteNotes` | list of [`MeetingReference`](#meetingreference) |  |  |  |
-| `liquidityTokenGuidance` | list of [`MeetingReference`](#meetingreference) |  |  |  |
-| `agreementAnnexureDraft` | list of [`MeetingReference`](#meetingreference) |  |  |  |
-| `outcome` | text |  |  | `""` |
-| `nextAction` | text |  |  | `""` |
-| `recommendedSnags` | list of [`SnagItem`](#snagitem) |  | added to `snags` when this section first reaches a saved plan |  |
+| `referenceBrief` | list of [`MeetingReference`](#meetingreference) | yes |  |  |
+| `lenderRouteNotes` | list of [`MeetingReference`](#meetingreference) | yes |  |  |
+| `liquidityTokenGuidance` | list of [`MeetingReference`](#meetingreference) | yes |  |  |
+| `agreementAnnexureDraft` | list of [`MeetingReference`](#meetingreference) | yes |  |  |
+| `outcome` | text | yes |  | `""` |
+| `nextAction` | text | yes |  | `""` |
+| `recommendedSnags` | list of [`SnagItem`](#snagitem) | yes | added to `snags` when this section first reaches a saved plan |  |
 
 ## MeetingReference
 
@@ -330,11 +334,11 @@ One dated note.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique across the four lists | `"example-reference"` |
-| `title` | text |  |  | `"Sample note"` |
-| `summary` | text |  |  | `""` |
+| `title` | text | yes |  | `"Sample note"` |
+| `summary` | text | yes |  | `""` |
 | `asOf` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
-| `source` | text |  |  | `""` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
+| `source` | text | yes |  | `""` |
 | `url` | an https address or empty |  |  | `"https://example.com/page"` |
 
 ## DecisionWorkspace
@@ -343,12 +347,12 @@ Choices still open before paying.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `tokenOptions` | list of [`TokenOption`](#tokenoption) |  |  |  |
-| `protections` | list of [`DecisionProtection`](#decisionprotection) |  |  |  |
-| `scenarios` | list of [`PurchaseScenario`](#purchasescenario) |  |  |  |
-| `bankTerms` | list of [`BankDecisionTerms`](#bankdecisionterms) |  |  |  |
-| `meetingOutcome` | text |  |  | `""` |
-| `nextAction` | text |  |  | `""` |
+| `tokenOptions` | list of [`TokenOption`](#tokenoption) | yes |  |  |
+| `protections` | list of [`DecisionProtection`](#decisionprotection) | yes |  |  |
+| `scenarios` | list of [`PurchaseScenario`](#purchasescenario) | yes |  |  |
+| `bankTerms` | list of [`BankDecisionTerms`](#bankdecisionterms) | yes |  |  |
+| `meetingOutcome` | text | yes |  | `""` |
+| `nextAction` | text | yes |  | `""` |
 
 ## TokenOption
 
@@ -357,11 +361,11 @@ One token amount the seller may ask for.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-token"` |
-| `title` | text |  |  | `"Booking token"` |
+| `title` | text | yes |  | `"Booking token"` |
 | `amount` | a number, 0 or more |  | rupees | `1000` |
 | `refundable` | true or false |  |  | `true` |
-| `refundTerms` | text |  |  | `""` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
+| `refundTerms` | text | yes |  | `""` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
 
 ## DecisionProtection
 
@@ -371,8 +375,8 @@ One protection to have in writing.
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-protection"` |
 | `kind` | one of "writtenPrice", "paymentRecipient", "refundClause", "titleReview", "loanFailureClause", "paymentSchedule", "inventory", "possessionTerms" | yes | each at most once; a row with another word is left out | `"writtenPrice"` |
-| `confirmed` | true or false |  |  | `false` |
-| `evidence` | text | when `confirmed` is true | where it is written | `""` |
+| `confirmed` | true or false | yes |  | `false` |
+| `evidence` | text | yes | where it is written | `""` |
 
 ## PurchaseScenario
 
@@ -381,11 +385,11 @@ One way the purchase could be funded.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-scenario"` |
-| `title` | text |  |  | `"With the bank's offer"` |
-| `notes` | text |  |  | `""` |
-| `asOf` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `inputs` | object: [`PurchaseInputs`](#purchaseinputs) |  |  |  |
-| `funding` | list of [`ScenarioFunding`](#scenariofunding) |  |  |  |
+| `title` | text | yes |  | `"With the bank's offer"` |
+| `notes` | text | yes |  | `""` |
+| `asOf` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `inputs` | object: [`PurchaseInputs`](#purchaseinputs) | yes |  |  |
+| `funding` | list of [`ScenarioFunding`](#scenariofunding) | yes |  |  |
 
 ## ScenarioFunding
 
@@ -394,13 +398,13 @@ One source of money in a scenario.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-funding"` |
-| `title` | text |  |  | `"Savings"` |
+| `title` | text | yes |  | `"Savings"` |
 | `amount` | a number, 0 or more |  | rupees | `1000` |
-| `availability` | one of "available", "expected", "conditional", "marketValue" |  | "expected" when absent | `"available"` |
-| `availableOn` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
-| `note` | text |  |  | `""` |
-| `purchaseUsable` | true or false |  | whether it can pay for the house; true when absent | `true` |
+| `availability` | one of "available", "expected", "conditional", "marketValue" | yes | "expected" when absent | `"available"` |
+| `availableOn` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
+| `note` | text | yes |  | `""` |
+| `purchaseUsable` | true or false | yes | whether it can pay for the house; true when absent | `true` |
 
 ## BankDecisionTerms
 
@@ -416,9 +420,9 @@ One bank's terms beside its offer.
 | `offsetAvailable` | true or false |  |  | `true` |
 | `confirmedOffsetRate` | a number, from 0 to 100 |  | percent per year | `8.5` |
 | `expectedAverageOffset` | a number, 0 or more |  | rupees | `1000` |
-| `quoteStatus` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
-| `quotedOn` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
-| `conditions` | text |  |  | `""` |
+| `quoteStatus` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
+| `quotedOn` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
+| `conditions` | text | yes |  | `""` |
 
 ## FinanceWorkspace
 
@@ -428,13 +432,13 @@ The Finance area.
 | --- | --- | --- | --- | --- |
 | `bankCash` | a number, from -1000000000000 to 1000000000000 |  | rupees in all accounts on `asOf`; negative when overdrawn | `400000` |
 | `cardDues` | a number, from 0 to 1000000000000 |  | rupees owed on cards | `5000` |
-| `asOf` | a date written YYYY-MM-DD or empty |  | the day `bankCash` was read | `"2027-01-15"` |
+| `asOf` | a date written YYYY-MM-DD or empty | yes | the day `bankCash` was read | `"2027-01-15"` |
 | `cardDuesAsOf` | a date written YYYY-MM-DD or empty |  | the day `cardDues` was read, when it is not `asOf` | `"2027-01-15"` |
 | `balanceSource` | text |  | where the balance came from | `"Typed in from the bank app"` |
-| `sourceNote` | text |  |  | `""` |
-| `cards` | list of [`FinanceCard`](#financecard) |  | card balances; the Cards screen keeps its own list |  |
+| `sourceNote` | text | yes |  | `""` |
+| `cards` | list of [`FinanceCard`](#financecard) | yes | card balances; the Cards screen keeps its own list |  |
 | `referenceSections` | list of [`FinanceReferenceSection`](#financereferencesection) |  | notes shown in Finance |  |
-| `repayment` | object: [`RepaymentInputs`](#repaymentinputs) |  | the loan payoff's own settings |  |
+| `repayment` | object: [`RepaymentInputs`](#repaymentinputs) | yes | the loan payoff's own settings |  |
 | `roadmap` | object: [`FinanceRoadmap`](#financeroadmap) |  | money in and out, month by month |  |
 | `heldMoney` | list of [`HeldMoney`](#heldmoney) |  | money you keep for someone else |  |
 | `taxYear` | object: [`TaxYearRecord`](#taxyearrecord) |  | what "Tax this year" is worked from |  |
@@ -448,10 +452,10 @@ One card's balance.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-card"` |
-| `name` | text |  |  | `"Sample card"` |
+| `name` | text | yes |  | `"Sample card"` |
 | `outstanding` | a number, 0 or more |  | rupees | `1000` |
 | `dueDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
-| `note` | text |  |  | `""` |
+| `note` | text | yes |  | `""` |
 
 ## FinanceReferenceSection
 
@@ -460,8 +464,8 @@ One note.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-finance-note"` |
-| `title` | text |  |  | `"Notes"` |
-| `body` | text |  |  | `"Invented text"` |
+| `title` | text | yes |  | `"Notes"` |
+| `body` | text | yes |  | `"Invented text"` |
 
 ## RepaymentInputs
 
@@ -479,12 +483,12 @@ Settings of the loan payoff. The app reads `debtFreeGoal`, `incrementAllocationP
 | `oneOffDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `baselineNetIncome` | a number, from 0 to 1000000000000 |  | rupees | `1000` |
 | `targetNetIncome` | a number, from 0 to 1000000000000 |  | rupees | `1000` |
-| `jobSwitchDelayMonths` | a whole number, from 0 to 1200 |  |  | `0` |
-| `incrementAllocationPercent` | a number, from 0 to 100 |  | percent of a pay rise that goes to the loan; 100 when absent | `100` |
+| `jobSwitchDelayMonths` | a whole number, from 0 to 1200 | yes |  | `0` |
+| `incrementAllocationPercent` | a number, from 0 to 100 | yes | percent of a pay rise that goes to the loan; 100 when absent | `100` |
 | `livingCosts` | a number, from 0 to 1000000000000 |  | rupees | `1000` |
 | `monthlySIPs` | a number, from 0 to 1000000000000 |  | rupees | `1000` |
 | `otherMonthlyObligations` | a number, from 0 to 1000000000000 |  | rupees | `1000` |
-| `isSanctioned` | true or false |  |  | `false` |
+| `isSanctioned` | true or false | yes |  | `false` |
 | `debtFreeGoal` | a month written YYYY-MM |  | the month to be debt-free by | `"2035-03"` |
 | `jobSwitchMonth` | a month written YYYY-MM |  | the month a new job is assumed to start paying | `"2027-06"` |
 | `addsInterestBeforeEMI` | true or false |  | true when interest before the first EMI joins the loan | `false` |
@@ -520,8 +524,8 @@ One thing the forecast takes as given.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-assumption"` |
-| `text` | text |  | the assumption | `"Salary arrives on the 1st"` |
-| `status` | one of "confirmed", "toConfirm" |  | "toConfirm" when absent | `"confirmed"` |
+| `text` | text | yes | the assumption | `"Salary arrives on the 1st"` |
+| `status` | one of "confirmed", "toConfirm" | yes | "toConfirm" when absent | `"confirmed"` |
 | `source` | text |  |  | `""` |
 | `title` | text |  | a few words for the list | `""` |
 
@@ -534,7 +538,7 @@ One line of money in or out, or a dated thing to do.
 | `id` | at most 80 of letters, digits, . _ - and not only dots | yes | letters, digits, `.`, `_`, `-`, at most 80 | `"example-event"` |
 | `date` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `time` | a time written HH:mm |  |  | `"09:30"` |
-| `title` | text |  |  | `"Salary"` |
+| `title` | text | yes |  | `"Salary"` |
 | `kind` | one of "salary", "emi", "construction", "tax", "insurance", "investment", "bill", "transfer", "milestone", "deadline", "review", "prepayment", "other" |  | "other" when absent | `"salary"` |
 | `direction` | one of "inflow", "outflow", "neutral" |  | "neutral" when absent, which moves no money | `"inflow"` |
 | `amount` | a number, from 0 to 1000000000000 |  | rupees, never negative: `direction` says which way | `50000` |
@@ -564,7 +568,7 @@ Money of someone else's in one of your savings accounts.
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-held"` |
 | `person` | text, not empty | yes |  | `"A friend"` |
-| `accountLabel` | text |  |  | `"Sample Bank savings"` |
+| `accountLabel` | text | yes |  | `"Sample Bank savings"` |
 | `accountLast4` | four digits |  | last four digits | `"1234"` |
 | `principal` | a number, more than 0 and at most 1000000000000 | yes | rupees they put in | `10000` |
 | `heldFrom` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
@@ -614,8 +618,8 @@ The part of a bank statement the sums need.
 | `periodFrom` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `periodTo` | a date written YYYY-MM-DD | yes | not before `periodFrom` | `"2027-01-31"` |
 | `accountLast4` | four digits |  |  | `"1234"` |
-| `balances` | list of [`HeldMoneyBalance`](#heldmoneybalance) |  | one per day, earliest first |  |
-| `interestCredits` | list of [`HeldMoneyCredit`](#heldmoneycredit) |  |  |  |
+| `balances` | list of [`HeldMoneyBalance`](#heldmoneybalance) | yes | one per day, earliest first |  |
+| `interestCredits` | list of [`HeldMoneyCredit`](#heldmoneycredit) | yes |  |  |
 
 ## HeldMoneyBalance
 
@@ -642,11 +646,11 @@ One bank account's balance.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-account"` |
-| `bank` | text |  |  | `"Sample Bank"` |
+| `bank` | text | yes |  | `"Sample Bank"` |
 | `last4` | text |  |  | `"1234"` |
 | `balance` | a number, from 0 to 1000000000000 | yes | rupees | `20000` |
 | `asOf` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
-| `fromStatement` | true or false |  | false when typed by hand | `false` |
+| `fromStatement` | true or false | yes | false when typed by hand | `false` |
 
 ## TaxYearRecord
 
@@ -655,7 +659,7 @@ India's tax year 1 April to 31 March.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `year` | a tax year written like 2026-27 | yes | written "2026-27" | `"2026-27"` |
-| `regime` | one of "new", "old" |  | only "new" is estimated; "new" when absent | `"new"` |
+| `regime` | one of "new", "old" | yes | only "new" is estimated; "new" when absent | `"new"` |
 | `salary` | object: [`TaxSalary`](#taxsalary) |  |  |  |
 | `payslips` | list of [`TaxPayslip`](#taxpayslip) |  | one per month |  |
 | `lines` | list of [`TaxIncomeLine`](#taxincomeline) |  | income other than salary |  |
@@ -693,9 +697,9 @@ One source of other income.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-income"` |
-| `kind` | one of "savingsInterest", "depositInterest", "otherInterest", "dividend", "foreignDividend", "equityShortTerm", "equityLongTerm", "otherGains", "otherLongTerm", "other" |  | "other" when absent | `"savingsInterest"` |
-| `label` | text |  |  | `"Sample Bank interest"` |
-| `entries` | list of [`TaxDatedAmount`](#taxdatedamount) |  |  |  |
+| `kind` | one of "savingsInterest", "depositInterest", "otherInterest", "dividend", "foreignDividend", "equityShortTerm", "equityLongTerm", "otherGains", "otherLongTerm", "other" | yes | "other" when absent | `"savingsInterest"` |
+| `label` | text | yes |  | `"Sample Bank interest"` |
+| `entries` | list of [`TaxDatedAmount`](#taxdatedamount) | yes |  |  |
 | `through` | a date written YYYY-MM-DD |  | the day the source runs to | `"2027-01-15"` |
 | `expectedMore` | a number, from -1000000000000 to 1000000000000 |  | rupees still expected this year | `100` |
 | `source` | object: [`TaxSource`](#taxsource) | yes |  |  |
@@ -731,9 +735,9 @@ One file the figures were read from.
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-tax-document"` |
 | `kind` | one of "payrollStatement", "payslip", "annualInformationStatement", "bankStatement", "brokerGains", "consolidatedTaxReport" | yes | a row with another word is left out | `"payrollStatement"` |
-| `title` | text |  |  | `"Sample payslip"` |
+| `title` | text | yes |  | `"Sample payslip"` |
 | `periodTo` | text |  |  | `"2027-01-31"` |
-| `importedOn` | text |  |  | `"2027-02-01"` |
+| `importedOn` | text | yes |  | `"2027-02-01"` |
 
 ## TaxDebitNote
 
@@ -743,8 +747,8 @@ What one payment to the tax department was for.
 | --- | --- | --- | --- | --- |
 | `date` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `amount` | a number, from -1000000000000 to 1000000000000 | yes | rupees | `1000` |
-| `answer` | one of "advanceTax", "lastYearsReturn", "propertyPurchase", "somethingElse" |  | "somethingElse" when absent | `"advanceTax"` |
-| `byOwner` | true or false |  | true when you chose the answer | `false` |
+| `answer` | one of "advanceTax", "lastYearsReturn", "propertyPurchase", "somethingElse" | yes | "somethingElse" when absent | `"advanceTax"` |
+| `byOwner` | true or false | yes | true when you chose the answer | `false` |
 | `debit` | text |  | which bank debit it is about | `"example-debit"` |
 
 ## TaxSource
@@ -753,8 +757,8 @@ Where a tax figure came from.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `kind` | one of "manual", "document:payrollStatement", "document:payslip", "document:annualInformationStatement", "document:bankStatement", "document:brokerGains", "document:consolidatedTaxReport" |  | "manual" when absent | `"manual"` |
-| `importedOn` | text |  | YYYY-MM-DD | `"2027-02-01"` |
+| `kind` | one of "manual", "document:payrollStatement", "document:payslip", "document:annualInformationStatement", "document:bankStatement", "document:brokerGains", "document:consolidatedTaxReport" | yes | "manual" when absent | `"manual"` |
+| `importedOn` | text | yes | YYYY-MM-DD | `"2027-02-01"` |
 
 ## JobSwitchWorkspace
 
@@ -840,8 +844,8 @@ The last search; written by the app.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `at` | text |  | ISO 8601 date and time | `"2027-01-15T04:30:00Z"` |
-| `added` | a whole number, 0 or more |  |  | `1` |
+| `at` | text | yes | ISO 8601 date and time | `"2027-01-15T04:30:00Z"` |
+| `added` | a whole number, 0 or more | yes |  | `1` |
 | `remarks` | list; each is text |  |  | `["Example"]` |
 
 ## LedgerState
@@ -869,8 +873,8 @@ One suggestion from the sheet.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-inbox"` |
-| `kind` | text |  | task, bill, date or note | `"task"` |
-| `title` | text |  |  | `"Call"` |
+| `kind` | text | yes | task, bill, date or note | `"task"` |
+| `title` | text | yes |  | `"Call"` |
 | `date` | text |  |  | `"2027-01-15"` |
 | `dateText` | text |  |  | `""` |
 | `amount` | text |  |  | `"100"` |
@@ -885,8 +889,8 @@ A sheet row the phone could not use.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `tab` | one of "Leads", "Inbox" | yes |  | `"Leads"` |
-| `row` | a whole number |  | row number | `2` |
-| `reason` | text |  |  | `"no link"` |
+| `row` | a whole number | yes | row number | `2` |
+| `reason` | text | yes |  | `"no link"` |
 
 ## HealthWorkspace
 
@@ -895,16 +899,16 @@ The Health area: a plan of a number of days.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `cycleID` | text |  | written by the app | `"example-cycle"` |
-| `startDate` | a date written YYYY-MM-DD or empty |  | day 1; empty before the start | `"2027-01-15"` |
-| `durationDays` | a whole number, from 1 to 3660 |  | 100 when absent | `100` |
-| `sourceTitle` | text |  |  | `""` |
-| `sourceDate` | text |  |  | `"2027-01-01"` |
-| `sourceNotes` | text |  |  | `""` |
-| `habits` | list of [`HealthHabit`](#healthhabit) |  | the daily and weekly routine |  |
-| `milestones` | list of [`HealthMilestone`](#healthmilestone) |  |  |  |
-| `logs` | list of [`HealthLog`](#healthlog) |  | measurements saved by builds before 3.1 |  |
-| `referenceSections` | list of [`HealthReferenceSection`](#healthreferencesection) |  |  |  |
-| `archivedCycles` | list of [`HealthCycleArchive`](#healthcyclearchive) |  | earlier runs, written by the app |  |
+| `startDate` | a date written YYYY-MM-DD or empty | yes | day 1; empty before the start | `"2027-01-15"` |
+| `durationDays` | a whole number, from 1 to 3660 | yes | 100 when absent | `100` |
+| `sourceTitle` | text | yes |  | `""` |
+| `sourceDate` | text | yes |  | `"2027-01-01"` |
+| `sourceNotes` | text | yes |  | `""` |
+| `habits` | list of [`HealthHabit`](#healthhabit) | yes | the daily and weekly routine |  |
+| `milestones` | list of [`HealthMilestone`](#healthmilestone) | yes |  |  |
+| `logs` | list of [`HealthLog`](#healthlog) | yes | measurements saved by builds before 3.1 |  |
+| `referenceSections` | list of [`HealthReferenceSection`](#healthreferencesection) | yes |  |  |
+| `archivedCycles` | list of [`HealthCycleArchive`](#healthcyclearchive) | yes | earlier runs, written by the app |  |
 
 ## HealthHabit
 
@@ -913,13 +917,13 @@ One routine block.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `habits` | `"example-habit"` |
-| `title` | text |  |  | `"Walk"` |
-| `time` | a time written HH:mm or empty |  | empty for no set time | `"06:30"` |
-| `detail` | text |  |  | `""` |
-| `category` | text |  | "Routine" when absent | `"Movement"` |
-| `weekdays` | list; each is a whole number |  | 1 is Sunday, 7 is Saturday; empty means every day | `[2, 4]` |
-| `enabled` | true or false |  | true when absent | `true` |
-| `requiresClinicalConfirmation` | true or false |  |  | `false` |
+| `title` | text | yes |  | `"Walk"` |
+| `time` | a time written HH:mm or empty | yes | empty for no set time | `"06:30"` |
+| `detail` | text | yes |  | `""` |
+| `category` | text | yes | "Routine" when absent | `"Movement"` |
+| `weekdays` | list; each is a whole number | yes | 1 is Sunday, 7 is Saturday; empty means every day | `[2, 4]` |
+| `enabled` | true or false | yes | true when absent | `true` |
+| `requiresClinicalConfirmation` | true or false | yes |  | `false` |
 | `durationMinutes` | a whole number, from 5 to 600 |  | 5 to 600 | `30` |
 
 ## HealthMilestone
@@ -929,15 +933,15 @@ One dated step.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `milestones` | `"example-milestone"` |
-| `title` | text |  |  | `"Checkup"` |
+| `title` | text | yes |  | `"Checkup"` |
 | `dayOffset` | a whole number, from 0 to 36599 |  | 0 is day 1 | `6` |
 | `fixedDate` | a date written YYYY-MM-DD or empty |  | a date that does not move with the start; wins over `dayOffset` | `"2027-01-15"` |
-| `time` | a time written HH:mm or empty |  |  | `"09:30"` |
-| `detail` | text |  |  | `""` |
-| `completed` | true or false |  |  | `false` |
+| `time` | a time written HH:mm or empty | yes |  | `"09:30"` |
+| `detail` | text | yes |  | `""` |
+| `completed` | true or false | yes |  | `false` |
 | `reminderID` | text |  | written by the app | `"example-reminder"` |
 | `calendarEventID` | text |  | written by the app | `"example-calendar-event"` |
-| `requiresClinicalConfirmation` | true or false |  |  | `false` |
+| `requiresClinicalConfirmation` | true or false | yes |  | `false` |
 
 ## HealthLog
 
@@ -948,7 +952,7 @@ One day's measurements.
 | `cycleID` | text |  |  | `"example-cycle"` |
 | `id` | text, not empty | yes | unique within `logs` | `"example-log"` |
 | `date` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
-| `cycleStartDate` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
+| `cycleStartDate` | a date written YYYY-MM-DD or empty | yes |  | `"2027-01-15"` |
 | `weightKg` | a number, more than 0 |  | kg | `70` |
 | `muscleKg` | a number, more than 0 |  | kg | `30` |
 | `bodyFatPercent` | a number, from 0 to 100 |  | percent | `20` |
@@ -956,8 +960,8 @@ One day's measurements.
 | `sleepHours` | a number, from 0 to 24 |  | hours | `7` |
 | `systolicBP` | a number, more than 0 |  | mmHg | `120` |
 | `diastolicBP` | a number, more than 0 |  | mmHg | `80` |
-| `completedHabitIDs` | list; each is text |  |  | `["example-habit"]` |
-| `note` | text |  |  | `""` |
+| `completedHabitIDs` | list; each is text | yes |  | `["example-habit"]` |
+| `note` | text | yes |  | `""` |
 
 ## HealthReferenceSection
 
@@ -966,8 +970,8 @@ One note.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within its list | `"example-health-note"` |
-| `title` | text |  |  | `"Food"` |
-| `body` | text |  |  | `"Invented text"` |
+| `title` | text | yes |  | `"Food"` |
+| `body` | text | yes |  | `"Invented text"` |
 
 ## HealthCycleArchive
 
@@ -979,7 +983,7 @@ One earlier run.
 | `id` | text, not empty | yes | unique within `archivedCycles` | `"example-archive"` |
 | `startDate` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `durationDays` | a whole number, from 1 to 3660 | yes |  | `100` |
-| `milestones` | list of [`HealthMilestone`](#healthmilestone) |  |  |  |
+| `milestones` | list of [`HealthMilestone`](#healthmilestone) | yes |  |  |
 
 ## PropertyReviewData
 
@@ -987,21 +991,21 @@ Your own review of the property. Shown as written.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `status` | text |  |  | `"Review pending"` |
-| `asOf` | text |  |  | `"2027-01-15"` |
-| `scope` | text |  |  | `""` |
-| `summary` | text |  |  | `""` |
-| `officialProjectName` | text |  |  | `"Sample Project"` |
-| `officialPromoter` | text |  |  | `""` |
-| `individualAuthorityStatus` | text |  |  | `""` |
+| `status` | text | yes |  | `"Review pending"` |
+| `asOf` | text | yes |  | `"2027-01-15"` |
+| `scope` | text | yes |  | `""` |
+| `summary` | text | yes |  | `""` |
+| `officialProjectName` | text | yes |  | `"Sample Project"` |
+| `officialPromoter` | text | yes |  | `""` |
+| `individualAuthorityStatus` | text | yes |  | `""` |
 | `approvedPlotSqM` | a number |  |  | `92.9` |
 | `marketedAreaSqFt` | a number |  |  | `1000` |
-| `marketedAreaBasis` | text |  |  | `""` |
+| `marketedAreaBasis` | text | yes |  | `""` |
 | `measuredBuildingAreaSqFt` | a number |  |  | `900` |
-| `measuredBuildingAreaBasis` | text |  |  | `""` |
-| `reportSections` | list of [`PropertyReviewSection`](#propertyreviewsection) |  |  |  |
-| `comparables` | list of [`PropertyComparable`](#propertycomparable) |  |  |  |
-| `valuationInputs` | object: [`PropertyValuationInputs`](#propertyvaluationinputs) |  |  |  |
+| `measuredBuildingAreaBasis` | text | yes |  | `""` |
+| `reportSections` | list of [`PropertyReviewSection`](#propertyreviewsection) | yes |  |  |
+| `comparables` | list of [`PropertyComparable`](#propertycomparable) | yes |  |  |
+| `valuationInputs` | object: [`PropertyValuationInputs`](#propertyvaluationinputs) | yes |  |  |
 
 ## PropertyReviewSection
 
@@ -1010,10 +1014,10 @@ One part of the review.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within its list | `"example-section"` |
-| `title` | text |  |  | `"Title"` |
-| `body` | text |  |  | `""` |
-| `status` | text |  |  | `"To verify"` |
-| `sourceURLs` | list; each is text |  |  | `["https://example.com/record"]` |
+| `title` | text | yes |  | `"Title"` |
+| `body` | text | yes |  | `""` |
+| `status` | text | yes |  | `"To verify"` |
+| `sourceURLs` | list; each is text | yes |  | `["https://example.com/record"]` |
 
 ## PropertyComparable
 
@@ -1022,14 +1026,14 @@ Another property's price.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within its list | `"example-comparable"` |
-| `title` | text |  |  | `"Nearby house"` |
+| `title` | text | yes |  | `"Nearby house"` |
 | `askingPrice` | a number |  | rupees | `5000000` |
 | `soldPrice` | a number |  | rupees | `4800000` |
 | `areaSqFt` | a number |  |  | `1000` |
-| `areaBasis` | text |  |  | `"Not confirmed"` |
-| `sourceURL` | text |  |  | `"https://example.com/listing"` |
-| `checkedAt` | text |  |  | `"2027-01-15"` |
-| `caveats` | text |  |  | `""` |
+| `areaBasis` | text | yes |  | `"Not confirmed"` |
+| `sourceURL` | text | yes |  | `"https://example.com/listing"` |
+| `checkedAt` | text | yes |  | `"2027-01-15"` |
+| `caveats` | text | yes |  | `""` |
 
 ## PropertyValuationInputs
 
@@ -1043,8 +1047,8 @@ The figures of a cost estimate.
 | `replacementRatePerSqFt` | a number |  |  | `1800` |
 | `depreciationPercent` | a number |  |  | `5` |
 | `furnitureResidual` | a number |  |  | `10000` |
-| `sourceNote` | text |  |  | `""` |
-| `asOf` | text |  |  | `"2027-01-15"` |
+| `sourceNote` | text | yes |  | `""` |
+| `asOf` | text | yes |  | `"2027-01-15"` |
 
 ## HomeStatus
 
@@ -1053,13 +1057,13 @@ Where the purchase stands.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `asOf` | a date written YYYY-MM-DD | yes | the day this was true | `"2027-01-15"` |
-| `headline` | text |  | one line at the top of Home | `"Loan sanctioned, registration next"` |
-| `phases` | list of [`HomePhase`](#homephase) |  | the steps of the purchase, in order |  |
-| `ownership` | list of [`HomeFact`](#homefact) |  | facts about who owns what |  |
-| `documents` | list of [`HomeDocument`](#homedocument) |  |  |  |
+| `headline` | text | yes | one line at the top of Home | `"Loan sanctioned, registration next"` |
+| `phases` | list of [`HomePhase`](#homephase) | yes | the steps of the purchase, in order |  |
+| `ownership` | list of [`HomeFact`](#homefact) | yes | facts about who owns what |  |
+| `documents` | list of [`HomeDocument`](#homedocument) | yes |  |  |
 | `loan` | object: [`HomeLoanStatus`](#homeloanstatus) |  |  |  |
 | `construction` | object: [`HomeConstruction`](#homeconstruction) |  |  |  |
-| `questions` | list of [`HomeQuestion`](#homequestion) |  | things still to settle |  |
+| `questions` | list of [`HomeQuestion`](#homequestion) | yes | things still to settle |  |
 
 ## HomePhase
 
@@ -1068,10 +1072,10 @@ One step.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `phases` | `"example-phase"` |
-| `title` | text |  |  | `"Loan sanction"` |
-| `status` | one of "Done", "In progress", "Upcoming" |  | "Upcoming" when absent | `"Done"` |
+| `title` | text | yes |  | `"Loan sanction"` |
+| `status` | one of "Done", "In progress", "Upcoming" | yes | "Upcoming" when absent | `"Done"` |
 | `date` | a date written YYYY-MM-DD |  | when it finished, or is due | `"2027-01-15"` |
-| `summary` | text |  |  | `""` |
+| `summary` | text | yes |  | `""` |
 
 ## HomeFact
 
@@ -1080,10 +1084,10 @@ One stated fact.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `ownership` | `"example-fact"` |
-| `label` | text |  |  | `"Owner"` |
-| `value` | text |  |  | `"You"` |
-| `source` | text |  |  | `"Sale deed"` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
+| `label` | text | yes |  | `"Owner"` |
+| `value` | text | yes |  | `"You"` |
+| `source` | text | yes |  | `"Sale deed"` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
 
 ## HomeDocument
 
@@ -1092,12 +1096,12 @@ One paper of the purchase.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `documents` | `"example-document"` |
-| `title` | text |  |  | `"Sale agreement"` |
-| `kind` | one of "deed", "mortgage", "loan", "agreement", "report", "receipt", "other" |  | "other" when absent | `"agreement"` |
+| `title` | text | yes |  | `"Sale agreement"` |
+| `kind` | one of "deed", "mortgage", "loan", "agreement", "report", "receipt", "other" | yes | "other" when absent | `"agreement"` |
 | `reference` | text |  | its number | `"REF-1"` |
 | `date` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
-| `location` | text |  | where you keep it | `"Filing cabinet"` |
-| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" |  | how sure the figure is | `"Reported"` |
+| `location` | text | yes | where you keep it | `"Filing cabinet"` |
+| `status` | one of "Document verified", "Provider snapshot", "Reported", "Scenario", "Pending" | yes | how sure the figure is | `"Reported"` |
 | `note` | text |  |  | `""` |
 | `bundledFile` | a plain file name ending .pdf, .mp4, .mov or .m4v, at most 120 characters, with no folder and no leading dot |  | a copy in the profile's documents/ or media/ | `"Sample sale agreement.pdf"` |
 
@@ -1107,12 +1111,12 @@ The home loan as sanctioned.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `lender` | text |  |  | `"Sample Bank"` |
-| `scheme` | text |  |  | `"Home loan"` |
+| `lender` | text | yes |  | `"Sample Bank"` |
+| `scheme` | text | yes |  | `"Home loan"` |
 | `sanctionedOn` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `sanctionedAmount` | a number, 0 or more | yes | rupees | `3000000` |
 | `annualRate` | a number, from 0 to 100 | yes | the sanction's rate, percent per year; later rates go in `rateChanges` | `9` |
-| `rateBasis` | text |  | how the rate is set | `"Floating"` |
+| `rateBasis` | text | yes | how the rate is set | `"Floating"` |
 | `tenureMonths` | a whole number, 1 or more | yes | months | `180` |
 | `tenureWorkedOut` | true or false |  | written by the app | `false` |
 | `moratoriumMonths` | a whole number, 0 or more | yes | months before the first EMI is due | `0` |
@@ -1121,8 +1125,8 @@ The home loan as sanctioned.
 | `apr` | a number, from 0 to 100 |  | percent per year | `8.5` |
 | `sanctionValidUntil` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `prepaymentNote` | text |  |  | `""` |
-| `draws` | list of [`HomeDraw`](#homedraw) |  | when the bank releases the loan |  |
-| `drawRequirements` | list; each is text |  | what the bank wants before each release | `["Example"]` |
+| `draws` | list of [`HomeDraw`](#homedraw) | yes | when the bank releases the loan |  |
+| `drawRequirements` | list; each is text | yes | what the bank wants before each release | `["Example"]` |
 | `account` | object: [`HomeLoanAccount`](#homeloanaccount) |  | the loan account statement's figures |  |
 | `rateChanges` | list of [`HomeLoanRateChange`](#homeloanratechange) |  | earliest first |  |
 | `rateCheckedOn` | a date written YYYY-MM-DD |  | when you last checked the rate | `"2027-01-15"` |
@@ -1137,7 +1141,7 @@ One release of the loan.
 | `id` | text, not empty | yes | unique within `draws` | `"example-draw"` |
 | `plannedDate` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `amount` | a number, 0 or more | yes | rupees | `1000000` |
-| `status` | one of "drawn", "planned", "unconfirmed" |  | "planned" when absent | `"planned"` |
+| `status` | one of "drawn", "planned", "unconfirmed" | yes | "planned" when absent | `"planned"` |
 | `drawnOn` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `note` | text |  |  | `""` |
 
@@ -1150,7 +1154,7 @@ The loan account on a statement's date.
 | `asOf` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `outstanding` | a number, 0 or more | yes | rupees | `1000000` |
 | `source` | text |  |  | `""` |
-| `interest` | list of [`HomeLoanInterestEntry`](#homeloaninterestentry) |  |  |  |
+| `interest` | list of [`HomeLoanInterestEntry`](#homeloaninterestentry) | yes |  |  |
 | `payments` | list of [`HomeLoanPayment`](#homeloanpayment) |  |  |  |
 | `accountLast4` | text |  |  | `"1234"` |
 | `statementTo` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
@@ -1207,14 +1211,14 @@ The building agreement.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
-| `builder` | text |  |  | `"Sample Builders"` |
+| `builder` | text | yes |  | `"Sample Builders"` |
 | `agreementDate` | a date written YYYY-MM-DD | yes |  | `"2027-01-15"` |
 | `contractAmount` | a number, 0 or more | yes | rupees | `2000000` |
-| `durationNote` | text |  |  | `"12 months"` |
+| `durationNote` | text | yes |  | `"12 months"` |
 | `targetDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
-| `signedByAllParties` | true or false |  |  | `false` |
-| `stages` | list of [`ConstructionStage`](#constructionstage) |  |  |  |
-| `paymentIDs` | list; each is text |  | ids of `payments` | `["example-payment"]` |
+| `signedByAllParties` | true or false | yes |  | `false` |
+| `stages` | list of [`ConstructionStage`](#constructionstage) | yes |  |  |
+| `paymentIDs` | list; each is text | yes | ids of `payments` | `["example-payment"]` |
 | `lastProgress` | text |  |  | `""` |
 | `lastProgressDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 
@@ -1225,10 +1229,10 @@ One stage of payment.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `stages` | `"example-stage"` |
-| `title` | text |  |  | `"Plinth"` |
+| `title` | text | yes |  | `"Plinth"` |
 | `amount` | a number, 0 or more | yes | rupees | `500000` |
-| `condition` | text |  | what must be true before paying | `""` |
-| `status` | one of "notStarted", "inProgress", "complete" |  | "notStarted" when absent | `"notStarted"` |
+| `condition` | text | yes | what must be true before paying | `""` |
+| `status` | one of "notStarted", "inProgress", "complete" | yes | "notStarted" when absent | `"notStarted"` |
 | `note` | text |  |  | `""` |
 
 ## HomeQuestion
@@ -1238,10 +1242,10 @@ One thing to settle.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `questions` | `"example-question"` |
-| `title` | text |  |  | `"Ask about parking"` |
-| `detail` | text |  |  | `""` |
+| `title` | text | yes |  | `"Ask about parking"` |
+| `detail` | text | yes |  | `""` |
 | `dueDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
-| `resolved` | true or false |  |  | `false` |
+| `resolved` | true or false | yes |  | `false` |
 | `drawID` | text |  | the `id` of the draw it is about | `"example-draw"` |
 
 ## HubConnections
@@ -1346,8 +1350,8 @@ One update group (also the whole of a plan/updates/ file).
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | a phone applies an id once | `"example-update"` |
-| `summary` | text |  | shown before applying | `"Example"` |
-| `ops` | list of [`PlanPatchOp`](#planpatchop) |  | every `test` must match, or nothing changes |  |
+| `summary` | text | yes | shown before applying | `"Example"` |
+| `ops` | list of [`PlanPatchOp`](#planpatchop) | yes | every `test` must match, or nothing changes |  |
 
 ## PlanPatchOp
 
@@ -1366,5 +1370,5 @@ A group this phone has decided; written by the app.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | yours to choose; keep it the same once a phone has the plan | `"example-applied"` |
-| `result` | one of "applied", "skipped" |  | "skipped" when absent | `"applied"` |
-| `date` | text |  |  | `"2027-02-01"` |
+| `result` | one of "applied", "skipped" | yes | "skipped" when absent | `"applied"` |
+| `date` | text | yes |  | `"2027-02-01"` |
