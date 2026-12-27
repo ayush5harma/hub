@@ -702,8 +702,10 @@ public enum HubAssistantValidator {
             default: return false
             }
         }
-        // Hangul fillers and the blank Braille pattern draw nothing, though Unicode calls them letters and symbols.
-        let blank: Set<Unicode.Scalar> = ["\u{115F}", "\u{1160}", "\u{3164}", "\u{FFA0}", "\u{2800}"]
+        // Hangul fillers and the blank Braille pattern draw nothing, though Unicode calls them letters and symbols;
+        // nor do the combining grapheme joiner and the two Khmer inherent vowels, which Unicode calls marks.
+        let blank: Set<Unicode.Scalar> = ["\u{115F}", "\u{1160}", "\u{3164}", "\u{FFA0}", "\u{2800}",
+                                          "\u{034F}", "\u{17B4}", "\u{17B5}"]
         for (index, scalar) in scalars.enumerated() {
             if scalar == "\u{200C}" || scalar == "\u{200D}" {
                 if indic(index - 1), indic(index + 1) { cleaned.append(scalar) }

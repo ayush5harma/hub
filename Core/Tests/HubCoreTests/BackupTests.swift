@@ -352,7 +352,10 @@ final class BackupTests: XCTestCase {
     func testABackupHoldingAnAbsurdAmountIsRefusedAndNothingChanges() throws {
         let data = "Library/Application Support/\(BackupInventory.dataFolderName)"
         for (file, text) in [("plan.json", #"{"homeStatus":{"loan":{"account":{"interest":[{"amount":1e300}]}}}}"#),
-                             ("cards.json", #"{"transactions":[{"amountINR":-1e13}]}"#)] {
+                             ("cards.json", #"{"transactions":[{"amountINR":-1e13}]}"#),
+                             // Too large for a Double: JSONDecoder refuses the file, JSONSerialization reads it as an
+                             // infinity and then raises an exception Swift cannot catch when asked to write it back.
+                             ("plan.json", #"{"ledger":{"shareAgenda":true},"homeStatus":{"loan":{"principal":-1e999}}}"#)] {
             try phone.fill("a")
             try phone.write("\(data)/\(file)", Data(text.utf8))
             let url = try phone.backUp(password: nil)
