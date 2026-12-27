@@ -216,7 +216,9 @@ final class RCMSStatusPageTests: XCTestCase {
 
     /// Reading is a forward scan: a page of unclosed tags costs one pass, not one pass per tag.
     /// Measured before the scan: the lazy-regex reader had not finished them after 90 s.
-    func testHostilePagesParseInWellUnderASecond() {
+    /// The limit is 10 s, not 1: one pass took 1.09 s on GitHub's shared runner on 2026-12-27 and
+    /// about as long on a Mac at a load average over 100, and the slow reader is nine times beyond it.
+    func testHostilePagesParseInOnePass() {
         let pages: [(String, String)] = [
             ("unclosed rows", "<table id=\"gvdtl\">" + String(repeating: "<tr><td>x", count: 50_000)),
             ("unclosed cells", "<table id=\"gvdtl\"><tr>" + String(repeating: "<td>", count: 50_000) + "</tr></table>"),
@@ -233,7 +235,7 @@ final class RCMSStatusPageTests: XCTestCase {
             _ = try? RCMSStatusPage.hiddenFields(in: html)
             _ = try? RCMSStatusPage.summary(in: html)
             _ = try? RCMSStatusPage.detail(in: html)
-            XCTAssertLessThan(Date().timeIntervalSince(start), 1, name)
+            XCTAssertLessThan(Date().timeIntervalSince(start), 10, name)
         }
     }
 
