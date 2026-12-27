@@ -145,6 +145,26 @@ final class ResumeFlowTests: XCTestCase {
         XCTAssertTrue(log.waitForExistence(timeout: 10), "The log is behind the disclosure")
     }
 
+    @MainActor func testAHubThatDoesNotBuildPDFsStillUpdatesTheSource() {
+        let app = openPage(["-HubResumeStub", "-HubResumeStubNoPDF"])
+        XCTAssertTrue(app.reveal(element(app, "resume.noBuilds")), "The page says why Rebuild PDF is not offered")
+        element(app, "resume.files").tap()
+        XCTAssertTrue(element(app, "resume.files.bringIn").waitForExistence(timeout: 10))
+        XCTAssertFalse(element(app, "resume.files.rebuild").exists, "Rebuild PDF is not offered")
+        // A tap outside closes the menu.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.9)).tap()
+        XCTAssertTrue(element(app, "resume.files.bringIn").waitForNonExistence(timeout: 10))
+
+        open(app, "resume.update")
+        send(app)
+        XCTAssertTrue(app.reveal(element(app, "resume.update.noPDF")), "The sheet says the preview was not refreshed")
+        XCTAssertFalse(element(app, "resume.update.preview").exists)
+        XCTAssertFalse(element(app, "resume.update.error").exists, "No PDF is not a failure")
+        open(app, "resume.update.keepMain")
+        XCTAssertTrue(element(app, "resume.status").waitForExistence(timeout: 15))
+        assertShows(element(app, "resume.status"), "LaTeX source only, no PDF")
+    }
+
     @MainActor func testTheLargestTextSizeKeepsEveryActionReachable() {
         let app = openPage(["-HubResumeStub", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         let width = app.windows.firstMatch.frame.width

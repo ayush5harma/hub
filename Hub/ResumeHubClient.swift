@@ -56,12 +56,19 @@ enum ResumeHub {
         static let notConnected = Problem(message: "Your hub is not connected, so nothing was sent.", opensSettings: true)
         static let cannotBuild = Problem(message: "This hub cannot build PDFs yet. Update the hub, then try again.",
                                          opensSettings: true)
+        /// A hub that rewrites but does not compile: nothing to update, so no settings link.
+        static let noPDFBuilds = Problem(message: "Your hub does not build PDFs, so nothing was built. Build it on your computer, "
+                                         + "then bring in the PDF together with its .tex.")
     }
 
     /// The hub for a job of `type`, after checking that it can run it now.
     @MainActor static func ready(for type: String, hub: @MainActor () throws -> (any ResumeHubbing)?) async throws -> any ResumeHubbing {
         guard let client = try hub() else { throw Problem.notConnected }
-        guard try await client.resumeTypes().contains(type) else { throw Problem.cannotBuild }
+        let types = try await client.resumeTypes()
+        // Since 27 Dec 2026 a hub leaves resume-compile out while its PDF builds are off, and still updates.
+        guard types.contains(type) else {
+            throw type == "resume-compile" && types.contains("resume-update") ? Problem.noPDFBuilds : Problem.cannotBuild
+        }
         return client
     }
 

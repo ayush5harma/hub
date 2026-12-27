@@ -451,6 +451,30 @@ import HubCore
         XCTAssertEqual(store.library, before)
     }
 
+    func testNoCompileIsStartedOnAHubThatDoesNotBuildPDFs() async throws {
+        hub.buildsPDF = false
+        let store = filled()
+        XCTAssertFalse(store.lacksPDFBuilds, "not known before the hub was asked")
+        await store.checkHub()
+        XCTAssertTrue(store.lacksPDFBuilds)
+
+        var done = await store.rebuild()
+        XCTAssertFalse(done)
+        XCTAssertEqual(store.problem, .noPDFBuilds)
+        done = await store.bringIn([try file("new.tex", Data("alone".utf8))])
+        XCTAssertFalse(done)
+        XCTAssertEqual(store.problem, .noPDFBuilds)
+        XCTAssertEqual(hub.compiles.count, 0)
+
+        hub.buildsPDF = true
+        await store.checkHub()
+        XCTAssertFalse(store.lacksPDFBuilds)
+
+        let unconnected = ResumeStore(directory: folder, seed: ResumeSeed(), hub: { nil }, openLeadIDs: { [] })
+        await unconnected.checkHub()
+        XCTAssertFalse(unconnected.lacksPDFBuilds, "with no hub the existing connection message says what is wrong")
+    }
+
     func testTheNewRefusalsReadAsPlainSentencesWithNoServerText() {
         let unapproved = "Your hub has not approved this résumé's layout for building a PDF. Its operator approves it once with the hub's tex-approve tool."
         let link = "The change added a link that was not in your résumé, so it was not kept."
