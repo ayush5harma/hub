@@ -71,7 +71,8 @@ A **hub** is a small server you run yourself, which asks Claude to read text and
 web pages for the app. It is a separate project:
 [claude-for-safari](https://github.com/ayush5harma/claude-for-safari), folder
 `bridge/`. There is no shared or hosted hub, and running one needs your own
-server and your own Claude access. **Hub is meant to be useful without it.**
+server and your own Claude access, both of which can cost money. **Hub works
+without it.** [Setting up a hub](docs/hub-server.md) has the steps.
 
 | On the phone alone | Needs your own hub |
 | --- | --- |
@@ -89,37 +90,51 @@ and the two government portals above.
 
 ## Install
 
-Hub needs **iOS 27** on an iPhone or iPad. It is not on the App Store.
+Hub needs **iOS 27** on an iPhone or iPad. It is not on the App Store, so every
+way below ends with an app signed by **your** Apple account:
 
-There are three ways. Whichever you pick, keep a backup
-(**Settings > Backup & restore**): a re-installed or re-signed copy can start
-empty.
+- A free Apple account works; the signature lasts **seven days**, after which you
+  sign and install again.
+- A paid Apple Developer Program membership (99 USD a year) signs for a year.
+
+Whichever way you pick, keep a backup (**Settings > Backup & restore**): a
+re-installed or re-signed copy can start empty.
+
+| Way | You need | Widget | Your own data built in |
+| --- | --- | --- | --- |
+| [Sideload the release IPA](#1-sideload-the-release-ipa) | A Mac or Windows computer, a cable | No | No (import it on the phone) |
+| [Build from source](#2-build-from-source) | A Mac with Xcode 27 | With a team | Optional |
+| [Eider](#3-with-eider) | Your own `.p12` certificate and provisioning profile | No | No |
 
 ### 1. Sideload the release IPA
 
-Download the `.ipa` from the
+Download `Hub-<version>.ipa` from the
 [latest release](https://github.com/ayush5harma/hub/releases/latest). It is
-**unsigned**: sign it with your own certificate and install it with the
-sideloading tool you use. With a free Apple account the signature lasts seven
-days, after which you sign it again. This build has **no Home Screen widget**.
+**unsigned**, so iOS will not install it as it is. A sideloading tool signs it
+with your account. These steps use
+[Sideloadly](https://sideloadly.io) (macOS or Windows); they come from the
+tool's and Apple's own pages and **have not been run with Hub by this project**.
 
-### 2. With Eider
+1. Install Sideloadly. On Windows it needs iTunes and iCloud from Apple's
+   website, not the Microsoft Store versions.
+2. Connect the iPhone by cable and tap **Trust** on the phone.
+3. Drag the `.ipa` into Sideloadly, enter your Apple account and press **Start**.
+4. On the phone: **Settings > General > VPN & Device Management**, and trust the
+   developer profile that carries your account.
+5. **Settings > Privacy & Security > Developer Mode**, switch it on, restart,
+   and confirm
+   ([Apple's instructions](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)).
+6. With a free account, repeat step 3 before the seven days end (Sideloadly can
+   refresh it for you while the computer is reachable).
 
-[Eider](https://github.com/ayush5harma/eider), by the same author, installs apps
-from sources. Add Hub's source:
+[AltStore Classic](https://faq.altstore.io) is another such tool: its AltServer
+runs on the computer, the AltStore app on the phone installs the `.ipa`, and a
+free account is limited to three sideloaded apps.
 
-```
-https://ayush5harma.github.io/hub/apps.json
-```
+### 2. Build from source
 
-or open `eider://source/https://ayush5harma.github.io/hub/apps.json`. Eider for
-iOS signs the app with your own certificate and installs it on the phone. Eider
-on an Apple silicon Mac installs it as a Mac app; Hub has not been tested that
-way.
-
-### 3. Build from source
-
-You need a Mac with Xcode 27.
+You need a Mac that runs Xcode 27, and your Apple account added under
+**Xcode > Settings > Accounts**.
 
 ```sh
 git clone https://github.com/ayush5harma/hub.git
@@ -135,13 +150,22 @@ Apple team id and a bundle id of yours:
 { "team": "YOURTEAMID", "bundleId": "com.example.myhub" }
 ```
 
+The team id is the 10-character code on your Apple Developer account's
+Membership page; with a free account it is the "Organizational Unit" of your
+"Apple Development" certificate in Keychain Access.
+
 ```sh
 python3 scripts/generate_project.py
 open Hub-local.xcodeproj
 ```
 
+In Xcode choose the `Hub` scheme and your phone, then **Run**. The first time,
+switch on Developer Mode on the phone and trust your developer profile (steps 4
+and 5 above).
+
 `Hub.local.json` and the generated `-local` project are ignored by git. A build
-with a team includes the widget. Every other setting is in
+with a team includes the widget. A build of your own looks for no updates unless
+you name a repository ([Updates](#updates)). Every other setting is in
 [`template/profile/build.json`](template/profile/build.json).
 
 With a [profile folder](template/profile) that holds a `build.json`, you can
@@ -152,15 +176,58 @@ python3 scripts/generate_project.py --profile ~/HubProfile   # the same -local p
 scripts/release_personal.sh --profile ~/HubProfile           # or build, sign and keep the signed app
 ```
 
+The second needs signing files:
+[what each one is and where it comes from](template/profile/README.md#signing-for-release_personalsh).
+
 To make the unsigned IPA of the first way yourself, run `scripts/build-ipa.sh`.
 It writes `build/release/Hub-<version>.ipa`.
+
+### 3. With Eider
+
+[Eider](https://github.com/ayush5harma/eider), by the same author, is an app that
+installs other apps from "sources", which are lists of releases. It is the
+harder way: Eider for iOS is itself an unsigned IPA that you have to sign and
+install first, and signing on the phone needs your `.p12` certificate, its
+password and a `.mobileprovision`, plus either a manifest server on another
+computer or a pairing file. Read
+[Eider's iOS guide](https://github.com/ayush5harma/eider/blob/main/docs/IOS.md)
+first; it says which parts have not been run on a device. Then add Hub's source:
+
+```
+https://ayush5harma.github.io/hub/apps.json
+```
+
+or open `eider://source/https://ayush5harma.github.io/hub/apps.json`. Eider on an
+Apple silicon Mac (`brew install --cask ayush5harma/eider/eider`, after
+`brew tap ayush5harma/eider https://github.com/ayush5harma/eider`) installs it as
+a Mac app; Hub has not been tested that way.
+
+## Updates
+
+The published IPA asks GitHub for this repository's releases once a day (again
+after an hour if that failed) and offers a newer one, unless you switch that off
+under **Settings > Updates**. Nothing about you is sent.
+
+A build you make from a profile or `Hub.local.json` asks **nobody** and shows no
+update settings. To have it follow releases, name a repository in `build.json`
+(or `Hub.local.json`):
+
+```json
+{ "updateRepository": "owner/name" }
+```
+
+A fork that publishes its own releases also has the published repository and
+bundle id written in `scripts/hub_identity.py` (`PUBLIC_UPDATE_REPOSITORY`,
+`PUBLIC_BUNDLE_ID`), `scripts/build-ipa.sh` (`PUBLIC`), `scripts/own-source.py`
+(`BUNDLE_ID`, `RELEASES`) and `site/`.
 
 ## Start
 
 On first launch Hub asks what you want:
 
-- **Start fresh:** an empty app. Pick which of Home, Money and Health you want
-  to keep here, then follow the "Set up" rows.
+- **Start fresh:** an empty app. Pick which of Home, Finance and Health you want
+  to keep here (change it later under **Settings > Areas**), then follow the
+  "Set up" rows.
 - **Look around with sample data:** an invented household, never saved as yours.
 - **Restore:** a backup saved earlier, or a profile folder.
 
@@ -184,16 +251,25 @@ hold the Home Screen, **Edit > Add Widget**, search for Hub.
   `python3 scripts/hub_profile.py init <folder>`; see
   [template/profile](template/profile). Keep it out of any git repository.
 
-Hub asks GitHub for its list of releases once a day (again after an hour if that
-failed), to tell you about a newer version, unless you switch that off under
-**Settings > Updates**. Nothing about you is sent.
+A published build also asks GitHub for new releases ([Updates](#updates)).
 
 [PRIVACY.md](PRIVACY.md) lists every place data can go, and how to keep it from
 going there.
 
-## Not done yet
+## Known limits
 
-- One country, one currency, one tax year and regime.
+- **The tax estimate knows one year: India's 2026-27, new regime.** From 1 April
+  2027 Hub keeps your papers and figures but estimates nothing until a table for
+  the new year is added.
+- **Rupees only.** The currency is written into the code and the field names.
+- **Nothing exports your data as a profile folder.** A profile goes into the app;
+  what you change on the phone comes out only as a backup file, or as the plan
+  alone with **Share Plan**.
+
+[docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
+changing it takes.
+
+## Not done yet
 - No widget in the sideloaded build, no App Store or TestFlight build.
 - English only.
 - No app lock: anyone holding your unlocked phone can read Hub, and the app

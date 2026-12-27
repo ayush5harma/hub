@@ -10,8 +10,10 @@ Every part is optional. Hub ignores anything it does not know.
     python3 scripts/hub_profile.py init ~/HubProfile     # writes this template into an empty folder
     python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
 
-`check` prints file names and counts only, never what a file holds. No Mac? Copy the folder's layout by hand
-in the Files app; the app checks it again before it imports anything.
+`check` prints file names, counts and the paths of wrong fields, never what a field holds. It applies the app's
+own rules to the plan, so a plan it passes is one the app loads; every field is in
+[docs/PLAN-FORMAT.md](https://github.com/ayush5harma/hub/blob/main/docs/PLAN-FORMAT.md). No Mac? Copy the
+folder's layout by hand in the Files app; the app checks it again before it imports anything.
 
 ## On the phone
 
@@ -33,7 +35,49 @@ from `plan/updates/`. Its checks must match what is on the phone, or nothing cha
     python3 scripts/generate_project.py --profile ~/HubProfile    # your bundle id, team and data
     scripts/release_personal.sh --profile ~/HubProfile            # build, sign, keep the signed app
 
-Both need `build.json`.
+Both need `build.json`. Its `updateRepository` is empty: your copy offers no updates unless you name a GitHub
+repository there.
+
+### Rebuilding after you edit the plan
+
+**A phone that already holds a plan keeps it.** The `plan/PersonalPlan.json` built into the app only starts a
+first install; a rebuild with an edited file changes nothing the phone shows (it can only add a whole section
+the saved plan does not have at all). There are two ways to move a change to the phone:
+
+- **Import the profile folder again** (above). The folder's plan replaces the phone's, so anything you changed
+  on the phone since is only in the copy Hub keeps.
+- **Send the change as a plan update**, one file in `plan/updates/`, and use **Apply a plan update**. The rest
+  of the phone's plan is left alone.
+
+Worked example: you booked the registration. Write `plan/updates/2027-02-01-registration-booked.json`:
+
+    {
+      "id": "2027-02-01-registration-booked",
+      "summary": "Registration is booked: a new headline for the house and one to-do.",
+      "ops": [
+        { "op": "test", "path": "/homeStatus/headline", "value": "Loan sanctioned, registration next" },
+        { "op": "replace", "path": "/homeStatus/headline", "value": "Registration booked for 12 February" },
+        { "op": "add", "path": "/tasks/-", "value": {
+          "id": "sample-registration", "stage": "Registration", "title": "Go to the registration",
+          "detail": "Carry identity papers and the agreement.", "required": true, "complete": false,
+          "dueDate": "2027-02-12", "notes": "" } }
+      ]
+    }
+
+Then check it before you send or build it:
+
+    python3 scripts/hub_profile.py check ~/HubProfile
+
+For each update `check` applies it to your `PersonalPlan.json` and says which of these it is:
+
+- `applies to plan/PersonalPlan.json`: the change is not in your plan file yet, so a first install would start
+  without it. After the phone has applied it, make the same change in `PersonalPlan.json` if you want the file
+  to stay the whole picture.
+- `would be skipped against plan/PersonalPlan.json`: a `test` does not match the file. That is expected once
+  the file holds the change; otherwise fix the test value.
+- an `error`: applying it would leave a plan the app refuses.
+
+The phone's plan, not the file, decides: every `test` is checked against what is on the phone.
 
 ## What is where
 
@@ -50,7 +94,7 @@ Both need `build.json`.
 | `resume/name.txt` | one line: the name the PDF is shared under |
 | `hub/connection.json` | `{"address": "https://...", "sheetAddress": "https://script.google.com/macros/s/.../exec"}` |
 | `build.json` | Mac builds only: bundle id, team, signing identity and profiles, device |
-| `signing/` | provisioning profiles and entitlement files that `build.json` names (no private keys) |
+| `signing/` | provisioning profiles and entitlement files that `build.json` names (no private keys); two sample entitlement files |
 | `public-tree.json` | words that identify you, for the check run before publishing a copy of the source |
 | `backups/` | a good place to save Hub's own backups from the phone |
 
@@ -58,18 +102,37 @@ The app never reads `build.json`, `signing/`, `public-tree.json` or `backups/`.
 
 ### A plan update
 
-    {
-      "id": "2027-02-01-registration-booked",
-      "summary": "What this changes, in one sentence.",
-      "ops": [
-        { "op": "test", "path": "/homeStatus/headline", "value": "Loan sanctioned, registration next" },
-        { "op": "replace", "path": "/homeStatus/headline", "value": "Registration booked for 12 February" }
-      ]
-    }
+`id`, `summary` and `ops`. `ops` are `test`, `replace`, `add` and `remove`, with JSON Pointer paths into the plan
+(the JSON Patch idea, RFC 6902; `-` adds at the end of a list). Every `test` must match or nothing changes, so
+put one on what you are about to overwrite. A phone applies an `id` once. The example is
+[above](#rebuilding-after-you-edit-the-plan).
 
-`ops` are `test`, `replace`, `add` and `remove`, with JSON Pointer paths into the plan (the JSON Patch idea,
-RFC 6902). Every `test` must match or nothing changes, so put one on what you are about to overwrite. A phone
-applies an `id` once.
+## Signing, for `release_personal.sh`
+
+Xcode signs a build you run from `Hub-local.xcodeproj` itself and needs none of this. The release script signs
+with `codesign`, so `build.json` names these:
+
+| `build.json` | What it is | Where it comes from |
+| --- | --- | --- |
+| `signing.identity` | the certificate's name, such as `Apple Development: Example Person (ABCDE12345)` | your Keychain, after adding your Apple account in Xcode; `security find-identity -v -p codesigning` lists the names |
+| `signing.appProfile` | a provisioning profile for `bundleId` that lists your phone | a paid account: developer.apple.com > Certificates, Identifiers & Profiles. Otherwise the profile Xcode made when you last ran the app on the phone, in `~/Library/Developer/Xcode/UserData/Provisioning Profiles/` (seven days with a free account) |
+| `signing.widgetProfile` | the same for `widgetBundleId`; only with `widget: true` | as above |
+| `signing.appEntitlements` | what the app may do: its id, team and Keychain groups | copy `signing/app.entitlements.plist` and replace the invented team and ids |
+| `signing.widgetEntitlements` | the same for the widget | copy `signing/widget.entitlements.plist` |
+| `device.udid` | your phone, only used to print the install command | `xcrun devicectl list devices`, or Xcode > Window > Devices and Simulators |
+| `team` | your 10-character team id | the Membership page of your developer account; with a free account, the certificate's "Organizational Unit" |
+
+To see which ids and Keychain groups a profile allows:
+
+    security cms -D -i signing/app.mobileprovision
+
+Its `Entitlements` must cover what your entitlements file asks for. Then:
+
+    scripts/release_personal.sh --profile ~/HubProfile
+    xcrun devicectl device install app --device <udid> "<the signed app it names>"
+
+This signing route is the maintainer's; the sample entitlement files have not been signed against a real profile
+in this form.
 
 ## Rules
 

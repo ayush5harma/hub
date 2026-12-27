@@ -1,15 +1,53 @@
 # Hub ledger
 
-A Google Sheet ("Hub ledger", tabs Leads, Agenda, Inbox and Read me) that the owner and any assistant can edit
+A Google Sheet ("Hub ledger", tabs Leads, Agenda and Inbox) that the owner and any assistant can edit
 with their own Google access. The Hub app reads and writes it through `Code.gs`, a web app bound to the sheet.
 `Code.gs` is the contract between the two.
 
-## Deploy (owner, once)
+## Make the sheet (owner, once)
 
-1. Open the sheet, then Extensions > Apps Script.
+The sheet is yours, in your own Google Drive. Nothing here makes it for you.
+
+1. Open [sheets.new](https://sheets.new) and give the sheet a name, for example "Hub ledger".
+2. Make three tabs named exactly `Leads`, `Agenda` and `Inbox` (rename the first one, add two).
+3. In each tab, copy its line below and paste it into cell **A1**. The words are separated by tabs, so they
+   land in separate columns. If they land in one cell, use Data > Split text to columns.
+
+**Leads**
+
+```text
+Company	Role	Pay	Work mode	Location	Link	Where found	Found on	Status	Note	Next date	Updated on	Updated by
+```
+
+**Agenda**
+
+```text
+Date	Time	Area	Item	Status	Detail
+```
+
+**Inbox**
+
+```text
+Added on	Added by	Kind	Title	Date	Amount	Detail	Link	Status	Handled on
+```
+
+The script finds columns by these names, not by position, and answers "layout_changed" when a tab or a name is
+missing. A "Read me" tab of your own notes is optional; the script does not read it.
+
+What the columns take: **Work mode** is `remote`, `hybrid`, `office` or `unknown`; a lead's **Status** is `new`,
+`shortlisted`, `applied`, `interviewing`, `offer`, `rejected` or `skipped`; an inbox **Kind** is `task`, `bill`,
+`date` or `note`; dates are written `YYYY-MM-DD`.
+
+## Deploy the script (owner, once)
+
+1. In the sheet, open Extensions > Apps Script.
 2. Paste `Code.gs` over the editor's contents and save.
-3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone.
+3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. Google asks you to authorise your
+   own script the first time.
 4. Copy the URL ending in `/exec` and paste it into Hub: Finance > Job switch > Shared ledger > Connect.
+
+"Anyone" means anyone who has the URL can call the script, so treat the URL as private. Only the app holding the
+key can read or write rows.
 
 The first app to connect receives the key; Hub ledger > Reset connection in the sheet menu forgets it, which is
 needed before another phone can connect. After changing `Code.gs`, use Deploy > Manage deployments > Edit >
