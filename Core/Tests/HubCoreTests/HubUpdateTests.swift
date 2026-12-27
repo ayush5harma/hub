@@ -333,6 +333,20 @@ struct HubUpdateApplyTests {
         #expect(event(dated, "rm-premium")?.date == "2026-12-24")
     }
 
+    /// A re-dated line must go on standing for the to-do it covers, or the record's late row comes back.
+    @Test("An edit to a roadmap line keeps what it covers")
+    func editsKeepCovers() throws {
+        var plan = fixturePlan()
+        let covers = [RoadmapCover(kind: .tax, sourceID: "2026-27")]
+        let index = try #require(plan.financeWorkspace?.roadmap?.events.firstIndex { $0.id == "rm-premium" })
+        plan.financeWorkspace?.roadmap?.events[index].covers = covers
+        for action in [HubProposedAction(kind: "rescheduleRoadmapItem", due: "2027-01-12", itemID: "rm-premium"),
+                       HubProposedAction(kind: "setRoadmapAmount", itemID: "rm-premium", amountINR: 13_500),
+                       HubProposedAction(kind: "completeRoadmapItem", itemID: "rm-premium", doneOn: "2026-12-24")] {
+            #expect(event(try apply(action, plan: plan), "rm-premium")?.covers == covers)
+        }
+    }
+
     @Test("Reschedule and amount write only their own field")
     func rescheduleAndAmount() throws {
         let moved = try apply(HubProposedAction(kind: "rescheduleRoadmapItem", due: "2027-01-12", itemID: "rm-premium"))

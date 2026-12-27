@@ -127,6 +127,32 @@ public struct RoadmapAction: Codable, Equatable, Sendable {
     }
 }
 
+/// A record's to-do that a roadmap line stands for (RoadmapEvent.covers): a TodoRef as a saved plan spells it.
+/// `kind` stays the written word rather than OverdueKind, which has no fallback case: a kind a newer build
+/// writes, or a typo in a hand-written profile, must match nothing, not make the plan unreadable or be
+/// rewritten on the next save.
+public struct RoadmapCover: Codable, Equatable, Sendable {
+    /// An OverdueKind's raw value.
+    public var kind: String
+    public var sourceID: String
+
+    public init(kind: String, sourceID: String) {
+        self.kind = kind; self.sourceID = sourceID
+    }
+
+    public init(kind: OverdueKind, sourceID: String) {
+        self.init(kind: kind.rawValue, sourceID: sourceID)
+    }
+
+    private enum CodingKeys: String, CodingKey { case kind, sourceID }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decodeIfPresent(String.self, forKey: .kind) ?? ""
+        sourceID = try c.decodeIfPresent(String.self, forKey: .sourceID) ?? ""
+    }
+}
+
 public struct RoadmapEvent: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var date: String
@@ -140,17 +166,21 @@ public struct RoadmapEvent: Codable, Equatable, Identifiable, Sendable {
     public var note: String?
     public var remind: Bool
     public var action: RoadmapAction?
+    /// The to-dos this line is the owner's plan for. While it is open they are not listed on their own.
+    public var covers: [RoadmapCover]?
 
     public init(id: String, date: String, time: String? = nil, title: String, kind: RoadmapKind = .other,
                 direction: RoadmapDirection = .neutral, amount: Double? = nil, status: RoadmapStatus = .planned,
-                source: String? = nil, note: String? = nil, remind: Bool = false, action: RoadmapAction? = nil) {
+                source: String? = nil, note: String? = nil, remind: Bool = false, action: RoadmapAction? = nil,
+                covers: [RoadmapCover]? = nil) {
         self.id = id; self.date = date; self.time = time; self.title = title; self.kind = kind
         self.direction = direction; self.amount = amount; self.status = status
         self.source = source; self.note = note; self.remind = remind; self.action = action
+        self.covers = covers
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, date, time, title, kind, direction, amount, status, source, note, remind, action
+        case id, date, time, title, kind, direction, amount, status, source, note, remind, action, covers
     }
 
     public init(from decoder: Decoder) throws {
@@ -167,6 +197,7 @@ public struct RoadmapEvent: Codable, Equatable, Identifiable, Sendable {
         note = try c.decodeIfPresent(String.self, forKey: .note)
         remind = try c.decodeIfPresent(Bool.self, forKey: .remind) ?? false
         action = try c.decodeIfPresent(RoadmapAction.self, forKey: .action)
+        covers = try c.decodeIfPresent([RoadmapCover].self, forKey: .covers)
     }
 }
 

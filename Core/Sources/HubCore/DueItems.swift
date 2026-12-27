@@ -48,6 +48,14 @@ public struct TodoRef: Equatable, Hashable, Sendable {
     public init(kind: OverdueKind, sourceID: String) { self.kind = kind; self.sourceID = sourceID }
 }
 
+extension RoadmapCover {
+    /// nil for a kind this build does not know, and for a roadmap line: a line is the owner's own to-do, and two
+    /// naming each other would leave neither.
+    var ref: TodoRef? {
+        OverdueKind(rawValue: kind).flatMap { $0 == .roadmap ? nil : TodoRef(kind: $0, sourceID: sourceID) }
+    }
+}
+
 public struct OverdueItem: Identifiable, Hashable, Sendable {
     public let kind: OverdueKind
     public let sourceID: String
@@ -97,8 +105,8 @@ public enum Overdue {
     /// the live dates and ticks of linked reminders.
     public static func items(home: HomeStatus?, tasks: [JourneyTask], repairs: [SnagItem], roadmap: FinanceRoadmap?,
                              tax: TaxYearRecord?, health: HealthWorkspace?, today: String) -> [OverdueItem] {
-        sorted(merged(unmerged(home: home, tasks: tasks, repairs: repairs, roadmap: roadmap, tax: tax, health: health,
-                               today: today), home: home))
+        sorted(covered(merged(unmerged(home: home, tasks: tasks, repairs: repairs, roadmap: roadmap, tax: tax, health: health,
+                                       today: today), home: home), roadmap: roadmap).items)
     }
 
     static func unmerged(home: HomeStatus?, tasks: [JourneyTask], repairs: [SnagItem], roadmap: FinanceRoadmap?,
@@ -177,6 +185,30 @@ public enum Overdue {
             result.removeAll { $0.kind == .question && $0.sourceID == question.id }
         }
         return result
+    }
+
+    /// An open roadmap line that names a to-do (RoadmapEvent.covers) is the owner's plan for it, so their day
+    /// wins: the record's own rows go, late or coming, and the line, where it is listed, stands for them. On
+    /// 27 Dec 2026 a payment planned on the roadmap was listed twice, the record's copy red on its first day.
+    /// `lines` names the roadmap lines that took a row's place.
+    static func covered(_ items: [OverdueItem], roadmap: FinanceRoadmap?) -> (items: [OverdueItem], lines: Set<String>) {
+        var result = items
+        var lines = Set<String>()
+        for event in roadmap?.events ?? [] where event.status.isOpen {
+            for ref in (event.covers ?? []).compactMap(\.ref) {
+                let rows = result.filter { $0.kind == ref.kind && $0.sourceID == ref.sourceID }
+                guard let row = rows.first else { continue }
+                result.removeAll { $0.kind == ref.kind && $0.sourceID == ref.sourceID }
+                lines.insert(event.id)
+                guard let at = result.firstIndex(where: { $0.kind == .roadmap && $0.sourceID == event.id }) else { continue }
+                // One bill's figure stands in for a line with none; of two it would be neither's total.
+                let amount = result[at].amount == nil && event.covers?.count == 1 ? row.amount : nil
+                result[at] = result[at].covering(ref, amount: amount)
+                // A draw brings the question that was asking about it.
+                for also in row.merged { result[at] = result[at].covering(also) }
+            }
+        }
+        return (result, lines)
     }
 
     /// Oldest first, chores with no day last, and the kinds' declared order within a day.

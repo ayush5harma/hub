@@ -245,9 +245,9 @@ struct HubTodoDetailPage: View {
                     do { try store.setTaskComplete(item.sourceID, true) } catch { problem = error.localizedDescription }
                 }
             case .roadmap:
+                // Settles no record the line covers: one still owed or unanswered is listed again, to be recorded.
                 button(event?.direction == .outflow && event?.amount != nil ? "I paid it" : "Mark done") {
                     store.setRoadmapStatus(item.sourceID, .done)
-                    answerMerged()
                 }
             case .checkpoint:
                 button("Mark done") { HealthActions.toggleCheckpoint(item.sourceID, in: store) }
