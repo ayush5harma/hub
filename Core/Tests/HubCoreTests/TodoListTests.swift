@@ -244,3 +244,128 @@ struct TodoListMergeTests {
         #expect(list([.jobSwitch, .home]) == ["roadmap:m"])
     }
 }
+
+// A roadmap line can name the to-do it stands for (RoadmapEvent.covers).
+
+/// An unpaid month of interest and an advance tax instalment of 15 December, both late on 25 December.
+private let owing = loanHome(interest: [HomeLoanInterestEntry(id: "oct", appliedOn: "2026-10-31", amount: 500)])
+
+private func line(_ id: String, _ date: String, _ covers: [RoadmapCover], status: RoadmapStatus = .planned,
+                  amount: Double? = nil, direction: RoadmapDirection = .neutral) -> RoadmapEvent {
+    RoadmapEvent(id: id, date: date, title: "Sample \(id)", direction: direction, amount: amount, status: status,
+                 action: RoadmapAction(), covers: covers)
+}
+
+private func taxed(_ events: [RoadmapEvent]) -> FinanceWorkspace {
+    var money = finance(events)
+    let source = TaxSource(kind: .manual, importedOn: "2026-12-01")
+    money.taxYear = TaxYearRecord(year: "2026-27", salary: TaxSalary(taxableIncome: 2_400_000, taxForYear: 0, taxCutToDate: 0,
+                                                                     asOfMonth: "2026-11", source: source))
+    return money
+}
+
+private let interestCover = RoadmapCover(kind: .loanInterest, sourceID: "oct")
+private let taxCover = RoadmapCover(kind: .tax, sourceID: "2026-27")
+
+@Suite("The to-do list: a roadmap line that stands for a record's to-do")
+struct TodoListCoverTests {
+    @Test func theOwnersDayWinsOverTheRecordsLateOne() {
+        let money = taxed([line("interest", "2026-12-26", [interestCover]), line("tax", "2027-03-12", [taxCover])])
+        let week = items(home: owing, finance: money).filter { $0.kind != .loanRate }
+        #expect(week.map(\.id) == ["roadmap:interest"])
+        #expect(week.first?.merged == [TodoRef(kind: .loanInterest, sourceID: "oct")])
+        #expect(week.first?.amount == 500, "a line with no figure takes the one bill's")
+        #expect(TodoList.headline(week, today: today) == "1 thing due this week.")
+
+        let far = items(home: owing, finance: money, days: 90).filter { $0.kind != .loanRate }
+        #expect(far.map(\.id) == ["roadmap:interest", "roadmap:tax"])
+        #expect(far.map(\.date) == ["2026-12-26", "2027-03-12"])
+        #expect(far.last?.merged == [TodoRef(kind: .tax, sourceID: "2026-27")])
+        #expect(!far.contains { $0.isLate(on: today) })
+
+        // Home's overdue rule names neither.
+        let onHome = Overdue.items(home: owing, tasks: [], repairs: [], roadmap: money.roadmap, tax: money.taxYear,
+                                   health: nil, today: today)
+        #expect(onHome.isEmpty)
+    }
+
+    @Test func aLineDoneOrSkippedStandsForNothing() {
+        for status in [RoadmapStatus.done, .skipped] {
+            let money = taxed([line("interest", "2026-12-26", [interestCover], status: status),
+                               line("tax", "2027-03-12", [taxCover], status: status)])
+            let list = items(home: owing, finance: money).filter { $0.kind != .loanRate }
+            #expect(list.map(\.id) == ["loanInterest:oct", "tax:2026-27"], "still owed, so record the payment")
+            #expect(list.allSatisfy { $0.merged.isEmpty })
+        }
+    }
+
+    /// A closed tax line of the same month takes the bill with it when it names nothing; one that names it does not.
+    @Test func aClosedLineNamingTheTaxLeavesItOwed() {
+        var event = line("tax", "2026-12-15", [taxCover], status: .done, direction: .outflow)
+        event.kind = .tax
+        #expect(items(finance: taxed([event])).map(\.id) == ["tax:2026-27"])
+        event.covers = nil
+        #expect(items(finance: taxed([event])).isEmpty)
+    }
+
+    @Test func aCoveringLinePastItsDayIsLateInItsOwnRight() {
+        let list = items(home: owing, finance: finance([line("interest", "2026-12-20", [interestCover])]))
+            .filter { $0.kind != .loanRate }
+        #expect(list.map(\.id) == ["roadmap:interest"])
+        #expect(list.first?.isLate(on: today) == true)
+    }
+
+    @Test func whatIsStillComingIsCoveredToo() {
+        let home = loanHome(draws: [HomeDraw(id: "d1", plannedDate: "2026-12-30", amount: 10)],
+                            interest: [HomeLoanInterestEntry(id: "dec", appliedOn: "2026-12-31", amount: 500)])
+        let money = taxed([line("plan", "2027-03-01", [RoadmapCover(kind: .draw, sourceID: "d1"),
+                                                       RoadmapCover(kind: .loanInterest, sourceID: "dec")])])
+        let list = items(home: home, finance: money).filter { $0.kind != .loanRate }
+        #expect(list.map(\.id) == ["tax:2026-27"], "the draw and interest ahead wait for the line's day")
+        let far = items(home: home, finance: money, days: 90).filter { $0.kind != .loanRate }
+        #expect(far.map(\.id) == ["tax:2026-27", "roadmap:plan"])
+        #expect(far.last?.amount == nil, "one bill's figure would not be the figure for both")
+    }
+
+    @Test func anyKindCanBeCoveredAndADrawTakesItsQuestionAlong() {
+        let home = loanHome(draws: [HomeDraw(id: "d1", plannedDate: "2026-12-14", amount: 10, status: .unconfirmed)],
+                            questions: [HomeQuestion(id: "q", title: "Was the draw released?")])
+        var health = HealthWorkspace()
+        health.milestones = [HealthMilestone(id: "scan", title: "Sample scan", fixedDate: "2026-12-20")]
+        let money = finance([line("all", "2026-12-28", [RoadmapCover(kind: .draw, sourceID: "d1"),
+                                                        RoadmapCover(kind: .task, sourceID: "t"),
+                                                        RoadmapCover(kind: .checkpoint, sourceID: "scan")])])
+        let list = items(home: home, tasks: [task("t", due: "2026-12-20")], finance: money, health: health)
+            .filter { $0.kind != .loanRate }
+        #expect(list.map(\.id) == ["roadmap:all"])
+        #expect(Set(list.first?.merged ?? []) == [TodoRef(kind: .draw, sourceID: "d1"), TodoRef(kind: .question, sourceID: "q"),
+                                                  TodoRef(kind: .task, sourceID: "t"), TodoRef(kind: .checkpoint, sourceID: "scan")])
+    }
+
+    /// A card can have a passed bill and the next one listed under the same id.
+    @Test func aCoveredCardLosesEveryRowItHas() {
+        var money = finance([line("card", "2026-12-28", [RoadmapCover(kind: .cardDue, sourceID: "typed-c")])])
+        money.cards = [FinanceCard(id: "c", name: "Sample", outstanding: 100, dueDate: "2026-12-20")]
+        let list = items(finance: money)
+        #expect(list.map(\.id) == ["roadmap:card"])
+        #expect(list.first?.merged == [TodoRef(kind: .cardDue, sourceID: "typed-c")])
+    }
+
+    @Test func namingWhatIsNotThereChangesNothing() {
+        let stray = [RoadmapCover(kind: "sample", sourceID: "oct"), RoadmapCover(kind: .loanInterest, sourceID: "nov"),
+                     RoadmapCover(kind: .tax, sourceID: "2025-26"), RoadmapCover(kind: .roadmap, sourceID: "stray")]
+        let named = items(home: owing, finance: taxed([line("stray", "2026-12-26", stray)]))
+        var bare = line("stray", "2026-12-26", [])
+        bare.covers = nil
+        #expect(named == items(home: owing, finance: taxed([bare])))
+        #expect(listed(named) == ["loanInterest:oct", "tax:2026-27", "roadmap:stray"])
+    }
+
+    /// The month-and-amount match between a line and a month's interest must not drop a line that stands for something else.
+    @Test func aLineStandingForTheTaxIsNotFoldedIntoAMatchingInterest() {
+        let money = taxed([line("tax", "2026-10-31", [taxCover], amount: 500, direction: .outflow)])
+        let list = items(home: owing, finance: money).filter { $0.kind != .loanRate }
+        #expect(list.map(\.id) == ["loanInterest:oct", "roadmap:tax"])
+        #expect(list.last?.merged == [TodoRef(kind: .tax, sourceID: "2026-27")])
+    }
+}

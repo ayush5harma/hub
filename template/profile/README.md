@@ -71,6 +71,35 @@ The app never reads `build.json`, `signing/`, `public-tree.json` or `backups/`.
 RFC 6902). Every `test` must match or nothing changes, so put one on what you are about to overwrite. A phone
 applies an `id` once.
 
+### A money plan line that stands for a to-do
+
+Hub writes some to-dos itself, from your records: the advance tax instalment, a month's unpaid loan interest, a
+card bill. If your money plan has its own line for that payment, on the day you chose, name the to-do in the
+line's `covers` so it is not listed twice. In `financeWorkspace.roadmap.events`:
+
+    { "id": "sample-tax-balance", "date": "2027-03-12", "title": "Advance tax: pay the balance",
+      "direction": "outflow", "status": "planned", "action": {},
+      "covers": [ { "kind": "tax", "sourceID": "2026-27" } ] }
+
+While the line is `planned` or `toConfirm`, the named to-do is not listed on its own, late or coming; the line
+is listed like any other (give it an `action` to have it listed before its day). Once the line is `done` or `skipped`, the to-do comes back if the record still says it
+is owed, so record the payment there.
+
+| `kind` | `sourceID` |
+| --- | --- |
+| `tax` | the tax year, such as `2026-27` |
+| `loanInterest` | the `id` of the entry in `homeStatus.loan.account.interest` |
+| `cardDue` | the card's `id` in `cards/CardsPersonal.json` (`typed-` and the `id` for one in `financeWorkspace.cards`) |
+| `draw`, `question` | the `id` in `homeStatus.loan.draws` or `homeStatus.questions` |
+| `constructionTarget` | `target` |
+| `task`, `repair` | the `id` in `tasks` or `snags` |
+| `checkpoint` | the `id` in `healthWorkspace.milestones` |
+| `loanRate` | `rate` |
+| `held`, `jobStep` | the `id` in `financeWorkspace.heldMoney` or `financeWorkspace.jobSwitch.leads` |
+| `holdingsSort`, `holdingsStale` | `sort`, `old` |
+
+A name that matches nothing changes nothing. A line cannot cover another money plan line.
+
 ## Rules
 
 - **No secrets.** No token, password, key file or `.p12`. Those live in the Keychain of the phone or the Mac.

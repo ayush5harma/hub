@@ -26,9 +26,23 @@ final class RoadmapTodoTests: XCTestCase {
         let decoded = try JSONDecoder().decode(FinanceRoadmap.self, from: Data(saved.utf8))
         XCTAssertNil(decoded.events[0].action)
         XCTAssertNil(decoded.assumptions[0].title)
+        XCTAssertNil(decoded.events[0].covers)
         let written = String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self)
         XCTAssertFalse(written.contains("\"action\""), "an absent action is not written back as null")
         XCTAssertFalse(written.contains("\"title\":null"))
+        XCTAssertFalse(written.contains("\"covers\""), "an absent cover list adds no key")
+    }
+
+    func testCoversRoundTripAndAKindThisBuildDoesNotKnowIsKeptAsWritten() throws {
+        let saved = """
+        {"events":[{"id":"e1","date":"2027-03-12","title":"Example balance","covers":
+                     [{"kind":"tax","sourceID":"2026-27"},{"kind":"example","sourceID":"x"},{"kind":"loanInterest"}]}]}
+        """
+        let decoded = try JSONDecoder().decode(FinanceRoadmap.self, from: Data(saved.utf8))
+        XCTAssertEqual(decoded.events[0].covers, [RoadmapCover(kind: .tax, sourceID: "2026-27"),
+                                                  RoadmapCover(kind: "example", sourceID: "x"),
+                                                  RoadmapCover(kind: .loanInterest, sourceID: "")])
+        XCTAssertEqual(try JSONDecoder().decode(FinanceRoadmap.self, from: JSONEncoder().encode(decoded)), decoded)
     }
 
     func testActionAndAssumptionTitleDecodeAndRoundTrip() throws {
