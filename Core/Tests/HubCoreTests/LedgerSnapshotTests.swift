@@ -79,7 +79,33 @@ import Foundation
         let rows = Self.rows(Self.plan())
         #expect(!rows.contains { "\($0.item) \($0.value) \($0.note)".contains("Examplomide") })
         let next = try #require(row(rows, "Checkpoint", "Next checkpoint"))
-        #expect(next.value == "Clinical checkpoint" && next.note == "on 2027-01-04")
+        #expect(next.value == "2027-01-04" && next.note.isEmpty)
+    }
+
+    /// A title is typed freely and can name a weight or a drug, so a checkpoint is only its date, and a block
+    /// that waits for a clinician is left out.
+    @Test func bodyFiguresInTitlesStayOnThePhone() {
+        var plan = Self.plan()
+        plan.healthWorkspace?.milestones = [HealthMilestone(id: "w", title: "Reach 78 kg", fixedDate: "2027-01-04")]
+        plan.healthWorkspace?.habits[0].requiresClinicalConfirmation = true
+        let rows = Self.rows(plan)
+        #expect(row(rows, "Checkpoint", "Next checkpoint")?.value == "2027-01-04")
+        #expect(!rows.contains { "\($0.item) \($0.value) \($0.note)".contains("78 kg") || $0.item == "Strength training" })
+    }
+
+    @Test func anAccountWithNoInterestEntriesShowsNoTotals() throws {
+        var plan = try Self.demo()
+        plan.homeStatus?.loan?.account?.interest = []
+        #expect(!Self.rows(plan, today: "2026-11-15").contains { $0.item.hasPrefix("Interest p") || $0.item == "Interest unpaid" })
+    }
+
+    @Test func aSurveyNumberTypedIntoATitleIsMasked() throws {
+        var plan = try Self.demo()
+        let index = try #require(plan.tasks.firstIndex { $0.liveCheck?.landRecord != nil })
+        let survey = try #require(plan.tasks[index].liveCheck?.landRecord?.surveys.first?.surveyNo)
+        plan.tasks[index].title = "Check khasra \(survey) and 1\(survey)9"
+        let item = try #require(Self.rows(plan, today: "2026-11-15").first { $0.item.hasPrefix("Check khasra") }?.item)
+        #expect(item == "Check khasra [id] and 1\(survey)9")
     }
 
     @Test func anUnknownFigureHasNoRow() {

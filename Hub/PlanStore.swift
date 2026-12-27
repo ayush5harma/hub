@@ -529,6 +529,13 @@ final class PlanStore {
         let source = try? Self.seed(for: policy)
         var incoming = source.map { Self.addingMissingHubModules(to: decoded, from: $0.plan, seedIsPersonal: $0.isPersonal) } ?? decoded
         incoming.pendingPatches = nil
+        // The figures' switch is this phone's: a file can neither turn it on nor lose a clear still owed.
+        if incoming.ledger != nil || data.ledger?.shareSnapshot == true || data.ledger?.snapshotNeedsClearing == true {
+            var ledger = incoming.ledger ?? LedgerState()
+            ledger.shareSnapshot = data.ledger?.shareSnapshot ?? false
+            ledger.snapshotNeedsClearing = data.ledger?.snapshotNeedsClearing ?? false
+            incoming.ledger = ledger
+        }
         try PlanValidation.validate(incoming)
         let backup = directory.appendingPathComponent("before-import-\(UUID().uuidString).json")
         try encoder.encode(data).write(to: backup, options: [.atomic, .completeFileProtection])

@@ -107,6 +107,10 @@ function sync_(req) {
     throw fail_('too_large', 'The snapshot has more than ' + MAX_SNAPSHOT_ROWS + ' rows.');
   }
 
+  // A tab of the owner's own under the snapshot's name stops the call here, with nothing written.
+  var snapshotTab = Array.isArray(req.snapshot) && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(TABS.snapshot.name);
+  if (snapshotTab && snapshotTab.getLastRow()) open_(TABS.snapshot);
+
   if (Array.isArray(req.leads) && req.leads.length) {
     var w = writeLeads_(open_(TABS.leads), req.leads, today, by);
     wrote.leadsUpdated = w.updated;

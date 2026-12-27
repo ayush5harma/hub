@@ -297,9 +297,23 @@ final class BackupTests: XCTestCase {
                 ledger.sheetName ?? ""]
     }
 
+    /// The same address is restored without a question, so the switch cannot ride in with it.
+    func testARestoreOntoTheSameSheetDoesNotSwitchTheFiguresOn() throws {
+        try phone.fill("a")
+        try writePlan(sharing: true)
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.fill("a")
+        try writePlan(sharing: false)
+        try phone.restore(url, password: "correct horse")
+        XCTAssertEqual(try sheetSharing(), ["true", "true", "false", "true", "Sheet of the file"])
+    }
+
     func testASheetThatStaysKeepsItsOwnSharingSwitches() throws {
         let ofThePhone = ["false", "false", "false", "true", "Sheet of this phone"]
-        let ofTheFile = ["true", "true", "true", "false", "Sheet of the file"]
+        // The file's sheet brings its agenda switches, never the figures': those wait for the owner, and the
+        // tab the file had filled is emptied.
+        let ofTheFile = ["true", "true", "false", "true", "Sheet of the file"]
         for fileHasSheet in [true, false] {
             try phone.fill("a")
             if !fileHasSheet {

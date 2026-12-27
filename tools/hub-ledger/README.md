@@ -45,8 +45,8 @@ arrive, so there is nothing to make by hand. Each sync replaces its rows; switch
 the next sync. Columns: **Area**, **Section**, **Item**, **Value**, **As of**, **Note**, at most 200 rows.
 
 It holds your bank and account balances, investments, tax, card bills, money held for others (with the person's
-name), job-switch counts, house, loan and move-in figures, and the health sprint's day, training blocks and next
-checkpoint. Figures the app does not know have no row. Parts of the app you have switched off are left out.
+name), job-switch counts, house, loan and move-in figures, and the health sprint's day, training blocks and the
+date of the next checkpoint. Figures the app does not know have no row. Parts of the app you have switched off are left out.
 Anyone, or any assistant, who can open the sheet can read all of it.
 
 **If your sheet was set up before this tab existed**, paste the new `Code.gs` over the old one and deploy a new

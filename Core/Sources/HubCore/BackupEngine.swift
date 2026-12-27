@@ -391,8 +391,9 @@ public struct BackupEngine: Sendable {
         }
         let renames = try folderRenames(in: contents.folder)
         try keepOwnAddressSuggestion(in: contents.folder, renames: renames)
-        let putBack = kept.contains(BackupInventory.ledgerService)
-            ? try keepOwnSharing(in: contents.folder, renames: renames) : {}
+        let newSheet = try addressChanges(contents).contains { $0.connection == .ledger && accepting.contains(.ledger) }
+        let putBack = try keepOwnSharing(in: contents.folder, renames: renames,
+                                         sheetStays: kept.contains(BackupInventory.ledgerService), newSheet: newSheet)
         // The opened file stays whole for another try, which may accept the sheet after all.
         defer { putBack() }
         try apply(from: contents.folder, settings: try Self.values(contents.settings), secrets: Array(target.values),
@@ -403,8 +404,11 @@ public struct BackupEngine: Sendable {
     public func discard(_ contents: BackupContents) { try? files.removeItem(at: contents.folder) }
 
     /// The sharing switches and the sheet's name say what goes to the sheet now connected, so when that one
-    /// stays they stay too. Returns what puts the opened file's plan back as it was.
-    private func keepOwnSharing(in staging: URL, renames: [String: String]) throws -> () -> Void {
+    /// stays they stay too. The switch for the headline figures is never the file's, whichever sheet it is: it
+    /// is this phone's own, and off on a sheet this phone has not used. Returns what puts the opened file's
+    /// plan back as it was.
+    private func keepOwnSharing(in staging: URL, renames: [String: String], sheetStays: Bool,
+                                newSheet: Bool) throws -> () -> Void {
         func object(_ data: Data) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] }
         let theirs = renames.first { $0.value == BackupInventory.dataFolderName }?.key
         let url = (theirs.map { staging.appendingPathComponent($0) }
@@ -416,8 +420,15 @@ public struct BackupEngine: Sendable {
         let mine = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)?["ledger"] as? [String: Any] ?? [:]
         let file = plan["ledger"] as? [String: Any] ?? [:]
         var ledger = file
-        for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "shareSnapshot", "snapshotNeedsClearing",
-                    "sheetName", "sheetURL"] { ledger[key] = mine[key] }
+        if sheetStays {
+            for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "sheetName", "sheetURL"] { ledger[key] = mine[key] }
+        }
+        func on(_ state: [String: Any], _ key: String) -> Bool { state[key] as? Bool == true }
+        let sharing = !newSheet && on(mine, "shareSnapshot")
+        // A clear this phone owes, or one for figures the file had put in the sheet now connected.
+        let owed = !sharing && (on(mine, "snapshotNeedsClearing") || (!sheetStays && on(file, "shareSnapshot")))
+        ledger["shareSnapshot"] = sharing ? true : nil
+        ledger["snapshotNeedsClearing"] = owed ? true : nil
         guard !NSDictionary(dictionary: ledger).isEqual(to: file) else { return {} }
         plan["ledger"] = ledger
         // `data(withJSONObject:)` raises an uncatchable exception on a value JSON cannot hold.

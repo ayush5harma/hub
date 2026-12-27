@@ -261,6 +261,17 @@ private final class FlakyLedger: LedgerTransport, @unchecked Sendable {
         XCTAssertEqual(store.data.ledger?.snapshotNeedsClearing, false)
     }
 
+    func testAnImportedPlanCannotSwitchTheFiguresOn() throws {
+        let store = PlanStore(directory: folder)
+        var file = store.data
+        file.ledger = LedgerState()
+        file.ledger?.shareSnapshot = true
+        let url = folder.appendingPathComponent("import.json")
+        try JSONEncoder().encode(file).write(to: url)
+        try store.importPlan(from: url)
+        XCTAssertEqual(store.data.ledger?.shareSnapshot, false)
+    }
+
     func testDisconnectingForgetsTheAddressKeyAndState() async throws {
         let store = PlanStore(directory: folder)
         let model = try model(store)

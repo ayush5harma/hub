@@ -202,7 +202,7 @@ struct LedgerSection: View {
             }
             footnote("Writes your balances and the lowest ahead, investments, tax, card bills, money held for others with their "
                      + "names, job search counts, house, move-in, mutation, loan and payoff month, and the sprint day, training "
-                     + "and next checkpoint to a Snapshot tab. Anyone, or any assistant, who can open the sheet can read them.")
+                     + "and next checkpoint date to a Snapshot tab. Anyone, or any assistant, who can open the sheet can read them.")
             if state.shareSnapshot && model.scriptIsOld {
                 HubCaution(text: LedgerSnapshot.olderScriptNotice)
                     .padding(.horizontal, HubTheme.Space.cardPadding)

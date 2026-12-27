@@ -115,7 +115,9 @@ t('snapshot: a blank tab of that name gets the header; one with other columns is
   const {w, key} = claimed(); w.ctx.SpreadsheetApp.getActiveSpreadsheet().insertSheet('Snapshot');
   assert.strictEqual(send(w, key, {snapshot: [F()]}).wrote.snapshotRows, 1); assert.deepStrictEqual(w.sheets.Snapshot.rows[0], H.Snapshot);
   w.sheets.Snapshot.rows = [['My', 'Notes'], ['a', 'b']];
-  assert.strictEqual(send(w, key, {snapshot: [F()]}).error, 'layout_changed'); assert.deepStrictEqual(w.sheets.Snapshot.rows[1], ['a', 'b']);
+  const agenda = w.sheets.Agenda.writes;
+  assert.strictEqual(send(w, key, {snapshot: [F()], agenda: [{date: '2026-12-28', item: 'x'}]}).error, 'layout_changed');
+  assert.deepStrictEqual(w.sheets.Snapshot.rows[1], ['a', 'b']); assert.strictEqual(w.sheets.Agenda.writes, agenda, 'nothing else was written');
 });
 t('snapshot: formula-looking text is written as text', () => {
   const {w, key} = claimed(); send(w, key, {snapshot: [F()]}); const raw = [];

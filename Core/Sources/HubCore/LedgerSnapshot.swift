@@ -255,15 +255,20 @@ public enum LedgerSnapshot {
         if !loan.rateBasis.isEmpty { rows.append(line("Home", "Loan", "Rate type", loan.rateBasis)) }
         rows += money("Home", "Loan", "EMI", loan.statedEMI)
         if !day(loan.firstEMIDate).isEmpty { rows.append(line("Home", "Loan", "First EMI date", loan.firstEMIDate)) }
-        rows += money("Home", "Loan", "Interest paid", summary.interestPaid, asOf: loan.account?.asOf)
-        rows += money("Home", "Loan", "Interest unpaid", summary.interestUnpaid, asOf: loan.account?.asOf)
+        // With no interest entries the totals are nought only because nothing was recorded.
+        if let account = loan.account, !account.interest.isEmpty {
+            rows += money("Home", "Loan", "Interest paid", summary.interestPaid, asOf: account.asOf)
+            rows += money("Home", "Loan", "Interest unpaid", summary.interestUnpaid, asOf: account.asOf)
+        }
         return rows
     }
 
     static func draws(_ plan: PlanData) -> [LedgerSnapshotRow] {
         (plan.homeStatus?.loan?.draws ?? []).enumerated().flatMap { index, draw in
-            money("Home", "Draws", "Draw \(index + 1)", draw.amount > 0 ? draw.amount : nil,
-                  asOf: draw.drawnOn ?? draw.plannedDate, note: [draw.status.title])
+            // A planned day is a note, not the day the figure was true.
+            money("Home", "Draws", "Draw \(index + 1)", draw.amount > 0 ? draw.amount : nil, asOf: draw.drawnOn,
+                  note: [draw.status.title, day(draw.drawnOn).isEmpty && !day(draw.plannedDate).isEmpty
+                         ? "planned \(draw.plannedDate)" : nil])
         }
     }
 
@@ -285,9 +290,15 @@ public enum LedgerSnapshot {
     /// The mutation and land-record to-dos, in the words of their row. The reference and case numbers that
     /// the checks are made with are not read.
     static func ownership(_ plan: PlanData) -> [LedgerSnapshotRow] {
-        plan.tasks.filter { !$0.isRetired }.compactMap { task in
+        let surveys = plan.tasks.flatMap { $0.liveCheck?.landRecord?.surveys ?? [] }.map(\.surveyNo).filter { !$0.isEmpty }
+        return plan.tasks.filter { !$0.isRetired }.compactMap { task in
             guard let status = task.liveCheck?.statusLine, let checked = task.liveCheck?.lastResult?.checkedAt else { return nil }
-            return line("Home", "Mutation", task.title, status, asOf: TaskLiveCheck.date(checked).map(HealthEngine.dateString))
+            // A title can repeat the survey number. Too short to mask in every row, where it is a day or a count.
+            let title = surveys.reduce(task.title) { title, survey in
+                title.replacingOccurrences(of: "(?<![0-9/])\(NSRegularExpression.escapedPattern(for: survey))(?![0-9/])",
+                                           with: "[id]", options: .regularExpression)
+            }
+            return line("Home", "Mutation", title, status, asOf: TaskLiveCheck.date(checked).map(HealthEngine.dateString))
         }
     }
 
@@ -315,10 +326,12 @@ public enum LedgerSnapshot {
         return rows
     }
 
-    /// Training and movement blocks only: other categories can name a medication or a clinic.
+    /// Training and movement blocks only: other categories can name a medication or a clinic, and a block
+    /// waiting for a clinician is left out for the same reason.
     static func week(_ plan: PlanData) -> [LedgerSnapshotRow] {
         (plan.healthWorkspace?.habits ?? [])
-            .filter { $0.enabled && $0.appleCoverage == nil && ["Training", "Movement"].contains($0.category) }
+            .filter { $0.enabled && $0.appleCoverage == nil && !$0.requiresClinicalConfirmation
+                && ["Training", "Movement"].contains($0.category) }
             .sorted { ($0.time, $0.title) < ($1.time, $1.title) }
             .map { habit in
                 let days = habit.weekdays.isEmpty ? "daily" : habit.weekdays.sorted { (($0 + 5) % 7) < (($1 + 5) % 7) }
@@ -328,16 +341,13 @@ public enum LedgerSnapshot {
             }
     }
 
-    /// The next open checkpoint. A clinical one is named only as that: its title can name a test or a drug.
+    /// The next open checkpoint, as its date alone: a title is typed freely and can name a weight or a drug.
     static func checkpoint(_ plan: PlanData, today: String) -> [LedgerSnapshotRow] {
         guard let health = plan.healthWorkspace else { return [] }
         let next = health.milestones.filter { !$0.completed }
-            .compactMap { milestone in HealthEngine.scheduledDate(for: milestone, in: health).map { (milestone, $0) } }
-            .filter { $0.1 >= today }
-            .min { ($0.1, $0.0.time) < ($1.1, $1.0.time) }
-        guard let (milestone, date) = next else { return [] }
-        return [line("Health", "Checkpoint", "Next checkpoint",
-                     milestone.requiresClinicalConfirmation ? "Clinical checkpoint" : milestone.title,
-                     note: ["on \(date)"])]
+            .compactMap { HealthEngine.scheduledDate(for: $0, in: health) }
+            .filter { $0 >= today }
+            .min()
+        return next.map { [line("Health", "Checkpoint", "Next checkpoint", $0)] } ?? []
     }
 }
