@@ -806,6 +806,105 @@ TYPES: dict[str, tuple[str, list[F]]] = {
     ]),
 }
 
+# The keys the decoder cannot do without once the object holding them is there. The app writes every one of them,
+# and reads a saved or imported file that lacks one by filling it in (PlanShape); the same Codable types refuse
+# a row an update group adds without it. A version 2 plan is held to all of them. Core's PlanFormatTests asks
+# the decoder, key by key, and fails when this table differs (27 Dec 2026: 389 keys).
+DECODER: dict[str, str] = {
+    "PlanData": "schemaVersion title asOf propertyName propertyAddress mapURL meetingDate "
+                "advertisedPlotSqFt approvedPlotSqM inputs banks evidence holdings lots tasks snags "
+                "furniture payments meetingNotes selectedBankID generalNotes",
+    "PurchaseInputs": "price requestedLoan annualRate years registeredAgreement bankCash cardDues "
+                      "confirmedAdditionalCash confirmedNetRedemptions monthlyNetIncome closingDate "
+                      "offsetBalance offsetRate alternativeAfterTaxYield annualOffsetFees inputNotes",
+    "BankOffer": "id name product quotedOn status servicing structure costs questions sourceURLs notes",
+    "EvidenceItem": "id title summary status asOf source important",
+    "HoldingSnapshot": "id name value asOf status source note",
+    "TaxLot": "id instrument folio acquiredOn units unitCost taxClass exitLoadPercent exitLoadDays",
+    "JourneyTask": "id stage title detail required complete dueDate notes",
+    "TaskLink": "title url",
+    "TaskLiveCheck": "kind reference",
+    "TaskLiveCheckResult": "checkedAt status",
+    "LandRecordQuery": "villageID surveys lookFor",
+    "LandSurvey": "surveyNo",
+    "SnagItem": "id room issue agreedFix responsible dueDate status notes photoNames",
+    "FurnitureItem": "id name disposition condition confirmed",
+    "PaymentMilestone": "id title date grossAmount tdsWithheld paid receipt note",
+    "MeetingPreparation": "referenceBrief lenderRouteNotes liquidityTokenGuidance agreementAnnexureDraft outcome "
+                          "nextAction recommendedSnags",
+    "MeetingReference": "id title summary asOf status source",
+    "DecisionWorkspace": "tokenOptions protections scenarios bankTerms meetingOutcome nextAction",
+    "TokenOption": "id title refundTerms status",
+    "DecisionProtection": "id kind confirmed evidence",
+    "PurchaseScenario": "id title notes asOf inputs funding",
+    "ScenarioFunding": "id title availability availableOn status note purchaseUsable",
+    "BankDecisionTerms": "id bankID quoteStatus quotedOn conditions",
+    "FinanceWorkspace": "asOf sourceNote cards repayment",
+    "FinanceCard": "id name note",
+    "FinanceReferenceSection": "id title body",
+    "RepaymentInputs": "jobSwitchDelayMonths incrementAllocationPercent isSanctioned",
+    "RoadmapAssumption": "id text status",
+    "RoadmapEvent": "id date title",
+    "HeldMoney": "id person accountLabel principal heldFrom taxRatePercent",
+    "HeldMoneyRateTable": "effectiveFrom slabs",
+    "HeldMoneySlab": "ratePercent",
+    "HeldMoneyPayment": "id date amount",
+    "HeldMoneyStatement": "importedOn periodFrom periodTo balances interestCredits",
+    "HeldMoneyBalance": "date balance",
+    "HeldMoneyCredit": "date amount",
+    "BankAccount": "id bank balance asOf fromStatement",
+    "TaxYearRecord": "year regime",
+    "TaxSalary": "taxableIncome taxForYear taxCutToDate asOfMonth source",
+    "TaxPayslip": "month netPay incomeTax source",
+    "TaxIncomeLine": "id kind label entries source",
+    "TaxDatedAmount": "date amount",
+    "TaxPayment": "id kind date amount source",
+    "TaxDocumentRecord": "id kind title importedOn",
+    "TaxDebitNote": "date amount answer byOwner",
+    "TaxSource": "kind importedOn",
+    "JobLead": "id company role link",
+    "JobFit": "score basis ratedOn resumeStamp",
+    "JobSearchRun": "at added",
+    "LedgerInboxItem": "id kind title",
+    "LedgerRowNotice": "tab row reason",
+    "HealthWorkspace": "startDate durationDays sourceTitle sourceDate sourceNotes habits milestones logs "
+                       "referenceSections archivedCycles",
+    "HealthHabit": "id title time detail category weekdays enabled requiresClinicalConfirmation",
+    "HealthMilestone": "id title time detail completed requiresClinicalConfirmation",
+    "HealthLog": "id date cycleStartDate completedHabitIDs note",
+    "HealthReferenceSection": "id title body",
+    "HealthCycleArchive": "id startDate durationDays milestones",
+    "PropertyReviewData": "status asOf scope summary officialProjectName officialPromoter "
+                          "individualAuthorityStatus marketedAreaBasis measuredBuildingAreaBasis reportSections "
+                          "comparables valuationInputs",
+    "PropertyReviewSection": "id title body status sourceURLs",
+    "PropertyComparable": "id title areaBasis sourceURL checkedAt caveats",
+    "PropertyValuationInputs": "sourceNote asOf",
+    "HomeStatus": "asOf headline phases ownership documents questions",
+    "HomePhase": "id title status summary",
+    "HomeFact": "id label value source status",
+    "HomeDocument": "id title kind location status",
+    "HomeLoanStatus": "lender scheme sanctionedOn sanctionedAmount annualRate rateBasis tenureMonths "
+                      "moratoriumMonths emi firstEMIDate draws drawRequirements",
+    "HomeDraw": "id plannedDate amount status",
+    "HomeLoanAccount": "asOf outstanding interest",
+    "HomeLoanInterestEntry": "id appliedOn amount",
+    "HomeLoanPayment": "id paidOn amount",
+    "HomeLoanRateChange": "id effectiveFrom annualRate",
+    "HomeLoanRateLink": "benchmark spreadOverRepo sources",
+    "HomeConstruction": "builder agreementDate contractAmount durationNote signedByAllParties stages "
+                        "paymentIDs",
+    "ConstructionStage": "id title amount condition status",
+    "HomeQuestion": "id title detail resolved",
+    "MoveInItem": "id",
+    "MoveInOption": "id",
+    "WalkthroughRoom": "id",
+    "PlanPatchGroup": "id summary ops",
+    "PlanPatchOp": "op path",
+    "AppliedPatch": "id result date",
+}
+
+
 # Keys described in template/profile/README.md instead of a table above; check_rules checks their shape.
 PENDING = {("RoadmapEvent", "covers")}
 
@@ -913,6 +1012,8 @@ class Found:
     def __init__(self) -> None:
         self.errors: list[tuple[str, str]] = []
         self.notes: list[tuple[str, str]] = []
+        # A version 2 file, which the app writes whole; an older one is filled in as it is read.
+        self.current = False
 
     def error(self, path: str, why: str) -> None:
         self.errors.append((path, why))
@@ -1007,6 +1108,11 @@ def check_value(value: object, field: F, path: str, out: Found) -> None:
         check_scalar(value, field, field.kind, path, out)
 
 
+def needs(name: str, field: F) -> bool:
+    """Whether a plan written today must carry the key."""
+    return field.required is True or field.name in DECODER.get(name, "").split()
+
+
 def check_object(value: object, name: str, path: str, out: Found) -> None:
     if not isinstance(value, dict):
         out.error(path or "the file", "must be an object, in { }")
@@ -1015,7 +1121,7 @@ def check_object(value: object, name: str, path: str, out: Found) -> None:
     for key, field in known.items():
         given = value.get(key)
         if given is None:
-            if field.required is True:
+            if field.required is True or (out.current and needs(name, field)):
                 out.error(join(path, key), f"is missing; it must be {kind_words(field)}")
             continue
         check_value(given, field, join(path, key), out)
@@ -1226,6 +1332,7 @@ def check_plan(plan: object) -> Found:
     if version is not None and (isinstance(version, bool) or version not in VERSIONS):
         out.error("schemaVersion", "is not a plan this Hub reads; write 2")
         return out
+    out.current = version == 2
     check_object(plan, "PlanData", "", out)
     check_rules(plan, out)
     return out

@@ -58,6 +58,15 @@ class PlanCheckTests(unittest.TestCase):
         self.assertIn('"inflow", "outflow"', output)
         self.assertNotIn("zarquon", output)
 
+    def test_a_key_the_decoder_requires_is_refused_when_missing(self) -> None:
+        # 27 Dec 2026: the template lacked this one, and decoding it in HubTests failed on it.
+        del self.plan["inputs"]["registeredAgreement"]
+        output = self.assertRefused(self.plan, "inputs.registeredAgreement")
+        self.assertIn("is missing; it must be true or false", output)
+        # A version 1 file is filled in as the app reads it.
+        self.plan["schemaVersion"] = 1
+        self.assertEqual(self.check(self.plan).returncode, 0)
+
     def test_covers_is_accepted_and_its_shape_checked(self) -> None:
         event = self.plan["financeWorkspace"]["roadmap"]["events"][1]
         event["covers"] = [{"kind": "loanInterest", "sourceID": "sample-interest-dec"}]
