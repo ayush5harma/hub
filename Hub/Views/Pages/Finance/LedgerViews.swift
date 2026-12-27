@@ -194,12 +194,32 @@ struct LedgerSection: View {
                     .padding(HubTheme.Space.cardPadding)
                     .accessibilityIdentifier("finance.jobSwitch.ledger.amounts")
             }
-            Text("Items are written to the Google Sheet as titled in Hub, and some titles contain amounts.")
-                .font(HubType.footnote)
-                .foregroundStyle(HubTheme.secondaryText)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, HubTheme.Space.cardPadding)
+            footnote("Items are written to the Google Sheet as titled in Hub, and some titles contain amounts.")
+            FinanceRowCard {
+                Toggle("Share headline figures", isOn: toggle(state.shareSnapshot) { $0.setSnapshotSharing($1) })
+                    .padding(HubTheme.Space.cardPadding)
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot")
+            }
+            footnote("Writes your balances and the lowest ahead, investments, tax, card bills, money held for others with their "
+                     + "names, job search counts, house, move-in, mutation, loan and payoff month, and the sprint day, training "
+                     + "and next checkpoint to a Snapshot tab. Anyone, or any assistant, who can open the sheet can read them.")
+            if state.shareSnapshot && model.scriptIsOld {
+                HubCaution(text: LedgerSnapshot.olderScriptNotice)
+                    .padding(.horizontal, HubTheme.Space.cardPadding)
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot.oldScript")
+            } else if let written = model.snapshotWritten {
+                footnote(written > 0 ? "\(written) figures in the Snapshot tab at the last sync." : "The Snapshot tab is empty.")
+                    .accessibilityIdentifier("finance.jobSwitch.ledger.snapshot.state")
+            }
         }
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(HubType.footnote)
+            .foregroundStyle(HubTheme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, HubTheme.Space.cardPadding)
     }
 
     private func toggle(_ value: Bool, _ set: @escaping (inout LedgerState, Bool) -> Void) -> Binding<Bool> {

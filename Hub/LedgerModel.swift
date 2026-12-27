@@ -46,6 +46,10 @@ final class LedgerModel {
     /// One line about the last failure; nil after a success.
     private(set) var problem: String?
     private(set) var needsReconnect = false
+    /// Rows the script said the Snapshot tab holds, from the last sync of this launch that sent any.
+    private(set) var snapshotWritten: Int?
+    /// The last snapshot was not written because the sheet's script predates it.
+    private(set) var scriptIsOld = false
 
     @ObservationIgnored private let store: PlanStore
     @ObservationIgnored private let cards: CardsStore
@@ -100,6 +104,7 @@ final class LedgerModel {
             isConnected = true
             problem = nil
             needsReconnect = false
+            forgetSnapshot()
             if !reconnecting { store.restartLedger() }
             _ = try await transport.send(.ping(key: key), to: url)
         } catch {
@@ -124,6 +129,7 @@ final class LedgerModel {
         problem = nil
         needsReconnect = false
         lastAttempt = nil
+        forgetSnapshot()
         store.endLedger()
     }
 
@@ -135,6 +141,12 @@ final class LedgerModel {
         problem = nil
         needsReconnect = false
         lastAttempt = nil
+        forgetSnapshot()
+    }
+
+    private func forgetSnapshot() {
+        snapshotWritten = nil
+        scriptIsOld = false
     }
 
     // MARK: Syncing
@@ -192,17 +204,25 @@ final class LedgerModel {
 
         let prepared = LedgerMerge.prepare(store.jobLeads, state: state, answer: answer)
         store.updateLedger { $0 = prepared.state }
-        let agenda = prepared.state.agenda {
-            var plan = store.data
-            plan.tasks = store.linkedTasks.map(\.task)
-            // With what the pull brought, so a next step an assistant wrote is in this agenda, not the next.
-            plan.financeWorkspace?.jobSwitch?.leads = LedgerMerge.apply(answer, to: store.jobLeads, state: prepared.state, at: today).leads
-            return LedgerAgenda.items(plan: plan,
-                                      cards: cards.workspace.settled(through: store.financeWorkspace.cardsSettledThrough),
-                                      today: today, includeAmounts: prepared.state.includeAmounts)
+        // The plan as the screens see it, with what the pull brought, so a next step an assistant wrote is
+        // in this agenda and snapshot, not the next.
+        let shown = {
+            var plan = self.store.data
+            plan.tasks = self.store.linkedTasks.map(\.task)
+            plan.financeWorkspace?.jobSwitch?.leads = LedgerMerge.apply(answer, to: self.store.jobLeads, state: prepared.state, at: today).leads
+            return plan
         }
-        if !prepared.send.isEmpty || agenda != nil {
-            answer = try await transport.send(.sync(key: key, today: today, leads: prepared.send, agenda: agenda), to: url)
+        let agenda = prepared.state.agenda {
+            LedgerAgenda.items(plan: shown(),
+                               cards: cards.workspace.settled(through: store.financeWorkspace.cardsSettledThrough),
+                               today: today, includeAmounts: prepared.state.includeAmounts)
+        }
+        let snapshot = prepared.state.snapshot {
+            LedgerSnapshot.rows(plan: shown(), cards: cards.workspace, today: today, areas: HubAreas.current)
+        }
+        if !prepared.send.isEmpty || agenda != nil || snapshot != nil {
+            answer = try await transport.send(.sync(key: key, today: today, leads: prepared.send, agenda: agenda,
+                                                    snapshot: snapshot), to: url)
             try Self.complete(answer)
             guard began == connection else { return }
         }
@@ -210,6 +230,10 @@ final class LedgerModel {
             throw LedgerError.refused("The sheet's rows could not be saved on this phone.")
         }
         if let agenda { store.updateLedger { $0.agendaSent(agenda) } }
+        let written = answer.wrote?.snapshotRows
+        if let snapshot { store.updateLedger { $0.snapshotSent(snapshot, written: written) } }
+        scriptIsOld = store.data.ledger?.scriptIgnoredSnapshot(sent: snapshot, written: written) ?? false
+        if snapshot != nil { snapshotWritten = written }
     }
 
     /// A sync answer has both lists; anything less is not this script's, and never a silent success.

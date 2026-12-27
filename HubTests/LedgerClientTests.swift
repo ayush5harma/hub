@@ -88,6 +88,9 @@ private final class FlakyLedger: LedgerTransport, @unchecked Sendable {
     private let sheet = LedgerStub()
     private var failure: LedgerError?
     private var sent: [LedgerRequest] = []
+    private var old = false
+    /// A sheet whose script predates the Snapshot tab: it ignores the rows and reports no count.
+    func useOldScript(_ on: Bool) { lock.withLock { old = on } }
     var requests: [LedgerRequest] { lock.withLock { sent } }
     func fail(with error: LedgerError?) { lock.withLock { failure = error } }
     func forgetRequests() { lock.withLock { sent = [] } }
@@ -98,7 +101,9 @@ private final class FlakyLedger: LedgerTransport, @unchecked Sendable {
             return failure
         }
         if let error { throw error }
-        return try await sheet.send(request, to: url)
+        var answer = try await sheet.send(request, to: url)
+        if lock.withLock({ old }) { answer.wrote?.snapshotRows = nil }
+        return answer
     }
 }
 
@@ -209,6 +214,51 @@ private final class FlakyLedger: LedgerTransport, @unchecked Sendable {
         ledger.forgetRequests()
         await model.sync()
         XCTAssertEqual(ledger.requests.compactMap(\.agenda), [])
+    }
+
+    func testTheSnapshotIsSentWhileSharingAndClearedOnceAfter() async throws {
+        let store = PlanStore(directory: folder)
+        let model = try model(store)
+        await model.connect(to: address.absoluteString)
+        XCTAssertNil(ledger.requests.last?.snapshot, "sharing is off until it is switched on")
+        var finance = store.financeWorkspace
+        finance.bankCash = 100_000
+        finance.asOf = "2026-12-20"
+        store.financeWorkspace = finance
+        store.updateLedger { $0.setSnapshotSharing(true) }
+        await model.sync()
+        let rows = try XCTUnwrap(ledger.requests.last?.snapshot)
+        XCTAssertEqual(rows.first { $0.item == "Bank balance" }?.value, "Rs 1,00,000")
+        XCTAssertEqual(model.snapshotWritten, rows.count)
+        XCTAssertFalse(model.scriptIsOld)
+        store.updateLedger { $0.setSnapshotSharing(false) }
+        ledger.forgetRequests()
+        await model.sync()
+        XCTAssertEqual(ledger.requests.last?.snapshot, [])
+        XCTAssertEqual(model.snapshotWritten, 0)
+        ledger.forgetRequests()
+        await model.sync()
+        XCTAssertEqual(ledger.requests.compactMap(\.snapshot), [])
+    }
+
+    func testAnOlderScriptIsSaidAndEverythingElseKeepsWorking() async throws {
+        let store = PlanStore(directory: folder)
+        let model = try model(store)
+        await model.connect(to: address.absoluteString)
+        ledger.useOldScript(true)
+        store.updateLedger { $0.setSnapshotSharing(true); $0.setAgendaSharing(true) }
+        await model.sync()
+        XCTAssertTrue(model.scriptIsOld)
+        XCTAssertNil(model.problem)
+        XCTAssertNotNil(ledger.requests.last?.agenda)
+        XCTAssertNotNil(store.data.ledger?.lastSyncedAt)
+        store.updateLedger { $0.setSnapshotSharing(false) }
+        await model.sync()
+        XCTAssertFalse(model.scriptIsOld)
+        XCTAssertEqual(store.data.ledger?.snapshotNeedsClearing, true, "no script has confirmed the clear")
+        ledger.useOldScript(false)
+        await model.sync()
+        XCTAssertEqual(store.data.ledger?.snapshotNeedsClearing, false)
     }
 
     func testDisconnectingForgetsTheAddressKeyAndState() async throws {

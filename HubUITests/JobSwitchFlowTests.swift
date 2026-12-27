@@ -152,6 +152,21 @@ final class JobSwitchFlowTests: XCTestCase {
         let on = expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: share)
         XCTAssertEqual(XCTWaiter().wait(for: [on], timeout: 10), .completed)
 
+        // The figures have their own switch, off until asked, and switching it off empties the tab.
+        let figures = element(app, "finance.jobSwitch.ledger.snapshot")
+        let state = element(app, "finance.jobSwitch.ledger.snapshot.state")
+        XCTAssertTrue(app.reveal(figures), "Sharing the headline figures should be offered")
+        app.bringClear(figures)
+        XCTAssertEqual(figures.value as? String, "0", "Figures are not shared until switched on")
+        figures.switches.firstMatch.tap()
+        XCTAssertTrue(app.reveal(state), "The sync should say what it wrote")
+        assertShows(state, "figures in the Snapshot tab")
+        XCTAssertTrue(app.reveal(figures))
+        app.bringClear(figures)
+        figures.switches.firstMatch.tap()
+        let cleared = expectation(for: NSPredicate(format: "label == %@", "The Snapshot tab is empty."), evaluatedWith: state)
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 10), .completed)
+
         // The suggestion waits on Home; accepting it makes a to-do there.
         app.openArea("Home")
         let accept = element(app, "ledger.inbox.0123456789abcdef0123456789abcdef.accept")
