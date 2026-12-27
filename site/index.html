@@ -1,26 +1,390 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Hub</title>
-  <style>
-    :root { color-scheme: light dark; }
-    body { font: 17px/1.5 -apple-system, system-ui, sans-serif; max-width: 34rem; margin: 0 auto; padding: 2rem 1.25rem; }
-    img { width: 96px; height: 96px; border-radius: 22px; }
-    code { overflow-wrap: anywhere; }
-    a.button { display: inline-block; min-height: 44px; line-height: 44px; padding: 0 1.25rem; border-radius: 22px; border: 1px solid; text-decoration: none; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub: your home, money and health on your iPhone</title>
+<meta name="description" content="Hub is an open-source iPhone app for buying a home, planning the money around it and keeping a health routine. No account and no Hub server. India-first: rupees and the Indian tax year.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hub: your home, money and health on your iPhone">
+<meta property="og:description" content="An open-source iPhone app for a home purchase, a money plan and a health sprint. No account and no Hub server.">
+<meta property="og:image" content="icon.png">
+<meta property="og:image:alt" content="The Hub app icon">
+<link rel="icon" href="icon.png">
+<style>
+  /* No script, font or file from another site: the page works from file:// and under /hub/. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f2f2f7; --card: #ffffff; --ink: #1c1c1e; --muted: #55555c; --line: #d6d6dc; --code: #ececf1;
+    --blue: #0058b8; --green: #1b6e31; --orange: #9a4a00; --purple: #7335ac; --red: #b4232b; --teal: #00666f;
+    --accent: var(--blue);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --card: #1c1c1e; --ink: #f2f2f7; --muted: #aeaeb4; --line: #38383a; --code: #2c2c2e;
+      --blue: #6cb4ff; --green: #5fd67a; --orange: #ffab4d; --purple: #cf9ff8; --red: #ff918d; --teal: #5fd0da;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; padding: 0 16px 64px; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+    overflow-wrap: break-word;
+  }
+  .page { max-width: 58rem; margin: 0 auto; }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: clamp(2.5rem, 10vw, 3.75rem); margin: .25rem 0 .5rem; letter-spacing: -.02em; }
+  h2 { font-size: clamp(1.6rem, 5vw, 2rem); margin: 0 0 .75rem; color: var(--accent); }
+  h3 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+  h3:first-child { margin-top: 0; }
+  p, ul, ol, dl { margin: 0 0 .9rem; }
+  p, li, dd { max-width: 68ch; }
+  ul, ol { padding-left: 1.3rem; }
+  li { margin-bottom: .35rem; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  a:focus-visible, main:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; left: -999rem; }
+  .skip:focus { left: 16px; top: 12px; z-index: 2; background: var(--card); padding: .6rem 1rem; }
+
+  header { padding: 40px 0 8px; }
+  header img { display: block; width: 88px; height: 88px; border-radius: 20px; }
+  .lead { font-size: clamp(1.2rem, 4vw, 1.45rem); line-height: 1.4; max-width: 36ch; }
+  .note { color: var(--muted); font-size: .95rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.25rem 0; padding: 0; list-style: none; }
+  .actions li { margin: 0; }
+  .button {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.3rem; border-radius: 22px;
+    border: 2px solid var(--blue); text-decoration: none; font-weight: 600;
+  }
+  .button.primary { background: var(--blue); color: var(--bg); }
+
+  nav { margin: 1rem 0 0; }
+  nav ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+  nav li { margin: 0; }
+  nav a {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 .9rem; border-radius: 20px;
+    background: var(--card); text-decoration: none; font-size: .95rem;
+  }
+
+  section { padding-top: 48px; scroll-margin-top: 12px; }
+  .card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 14px; min-width: 0; }
+  .card > :last-child { margin-bottom: 0; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); margin-bottom: 14px; }
+  .grid > .card { margin: 0; }
+
+  .shots { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 14px; }
+  @media (min-width: 46rem) { .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  figure { margin: 0; background: var(--card); border-radius: 20px; padding: 10px; min-width: 0; }
+  figure a { display: block; border-radius: 14px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+  figcaption { padding: 10px 4px 2px; font-size: .9rem; line-height: 1.4; color: var(--muted); }
+  figcaption strong { display: block; color: var(--ink); font-size: 1rem; }
+
+  code { font: .9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code); padding: .1em .35em; border-radius: 6px; overflow-wrap: anywhere; }
+  pre { background: var(--code); border-radius: 12px; padding: 14px; margin: 0 0 .9rem; font-size: .85rem; line-height: 1.5; }
+  /* Wrapped, not scrolled: at 360px a scrolling block hid half of each command. A copy keeps the line. */
+  pre code { background: none; padding: 0; font-size: 1em; white-space: pre-wrap; }
+
+  dt { font-weight: 600; font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: .7rem; }
+  dd { margin: 0; }
+  .state { display: inline-block; font-size: .85rem; font-weight: 600; border: 1px solid var(--muted); border-radius: 12px; padding: 0 .6rem; margin-bottom: .4rem; }
+
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: .9rem; }
+</style>
 </head>
 <body>
-  <img src="icon.png" alt="">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="page">
+
+<header>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/icon-dark.png">
+    <img src="icon.png" alt="Hub app icon" width="88" height="88">
+  </picture>
   <h1>Hub</h1>
-  <p>An open-source iPhone app for a home purchase, a money plan and a health sprint. India-first: rupees and the
-    Indian tax year. It needs iOS 27.</p>
-  <p><a class="button" href="eider://source/https://ayush5harma.github.io/hub/apps.json">Add to Eider</a></p>
-  <p>In another app that reads AltStore sources, add this address:<br>
-    <code>https://ayush5harma.github.io/hub/apps.json</code></p>
-  <p>The download is unsigned. Your sideloading app signs it with your own Apple account.</p>
-  <p><a href="https://github.com/ayush5harma/hub">Source code, how to build it and what it sends where</a></p>
+  <p class="lead">One private place on your iPhone for your money plan, home loan, tax year, house purchase, job switch and health sprint.</p>
+  <p>Every figure comes from a paper you imported, a word you typed or a change you confirmed. A figure Hub does not know is shown as unknown, never as zero. There is no account, no Hub server and no analytics. What you enter stays on your phone unless you connect or send something yourself.</p>
+  <p>It is for someone in <strong>India</strong> who is buying a home and wants the purchase, the money around it and their own routine together. It is open source under the MIT licence.</p>
+  <ul class="actions">
+    <li><a class="button primary" href="#get">Get Hub</a></li>
+    <li><a class="button" href="https://github.com/ayush5harma/hub">Source on GitHub</a></li>
+  </ul>
+  <p class="note">You need an iPhone or iPad with iOS 27 or later. Hub is not on the App Store. One request runs without being asked: a daily check for a newer version, which you can <a href="#connect">switch off</a>.</p>
+</header>
+
+<nav aria-label="Contents">
+  <ol>
+    <li><a href="#look">Look around</a></li>
+    <li><a href="#get">Get it</a></li>
+    <li><a href="#yours">Make it yours</a></li>
+    <li><a href="#connect">Connections</a></li>
+    <li><a href="#assumes">What it assumes</a></li>
+    <li><a href="#privacy">Privacy and security</a></li>
+    <li><a href="#contribute">Contribute</a></li>
+  </ol>
+</nav>
+
+<main id="main" tabindex="-1">
+
+<section id="look" aria-labelledby="look-h" style="--accent: var(--blue)">
+  <h2 id="look-h">Look around</h2>
+  <p>These screenshots show the built-in sample data: an invented household, bank, house and employer. You can open the same sample on first launch with <strong>Look around with sample data</strong>. Nothing you do in it is saved. Select a picture to see it larger.</p>
+
+  <div class="shots">
+    <figure>
+      <a href="images/today.jpg"><img src="images/today.jpg" width="603" height="1311" alt="The Today screen. It says 7 things are overdue and 7 more are due this week, then lists sample to-dos such as loan interest and advance tax, each with an amount and how late it is."></a>
+      <figcaption><strong>Today</strong>What is due and what comes next, from everything you keep.</figcaption>
+    </figure>
+    <figure>
+      <a href="images/finance.jpg"><img src="images/finance.jpg" loading="lazy" width="603" height="1311" alt="The Finance screen: 5 lakh rupees in the bank, a chart of the balance falling below a 2 lakh floor, the lowest point ahead, and money to-dos that are late."></a>
+      <figcaption><strong>Finance</strong>Your cash, loan, cards, investments and tax year on one page.</figcaption>
+    </figure>
+    <figure>
+      <a href="images/home-loan.jpg"><img src="images/home-loan.jpg" loading="lazy" width="603" height="1311" alt="The Home loan screen: debt-free on the plan by October 2040, a goal of December 2035 that the plan misses, and this month's interest and prepayment with a warning to hold the prepayment."></a>
+      <figcaption><strong>Home loan</strong>A payoff plan: what the loan costs and when it clears.</figcaption>
+    </figure>
+    <figure>
+      <a href="images/roadmap.jpg"><img src="images/roadmap.jpg" loading="lazy" width="603" height="1311" alt="The Money roadmap screen: the lowest balance ahead is minus 6.13 lakh rupees in January 2029, with a warning and a step chart of the balance against a 2 lakh floor."></a>
+      <figcaption><strong>Money roadmap</strong>Dated money in and out, against a floor your balance should not cross.</figcaption>
+    </figure>
+    <figure>
+      <a href="images/job-switch.jpg"><img src="images/job-switch.jpg" loading="lazy" width="603" height="1311" alt="The Job switch screen: 4 jobs need an answer, an interview date, a one-page resume and two new roles at invented companies, with Shortlist, Skip and Open buttons."></a>
+      <figcaption><strong>Job switch</strong>Roles you are tracking. Searching needs your own hub server; here a test stand-in found them.</figcaption>
+    </figure>
+    <figure>
+      <a href="images/home.jpg"><img src="images/home.jpg" loading="lazy" width="603" height="1311" alt="The Home screen: construction of a fictional villa at stage 3 of 5, 226 days to possession, and house to-dos with their dates."></a>
+      <figcaption><strong>Home</strong>One house, from booking to move-in: its stage and what is due next.</figcaption>
+    </figure>
+  </div>
+
+  <div class="card">
+    <h3>Five tabs</h3>
+    <ul>
+      <li><strong>Today</strong> shows what is due and what comes next.</li>
+      <li><strong>Home</strong> follows one house from booking to move-in: papers, to-dos, loan and draws, construction stages and payments, hand-over repairs, move-in shopping and a walkthrough video.</li>
+      <li><strong>Finance</strong> holds the money plan, the loan payoff plan, cards and rewards, investments, the tax year, money you hold for other people and a job switch.</li>
+      <li><strong>Health</strong> runs a fixed-length sprint of daily blocks and checkpoints. Measurements stay in Apple's Health and Fitness apps.</li>
+      <li><strong>Search</strong> finds things across the others.</li>
+    </ul>
+    <p>Hub does not move money, place trades, apply for a loan or contact anyone. Nothing in it is financial, tax, legal or medical advice.</p>
+  </div>
+</section>
+
+<section id="get" aria-labelledby="get-h" style="--accent: var(--green)">
+  <h2 id="get-h">Get it</h2>
+  <p>Hub needs <strong>iOS 27</strong> on an iPhone or iPad. It is not on the App Store. There are three ways to install it. Whichever you pick, keep a backup (<strong>Settings &gt; Backup &amp; restore</strong>): a re-installed or re-signed copy can start empty.</p>
+
+  <div class="card">
+    <h3>1. With Eider</h3>
+    <p><a href="https://github.com/ayush5harma/eider">Eider</a>, by the same author, installs apps from sources. Add Hub's source:</p>
+    <pre><code>https://ayush5harma.github.io/hub/apps.json</code></pre>
+    <p>Or <a href="eider://source/https://ayush5harma.github.io/hub/apps.json">add it to Eider directly</a> on a device that has Eider. Eider for iOS signs the app with your own certificate and installs it on the phone. Eider on an Apple silicon Mac installs it as a Mac app; Hub has not been tested that way.</p>
+  </div>
+
+  <div class="card">
+    <h3>2. Sign the released IPA yourself</h3>
+    <p>Download the <code>.ipa</code> from the <a href="https://github.com/ayush5harma/hub/releases/latest">latest release</a>. It is <strong>unsigned</strong>: sign it with your own certificate and install it with the sideloading tool you use. With a free Apple account the signature lasts seven days, after which you sign it again. This build has <strong>no Home Screen widget</strong>.</p>
+  </div>
+
+  <div class="card">
+    <h3>3. Build from source</h3>
+    <p>You need a Mac with <strong>Xcode 27</strong>.</p>
+    <pre><code>git clone https://github.com/ayush5harma/hub.git
+cd hub
+open Hub.xcodeproj</code></pre>
+    <p>The checked-in project names no Apple team and builds for a simulator as it is. For your own device, write <code>Hub.local.json</code> at the top of the clone with your Apple team id and a bundle id of yours:</p>
+    <pre><code>{ "team": "YOURTEAMID", "bundleId": "com.example.myhub" }</code></pre>
+    <pre><code>python3 scripts/generate_project.py
+open Hub-local.xcodeproj</code></pre>
+    <p><code>Hub.local.json</code> and the generated <code>-local</code> project are ignored by git. A build with a team includes the Home Screen widget. To make the unsigned IPA of the second way yourself, run <code>scripts/build-ipa.sh</code>.</p>
+  </div>
+
+  <div class="card">
+    <h3>First launch</h3>
+    <ul>
+      <li><strong>Start fresh:</strong> an empty app. Pick which of Home, Money and Health you want, then follow the "Set up" rows.</li>
+      <li><strong>Look around with sample data:</strong> the invented household, never saved as yours.</li>
+      <li><strong>Restore:</strong> a backup you saved earlier, or a profile folder.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="yours" aria-labelledby="yours-h" style="--accent: var(--orange)">
+  <h2 id="yours-h">Make it yours</h2>
+  <p>You can type everything into the app. If you would rather keep your plan, cards and papers as files, put them in a <strong>profile folder</strong>: a plain folder, kept anywhere you like, for example in iCloud Drive. Every part is optional. Keep it out of any git repository, and share it with nobody: anyone who can read the folder can read your plan.</p>
+
+  <div class="card">
+    <h3>Start from the template</h3>
+    <p>On a Mac, in your clone of the repository:</p>
+    <pre><code>python3 scripts/hub_profile.py init ~/HubProfile
+python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
+    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names and counts only, never what a file holds. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
+    <ul>
+      <li><code>plan/PersonalPlan.json</code>: your home, money, health and to-dos.</li>
+      <li><code>plan/updates/*.json</code>: one small change to the plan per file.</li>
+      <li><code>cards/CardsPersonal.json</code>: your cards, with the last four digits only.</li>
+      <li><code>documents/*.pdf</code> and <code>media/*</code>: papers, videos and pictures.</li>
+      <li><code>resume/</code>: your résumé and what a rewrite may claim.</li>
+      <li><code>hub/connection.json</code>: the addresses of a hub or sheet, never a token.</li>
+      <li><code>build.json</code>: only for building your own signed copy.</li>
+    </ul>
+    <p>No secrets go in the folder: no token, password or key file. Mask identity, account and loan numbers on a paper before you add it.</p>
+  </div>
+
+  <div class="card">
+    <h3>A short example, with invented numbers</h3>
+    <p>Say you have ₹2,50,000 in the bank, you never want to go below ₹1,50,000, and your salary is ₹90,000. Open <code>plan/PersonalPlan.json</code> and find <code>"roadmap"</code>. Change these three values: the opening balance, the floor, and the amount of the event called <code>Salary</code>.</p>
+    <pre><code>"openingBalance": { "amount": 250000, "asOf": "2027-01-04",
+                    "source": "Typed in from the bank app" }
+"reserveFloor": 150000
+
+"title": "Salary", "amount": 90000, "date": "2027-01-31"</code></pre>
+    <p>Run the <code>check</code> command again; it ends with <code>ok</code> when it finds no fault. Then, on the phone, open <strong>Settings &gt; Backup &amp; restore &gt; Import a profile folder</strong> and choose the folder. Hub shows what it found and what it would change, and waits for you to tap <strong>Import</strong>. The imported plan replaces the one on the phone; a copy of the old one is kept first.</p>
+    <p>To change part of a plan without replacing it, use <strong>Apply a plan update</strong> and pick one file from <code>plan/updates/</code>. Its checks must match what is on the phone, or nothing changes.</p>
+  </div>
+
+  <div class="card">
+    <h3>Build your own signed copy with your data in it</h3>
+    <p>In the folder's <code>build.json</code>, set <code>bundleId</code> and <code>team</code> to your own. The template also spells out <code>widgetBundleId</code>, <code>appKeychainGroup</code> and <code>sharedKeychainGroup</code> with example values: delete those three lines, and they follow from your bundle id and team. Change <code>keychainServicePrefix</code> before your first install if you like, not after. Then either make the Xcode project:</p>
+    <pre><code>python3 scripts/generate_project.py --profile ~/HubProfile</code></pre>
+    <p>or build, sign and keep the signed app. This one also needs a signing identity, provisioning profiles and entitlement files named in <code>build.json</code>. It does not install on a phone.</p>
+    <pre><code>scripts/release_personal.sh --profile ~/HubProfile</code></pre>
+    <p>The full format is in the <a href="https://github.com/ayush5harma/hub/blob/main/template/profile/README.md">profile folder guide</a>.</p>
+  </div>
+</section>
+
+<section id="connect" aria-labelledby="connect-h" style="--accent: var(--purple)">
+  <h2 id="connect-h">Connections</h2>
+  <p>Hub is meant to be useful with none of these. Each is optional. The first three and Eider do nothing until you set them up or use them. The update check is the exception: it is <strong>on until you switch it off</strong>.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Your own hub server</h3>
+      <span class="state">Off until you set it up</span>
+      <p>A small server you run yourself, from the <a href="https://github.com/ayush5harma/claude-for-safari">claude-for-safari</a> project, folder <code>bridge/</code>. There is no shared or hosted one, and it needs your own Claude access.</p>
+      <dl>
+        <dt>What goes where</dt>
+        <dd>What the feature you use needs goes to your server, and from it to Anthropic, whose Claude reads it: for example your question with a summary of that part of the app, or job titles and skills (never your current pay or employer). A card statement goes as text, with card numbers cut to their last four digits and the names and address lines you list replaced; anything else printed on it goes as printed.</dd>
+        <dt>When</dt>
+        <dd>Mostly when you tap. Once a hub is connected, some things also run by themselves: waiting shopping research when the app comes forward, and a due loan rate check or a job search when you open those pages.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h3>A Google Sheet ledger</h3>
+      <span class="state">Off until you set it up</span>
+      <p>Your own sheet, shared between you and any assistant, through a <a href="https://github.com/ayush5harma/hub/tree/main/tools/hub-ledger">script you deploy</a> to your Google account.</p>
+      <dl>
+        <dt>What goes where</dt>
+        <dd>Job leads with their notes and status go to that sheet. Your to-dos and dates for the next 60 days, and their amounts, go only if you turn on each sharing switch; both start off.</dd>
+        <dt>Note</dt>
+        <dd>Whoever owns the script can read what is sent.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h3>INDmoney</h3>
+      <span class="state">Only when you tap</span>
+      <p>Brings in your investment holdings.</p>
+      <dl>
+        <dt>What goes where</dt>
+        <dd>You sign in on INDmoney's own page, and Hub asks <code>mcp.indmoney.com</code> for your holdings. Hub removes its access afterwards and keeps no token.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h3>Eider</h3>
+      <span class="state">Only when you tap</span>
+      <p>One way to install and update Hub.</p>
+      <dl>
+        <dt>What goes where</dt>
+        <dd>Tapping <strong>Update</strong> opens Eider or the release page. Hub does not do this unless you tap it.</dd>
+      </dl>
+    </div>
+
+    <div class="card">
+      <h3>GitHub's release list</h3>
+      <span class="state">On until you switch it off</span>
+      <p>Tells you about a newer version.</p>
+      <dl>
+        <dt>What goes where</dt>
+        <dd>A request for Hub's public list of releases goes to <code>api.github.com</code> about once a day, and when you tap <strong>Check for Updates</strong>. It names itself "Hub" and adds nothing about you; GitHub sees your internet address.</dd>
+        <dt>Switch off</dt>
+        <dd><strong>Settings &gt; Updates</strong>, then <strong>Check for updates automatically</strong>.</dd>
+      </dl>
+    </div>
+  </div>
+
+  <p>There are a few other ways data can leave, each tied to something you choose: a to-do that checks a Madhya Pradesh land record or revenue case, Reminders and Calendar sync, Siri and Shortcuts, backups and exports you share, and links you open. <a href="https://github.com/ayush5harma/hub/blob/main/PRIVACY.md">PRIVACY.md</a> lists every one.</p>
+</section>
+
+<section id="assumes" aria-labelledby="assumes-h" style="--accent: var(--teal)">
+  <h2 id="assumes-h">What it assumes</h2>
+  <p>Hub began as one person's app for buying a home in India, and it is still shaped that way. Read this before you spend time on it.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Built around India</h3>
+      <ul>
+        <li><strong>Rupees only.</strong> There is no other currency.</li>
+        <li><strong>Tax is India's tax year 2026-27, new regime,</strong> and nothing else. Much of the estimate has not been checked against a real filing: treat it as a sketch.</li>
+        <li><strong>Statement readers know a few layouts:</strong> savings statements from SBI, IDFC FIRST and IndusInd, one lender's home loan statement, one payslip layout, Groww capital gains reports and the Annual Information Statement.</li>
+        <li><strong>Card reward rules</strong> cover a small list of Indian cards. Other cards work, and their rules read as not known.</li>
+        <li><strong>One state's land records:</strong> a to-do can check a record or a revenue case on the public portals of <strong>Madhya Pradesh</strong>. If Hub cannot read the portal's captcha, you type it.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Works anywhere</h3>
+      <ul>
+        <li>The home parts: papers, to-dos, stages, repairs and the shopping list.</li>
+        <li>The health sprint, with its daily blocks and checkpoints.</li>
+        <li>Backups, Reminders and Calendar, Siri and Shortcuts.</li>
+      </ul>
+      <p>If you live outside India, amounts still show in rupees, and the money and tax parts will not fit you. Hub is in English only.</p>
+    </div>
+  </div>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-h" style="--accent: var(--red)">
+  <h2 id="privacy-h">Privacy and security</h2>
+  <div class="card">
+    <h3>Where your data lives</h3>
+    <ul>
+      <li>On the phone, as files in the app's own storage, protected by iOS file encryption. Tokens and statement passwords are in the Keychain, on this device only.</li>
+      <li>In your iPhone or computer backups, which include the app's files.</li>
+      <li>In backups you save from Hub. With a password a backup is encrypted. Without one, anyone who gets the file can read your data.</li>
+    </ul>
+    <p>Hub has no server of its own, no account, no advertising, no analytics and no crash reporting, and it uses no third-party code. The people who publish it receive nothing from the app.</p>
+
+    <h3>Limits to know about</h3>
+    <ul>
+      <li>There is no app lock. Anyone holding your unlocked phone can read Hub, and the app switcher shows its last screen.</li>
+      <li>In a build that has the Home Screen widget, the widget can show amounts, health progress and your latest weight.</li>
+    </ul>
+    <p>Read <a href="https://github.com/ayush5harma/hub/blob/main/PRIVACY.md">PRIVACY.md</a> for every place data can go and how to keep it from going there, and <a href="https://github.com/ayush5harma/hub/blob/main/SECURITY.md">SECURITY.md</a> for how Hub treats what it gets and how to report a vulnerability privately. Please do not open a public issue for a security problem.</p>
+  </div>
+</section>
+
+<section id="contribute" aria-labelledby="contribute-h" style="--accent: var(--blue)">
+  <h2 id="contribute-h">Contribute</h2>
+  <div class="card">
+    <p>Hub is deliberately narrow: one country, one currency, a home, the money around it and a health routine. A change that makes those work better is welcome. A new area is worth an issue first.</p>
+    <p>Never put your own plan, statement, paper, backup or profile folder in the repository or in an issue. Every name, amount and document there is invented.</p>
+    <ul>
+      <li><a href="https://github.com/ayush5harma/hub/blob/main/CONTRIBUTING.md">How to contribute</a>: build, test and the leak check.</li>
+      <li><a href="https://github.com/ayush5harma/hub/issues">Issue tracker</a>.</li>
+      <li><a href="https://github.com/ayush5harma/hub/blob/main/LICENSE">MIT licence</a>.</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>iPhone, iPad, Mac, Siri and App Store are trademarks of Apple Inc. Hub is an independent project, not affiliated with or endorsed by Apple, Anthropic, any bank or broker named here, or any government.</p>
+</footer>
+
+</div>
 </body>
 </html>
