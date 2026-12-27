@@ -69,11 +69,13 @@ public struct BackupAddressChange: Identifiable, Equatable, Sendable {
         return scheme + host.lowercased() + (parts.port.map { ":\($0)" } ?? "")
     }
 
-    /// Every shared sheet is on script.google.com, so two addresses on one host also show how they end.
+    /// Every shared sheet is on script.google.com, so an address also shows how it ends, unless the one beside
+    /// it is on another host. With nothing connected the end is all that tells a sheet from someone else's.
     private static func name(_ address: String, beside other: String?) -> String {
-        guard let name = host(address) else { return "an address Hub cannot read" }
-        guard let other, host(other) == name, let parts = URLComponents(string: address) else { return name }
+        guard let name = host(address), let parts = URLComponents(string: address) else { return "an address Hub cannot read" }
         let rest = parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+        if rest.isEmpty || rest == "/" { return name }
+        if let other, host(other) != name { return name }
         return "\(name) (ending \(rest.suffix(24)))"
     }
 }
@@ -350,7 +352,8 @@ public struct BackupEngine: Sendable {
     }
 
     /// A connection in `addressChanges` and not in `accepting` keeps this phone's address and secret, and
-    /// the file's are left out: a backup must never decide on its own where the app sends data.
+    /// the file's are left out: a backup must never decide on its own where the app sends data. One the file
+    /// has no address for stays as well, so a backup cannot disconnect the phone without saying so.
     public func restore(_ contents: BackupContents, accepting: Set<BackupAddressChange.Connection> = []) throws {
         // Unpacked files that are gone (already restored, or cancelled) must not read as an empty phone.
         guard contents.manifest.entries.allSatisfy({
@@ -359,11 +362,16 @@ public struct BackupEngine: Sendable {
         let encrypted = contents.header.encryption != nil
         let refused = Set(try addressChanges(contents).filter { !accepting.contains($0.connection) }
             .map { BackupInventory.service($0.connection.rawValue) })
-        let incoming = Self.restorable(contents).filter { !refused.contains($0.service) }
+        let offered = Self.restorable(contents)
+        let kept = refused.union(BackupAddressChange.Connection.allCases.map { BackupInventory.service($0.rawValue) }
+            .filter { service in
+                !offered.contains { $0.service == service && !BackupInventory.isSecret(service: service, account: $0.account) }
+            })
+        let incoming = offered.filter { !kept.contains($0.service) }
         let current = try secrets.items()
         var target = Dictionary(current.map { ([$0.service, $0.account], $0) }, uniquingKeysWith: { a, _ in a })
         if encrypted {
-            target = Dictionary((incoming + current.filter { refused.contains($0.service) }).map { ([$0.service, $0.account], $0) },
+            target = Dictionary((incoming + current.filter { kept.contains($0.service) }).map { ([$0.service, $0.account], $0) },
                                 uniquingKeysWith: { _, b in b })
         } else {
             // Without secrets the file brings the addresses. A secret on this phone stays only if it still
@@ -377,12 +385,37 @@ public struct BackupEngine: Sendable {
         }
         let renames = try folderRenames(in: contents.folder)
         try keepOwnAddressSuggestion(in: contents.folder, renames: renames)
+        let putBack = kept.contains(BackupInventory.ledgerService)
+            ? try keepOwnSharing(in: contents.folder, renames: renames) : {}
+        // The opened file stays whole for another try, which may accept the sheet after all.
+        defer { putBack() }
         try apply(from: contents.folder, settings: try Self.values(contents.settings), secrets: Array(target.values),
                   renames: renames, note: contents.header.createdAt)
         try? files.removeItem(at: contents.folder)
     }
 
     public func discard(_ contents: BackupContents) { try? files.removeItem(at: contents.folder) }
+
+    /// The sharing switches and the sheet's name say what goes to the sheet now connected, so when that one
+    /// stays they stay too. Returns what puts the opened file's plan back as it was.
+    private func keepOwnSharing(in staging: URL, renames: [String: String]) throws -> () -> Void {
+        func object(_ data: Data) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] }
+        let theirs = renames.first { $0.value == BackupInventory.dataFolderName }?.key
+        let url = (theirs.map { staging.appendingPathComponent($0) }
+            ?? staging.appendingPathComponent("ApplicationSupport").appendingPathComponent(BackupInventory.dataFolderName))
+            .appendingPathComponent("plan.json")
+        guard let original = try? Data(contentsOf: url), var plan = object(original) else { return {} }
+        let own = locations.container["ApplicationSupport"]?.appendingPathComponent(BackupInventory.dataFolderName)
+            .appendingPathComponent("plan.json")
+        let mine = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)?["ledger"] as? [String: Any] ?? [:]
+        let file = plan["ledger"] as? [String: Any] ?? [:]
+        var ledger = file
+        for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "sheetName", "sheetURL"] { ledger[key] = mine[key] }
+        guard !NSDictionary(dictionary: ledger).isEqual(to: file) else { return {} }
+        plan["ledger"] = ledger
+        try JSONSerialization.data(withJSONObject: plan).write(to: url)
+        return { try? original.write(to: url) }
+    }
 
     /// A connection screen fills itself in from this file, so the one a backup holds is left out: it would
     /// put an address nobody confirmed where the next token is typed. This phone's own is carried over.
