@@ -274,7 +274,7 @@ struct HubRestoreSheet: View {
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("restore.confirm")
         } footer: {
-            Text("It replaces what is in Hub now. You can undo this once.")
+            Text("It replaces what is in Hub now. A connection this file does not hold stays. You can undo this once.")
         }
         if !contents.manifest.counts.isEmpty {
             Section("In this backup") {

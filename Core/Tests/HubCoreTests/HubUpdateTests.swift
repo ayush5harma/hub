@@ -185,6 +185,13 @@ struct HubUpdateValidationTests {
         let bare = try accepted(HubProposedAction(kind: "addRoadmapItem", title: "Call the agent", due: "2027-01-12",
                                                   direction: "none"))
         #expect(bare.preview == "New: Call the agent, 12 Jan 2027")
+        // The time is saved, and in or out decides where the item is listed, so both show without an amount.
+        let timed = try accepted(HubProposedAction(kind: "addRoadmapItem", title: "Pay", due: "2027-01-12T03:15",
+                                                   direction: "in"))
+        #expect(timed.preview == "New: Pay, 12 Jan 2027, 03:15, money in, amount not set")
+        let aside = try accepted(HubProposedAction(kind: "addRoadmapItem", title: "Note the sum", due: "2027-01-12",
+                                                   amountINR: 500, direction: "none"))
+        #expect(aside.preview == "New: Note the sum, 12 Jan 2027, ₹500, neither in nor out")
     }
 
     @Test("Add item refuses no title, no real date, a direction outside its choices, a bad amount and a repeat")

@@ -65,7 +65,8 @@ final class JobFitModel {
     /// The résumé may have been added or changed since the page was last looked at.
     func readResume() { resumeStamp = resume().map(JobFitStamp.of) }
 
-    /// The page's button: rates the open jobs that have no rating. It sends the résumé, so only a tap whose\n    /// label says that calls it; opening the page does not (2026-12-27).
+    /// The page's button: rates the open jobs that have no rating. It sends the résumé, so only a tap whose
+    /// label says that calls it; opening the page does not (2026-12-27).
     func rateDue(visit: UUID) async {
         if visit != self.visit {
             self.visit = visit

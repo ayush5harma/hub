@@ -283,7 +283,8 @@ struct ResumePage: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add your résumé").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("resume.status")
-            note("Bring in the PDF and its LaTeX source from Files.")
+            note("Bring in the PDF and its LaTeX source from Files. A .tex file on its own is sent to your hub, "
+                 + "which builds the PDF.")
             if let working = store.working {
                 HStack(spacing: 12) {
                     ProgressView()
@@ -309,8 +310,13 @@ struct ResumePage: View {
                 ShareLink(item: tex) { Label("Share LaTeX source", systemImage: "curlybraces") }
                     .accessibilityIdentifier("resume.files.shareTex")
             }
-            Button("Bring in from Files", systemImage: "folder") { importing = true }
-                .accessibilityIdentifier("resume.files.bringIn")
+            // The second line is the menu's subtitle: choosing a .tex with no PDF sends it (2026-12-27).
+            Button { importing = true } label: {
+                Text("Bring in from Files")
+                Text("A .tex on its own goes to your hub")
+                Image(systemName: "folder")
+            }
+            .accessibilityIdentifier("resume.files.bringIn")
             if store.main?.hasTex == true, !store.lacksPDFBuilds {
                 Button("Rebuild PDF", systemImage: "arrow.clockwise") { confirmingRebuild = true }
                     .accessibilityIdentifier("resume.files.rebuild")

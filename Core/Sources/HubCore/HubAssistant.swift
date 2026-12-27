@@ -282,6 +282,10 @@ public struct HubAssistantMoment: Equatable, Hashable, Sendable, Comparable {
     }
 
     public var hasTime: Bool { time != nil }
+    /// The day and time a reminder is saved with: one given as a whole day rings at the roadmap's 09:00.
+    public var asReminder: HubAssistantMoment {
+        hasTime ? self : HubAssistantMoment("\(day)T\(RoadmapEngine.defaultReminderTime)") ?? self
+    }
     public var text: String { time.map { "\(day)T\($0)" } ?? day }
 
     /// "Fri 27 Nov 2026" or "Fri 27 Nov 2026, 09:30", the same on every device.
@@ -553,7 +557,7 @@ public enum HubAssistantValidator {
             if let due, past(due) { return fail("the due date \(due.display) is in the past.") }
             let notes = optional(p.notes, notesLimit)
             return ok(.createReminder(title: title, due: due, notes: notes), target: "New reminder ‘\(title)’",
-                      before: nil, after: (due.map { "Due \($0.display)" } ?? "No due date") + noted(notes))
+                      before: nil, after: (due.map { "Due \($0.asReminder.display)" } ?? "No due date") + noted(notes))
         case .rescheduleReminder:
             guard let id = HubAssistantTargets.cleanID(p.reminderID), let item = targets.reminders[id] else {
                 return fail("no reminder Hub knows has that id.")
@@ -561,7 +565,7 @@ public enum HubAssistantValidator {
             guard let parsed = moment(p.due), let due = parsed else { return fail("the new due date is missing or not a real date.") }
             guard !past(due) else { return fail("the new due date \(due.display) is in the past.") }
             return ok(.rescheduleReminder(reminderID: id, due: due), target: "Reminder ‘\(item.title)’",
-                      before: "Due \(when(item.when))", after: "Due \(due.display)" + (item.checkpoint ? movesCheckpoint : ""))
+                      before: "Due \(when(item.when))", after: "Due \(due.asReminder.display)" + (item.checkpoint ? movesCheckpoint : ""))
         case .completeReminder:
             guard let id = HubAssistantTargets.cleanID(p.reminderID), let item = targets.reminders[id] else {
                 return fail("no reminder Hub knows has that id.")
@@ -683,12 +687,29 @@ public enum HubAssistantValidator {
     }
 
     /// Model-written text as it may be shown and stored. Control and format characters (direction
-    /// overrides, zero width, tags) can make a preview read differently from what is written, so they
-    /// go. A title is one line; a note keeps its lines, with no run of blank ones to push text out of sight.
+    /// overrides, zero width, tags), variation selectors and blank glyphs can make a preview read differently
+    /// from what is written, so they go. The two joiners stay between Indic letters, where Hindi and its
+    /// neighbours use them to shape a conjunct (2026-12-27). A title is one line; a note keeps its lines,
+    /// with no run of blank ones to push text out of sight.
     static func plain(_ text: String, lines: Bool = false) -> String {
         var cleaned = String.UnicodeScalarView()
-        for scalar in text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars {
-            if CharacterSet.newlines.contains(scalar) {
+        let scalars = Array(text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars)
+        /// A letter or mark of Devanagari through Sinhala.
+        func indic(_ index: Int) -> Bool {
+            guard scalars.indices.contains(index), (0x0900...0x0DFF).contains(scalars[index].value) else { return false }
+            switch scalars[index].properties.generalCategory {
+            case .otherLetter, .modifierLetter, .nonspacingMark, .spacingMark: return true
+            default: return false
+            }
+        }
+        // Hangul fillers and the blank Braille pattern draw nothing, though Unicode calls them letters and symbols.
+        let blank: Set<Unicode.Scalar> = ["\u{115F}", "\u{1160}", "\u{3164}", "\u{FFA0}", "\u{2800}"]
+        for (index, scalar) in scalars.enumerated() {
+            if scalar == "\u{200C}" || scalar == "\u{200D}" {
+                if indic(index - 1), indic(index + 1) { cleaned.append(scalar) }
+            } else if blank.contains(scalar) || scalar.properties.isVariationSelector {
+                continue
+            } else if CharacterSet.newlines.contains(scalar) {
                 cleaned.append(lines ? "\n" : " ")
             } else if scalar == "\t" {
                 cleaned.append(" ")
