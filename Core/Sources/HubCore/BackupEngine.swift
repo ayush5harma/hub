@@ -416,7 +416,8 @@ public struct BackupEngine: Sendable {
         let mine = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)?["ledger"] as? [String: Any] ?? [:]
         let file = plan["ledger"] as? [String: Any] ?? [:]
         var ledger = file
-        for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "sheetName", "sheetURL"] { ledger[key] = mine[key] }
+        for key in ["shareAgenda", "includeAmounts", "agendaNeedsClearing", "shareSnapshot", "snapshotNeedsClearing",
+                    "sheetName", "sheetURL"] { ledger[key] = mine[key] }
         guard !NSDictionary(dictionary: ledger).isEqual(to: file) else { return {} }
         plan["ledger"] = ledger
         // `data(withJSONObject:)` raises an uncatchable exception on a value JSON cannot hold.

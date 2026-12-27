@@ -74,6 +74,16 @@ public struct TaskLiveCheck: Codable, Sendable, Equatable {
         self.landRecord = landRecord
     }
 
+    /// "RCMS: In process · With the presiding officer", the words of the to-do's row and of the sheet's
+    /// Snapshot tab. Nil before the first answer.
+    public var statusLine: String? {
+        guard kind.isSupported, let result = lastResult else { return nil }
+        let summary = result.plainSummary
+        // "MP Bhulekh: your name is on the record": the sentence continues the source's name.
+        guard kind == .mpBhulekhOwnerRecord else { return "\(kind.sourceName): \(summary)" }
+        return "\(kind.sourceName): \(summary.prefix(1).lowercased())\(summary.dropFirst())"
+    }
+
     /// A check older than this starts again by itself when the to-do is opened.
     public static let staleAfter: TimeInterval = 24 * 60 * 60
     /// How long a change stays called out on the to-do.

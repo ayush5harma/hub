@@ -69,14 +69,24 @@ public struct LedgerRequest: Encodable, Equatable, Sendable {
     /// Absent leaves the Agenda tab alone; an empty list clears it.
     public var agenda: [LedgerAgendaItem]?
     public var inboxHandled: [LedgerHandled]?
+    /// As `agenda`, for the Snapshot tab.
+    public var snapshot: [LedgerSnapshotRow]?
 
     public static let claim = LedgerRequest(op: "claim")
     public static func ping(key: String) -> LedgerRequest { LedgerRequest(op: "ping", key: key) }
     public static func sync(key: String, today: String, leads: [LedgerLead] = [], agenda: [LedgerAgendaItem]? = nil,
-                            inboxHandled: [LedgerHandled] = []) -> LedgerRequest {
+                            inboxHandled: [LedgerHandled] = [], snapshot: [LedgerSnapshotRow]? = nil) -> LedgerRequest {
         LedgerRequest(op: "sync", key: key, today: today, by: "Hub", leads: leads.isEmpty ? nil : leads, agenda: agenda,
-                      inboxHandled: inboxHandled.isEmpty ? nil : inboxHandled)
+                      inboxHandled: inboxHandled.isEmpty ? nil : inboxHandled, snapshot: snapshot)
     }
+}
+
+/// What a sync changed in the sheet. Only the counts the app acts on are read.
+public struct LedgerWrote: Decodable, Equatable, Sendable {
+    /// Absent from a script older than the Snapshot tab.
+    public var snapshotRows: Int?
+
+    public init(snapshotRows: Int? = nil) { self.snapshotRows = snapshotRows }
 }
 
 public struct LedgerAnswer: Decodable, Equatable, Sendable {
@@ -90,12 +100,14 @@ public struct LedgerAnswer: Decodable, Equatable, Sendable {
     public var leadsSkipped: [LedgerSkippedRow]?
     public var inbox: [LedgerInboxRow]?
     public var inboxSkipped: [LedgerSkippedRow]?
+    public var wrote: LedgerWrote?
 
     public init(ok: Bool = true, version: Int? = 1, key: String? = nil, sheet: LedgerSheet? = nil,
                 leads: [LedgerLead]? = nil, leadsSkipped: [LedgerSkippedRow]? = nil,
-                inbox: [LedgerInboxRow]? = nil, inboxSkipped: [LedgerSkippedRow]? = nil) {
+                inbox: [LedgerInboxRow]? = nil, inboxSkipped: [LedgerSkippedRow]? = nil, wrote: LedgerWrote? = nil) {
         self.ok = ok; self.version = version; self.key = key; self.sheet = sheet; self.leads = leads
         self.leadsSkipped = leadsSkipped; self.inbox = inbox; self.inboxSkipped = inboxSkipped
+        self.wrote = wrote
     }
 
     /// The answer, or the error it reports. Anything that is not the script's JSON is `unexpectedAnswer`:

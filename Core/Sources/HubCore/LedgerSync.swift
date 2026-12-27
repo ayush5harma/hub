@@ -50,6 +50,10 @@ public struct LedgerState: Codable, Equatable, Sendable {
     public var includeAmounts = false
     /// Sharing was switched off and the Agenda tab has not been emptied yet.
     public var agendaNeedsClearing = false
+    /// The Snapshot tab's own switch, off unless the owner turns it on.
+    public var shareSnapshot = false
+    /// Sharing was switched off and the script has not yet said the Snapshot tab is empty.
+    public var snapshotNeedsClearing = false
 
     public init() {}
 
@@ -66,6 +70,8 @@ public struct LedgerState: Codable, Equatable, Sendable {
         shareAgenda = try c.decodeIfPresent(Bool.self, forKey: .shareAgenda) ?? false
         includeAmounts = try c.decodeIfPresent(Bool.self, forKey: .includeAmounts) ?? false
         agendaNeedsClearing = try c.decodeIfPresent(Bool.self, forKey: .agendaNeedsClearing) ?? false
+        shareSnapshot = try c.decodeIfPresent(Bool.self, forKey: .shareSnapshot) ?? false
+        snapshotNeedsClearing = try c.decodeIfPresent(Bool.self, forKey: .snapshotNeedsClearing) ?? false
     }
 
     public var sheet: LedgerSheet? {
@@ -99,6 +105,28 @@ public struct LedgerState: Codable, Equatable, Sendable {
 
     public mutating func agendaSent(_ items: [LedgerAgendaItem]) {
         if !shareAgenda && items.isEmpty { agendaNeedsClearing = false }
+    }
+
+    public mutating func setSnapshotSharing(_ on: Bool) {
+        guard on != shareSnapshot else { return }
+        shareSnapshot = on
+        snapshotNeedsClearing = !on
+    }
+
+    /// What this sync sends for the Snapshot tab, by the rule of `agenda`.
+    public func snapshot(_ rows: () -> [LedgerSnapshotRow]) -> [LedgerSnapshotRow]? {
+        shareSnapshot ? rows() : snapshotNeedsClearing ? [] : nil
+    }
+
+    /// `written` is the script's count. A script from before the tab ignores the field and sends none,
+    /// so the clear stays owed until one confirms it.
+    public mutating func snapshotSent(_ rows: [LedgerSnapshotRow], written: Int?) {
+        if !shareSnapshot && rows.isEmpty && written != nil { snapshotNeedsClearing = false }
+    }
+
+    /// True when the sheet's script is older than this switch and the owner has to paste the new one.
+    public func scriptIgnoredSnapshot(sent: [LedgerSnapshotRow]?, written: Int?) -> Bool {
+        shareSnapshot && sent != nil && written == nil
     }
 }
 

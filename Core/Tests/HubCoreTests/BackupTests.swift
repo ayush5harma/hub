@@ -283,6 +283,8 @@ final class BackupTests: XCTestCase {
         var ledger = LedgerState()
         ledger.shareAgenda = sharing
         ledger.includeAmounts = sharing
+        ledger.shareSnapshot = sharing
+        ledger.snapshotNeedsClearing = !sharing
         ledger.sheetName = sharing ? "Sheet of the file" : "Sheet of this phone"
         plan.ledger = ledger
         try phone.write("Library/Application Support/\(BackupInventory.dataFolderName)/plan.json", JSONEncoder().encode(plan))
@@ -291,11 +293,13 @@ final class BackupTests: XCTestCase {
     private func sheetSharing() throws -> [String] {
         let data = try XCTUnwrap(phone.files["Library/Application Support/\(BackupInventory.dataFolderName)/plan.json"])
         let ledger = try XCTUnwrap(JSONDecoder().decode(PlanData.self, from: data).ledger)
-        return ["\(ledger.shareAgenda)", "\(ledger.includeAmounts)", ledger.sheetName ?? ""]
+        return ["\(ledger.shareAgenda)", "\(ledger.includeAmounts)", "\(ledger.shareSnapshot)", "\(ledger.snapshotNeedsClearing)",
+                ledger.sheetName ?? ""]
     }
 
     func testASheetThatStaysKeepsItsOwnSharingSwitches() throws {
-        let ofThePhone = ["false", "false", "Sheet of this phone"], ofTheFile = ["true", "true", "Sheet of the file"]
+        let ofThePhone = ["false", "false", "false", "true", "Sheet of this phone"]
+        let ofTheFile = ["true", "true", "true", "false", "Sheet of the file"]
         for fileHasSheet in [true, false] {
             try phone.fill("a")
             if !fileHasSheet {
@@ -325,7 +329,7 @@ final class BackupTests: XCTestCase {
         let fresh = try phone.backUp(password: "correct horse")
         phone.wipe()
         try phone.restore(fresh, password: "correct horse", accepting: [])
-        XCTAssertEqual(try sheetSharing(), ["false", "false", ""])
+        XCTAssertEqual(try sheetSharing(), ["false", "false", "false", "false", ""])
     }
 
     func testAConfirmationNamesTheTwoHosts() {
