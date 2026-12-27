@@ -687,12 +687,29 @@ public enum HubAssistantValidator {
     }
 
     /// Model-written text as it may be shown and stored. Control and format characters (direction
-    /// overrides, zero width, tags) can make a preview read differently from what is written, so they
-    /// go. A title is one line; a note keeps its lines, with no run of blank ones to push text out of sight.
+    /// overrides, zero width, tags), variation selectors and blank glyphs can make a preview read differently
+    /// from what is written, so they go. The two joiners stay between Indic letters, where Hindi and its
+    /// neighbours use them to shape a conjunct (2026-12-27). A title is one line; a note keeps its lines,
+    /// with no run of blank ones to push text out of sight.
     static func plain(_ text: String, lines: Bool = false) -> String {
         var cleaned = String.UnicodeScalarView()
-        for scalar in text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars {
-            if CharacterSet.newlines.contains(scalar) {
+        let scalars = Array(text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars)
+        /// A letter or mark of Devanagari through Sinhala.
+        func indic(_ index: Int) -> Bool {
+            guard scalars.indices.contains(index), (0x0900...0x0DFF).contains(scalars[index].value) else { return false }
+            switch scalars[index].properties.generalCategory {
+            case .otherLetter, .modifierLetter, .nonspacingMark, .spacingMark: return true
+            default: return false
+            }
+        }
+        // Hangul fillers and the blank Braille pattern draw nothing, though Unicode calls them letters and symbols.
+        let blank: Set<Unicode.Scalar> = ["\u{115F}", "\u{1160}", "\u{3164}", "\u{FFA0}", "\u{2800}"]
+        for (index, scalar) in scalars.enumerated() {
+            if scalar == "\u{200C}" || scalar == "\u{200D}" {
+                if indic(index - 1), indic(index + 1) { cleaned.append(scalar) }
+            } else if blank.contains(scalar) || scalar.properties.isVariationSelector {
+                continue
+            } else if CharacterSet.newlines.contains(scalar) {
                 cleaned.append(lines ? "\n" : " ")
             } else if scalar == "\t" {
                 cleaned.append(" ")

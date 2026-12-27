@@ -88,6 +88,34 @@ struct HubAssistantContractTests {
         #expect(result.actions.last?.change == .addMoveInItem(itemName: "Lamp", category: "Lig hts", budgetINR: nil, needs: nil))
     }
 
+    private func written(_ title: String) throws -> [Unicode.Scalar] {
+        let result = try validate([HubProposedAction(kind: "createReminder", title: title)])
+        guard case .createReminder(let saved, _, _) = try #require(result.actions.first).change else { return [] }
+        return Array(saved.unicodeScalars)
+    }
+
+    @Test("Blank glyphs and variation selectors are removed (2026-12-27)", arguments: [
+        "\u{FE0F}", "\u{FE00}", "\u{E0100}", "\u{180B}", "\u{3164}", "\u{115F}", "\u{1160}", "\u{FFA0}", "\u{2800}"
+    ])
+    func blankGlyphs(_ hidden: String) throws {
+        #expect(try written("Pay\(hidden) rent") == Array("Pay rent".unicodeScalars))
+    }
+
+    @Test("Hindi keeps a joiner that shapes a conjunct, and no other", arguments: [
+        "क्\u{200D}ष का बिल", "क्\u{200C}ष का बिल", "महाराष्ट्र की सूर्\u{200D}या"
+    ])
+    func hindiJoiners(_ title: String) throws {
+        #expect(try written(title) == Array(title.unicodeScalars))
+    }
+
+    @Test("A joiner that is not between Indic letters goes, in Hindi text too")
+    func strayJoiners() throws {
+        for (title, saved) in [("\u{200D}दूध\u{200C} लाना\u{200D}", "दूध लाना"), ("दू\u{200B}ध\u{200D}\u{200D}वाला", "दूधवाला"),
+                               ("दूध\u{200D}milk", "दूधmilk"), ("।\u{200D}क", "।क")] {
+            #expect(try written(title) == Array(saved.unicodeScalars))
+        }
+    }
+
     @Test("A request is trimmed and kept to the contract's limits")
     func requestLimits() throws {
         let request = try HubAssistantRequest.make(section: .home, question: "  What is due?  ", today: today,
