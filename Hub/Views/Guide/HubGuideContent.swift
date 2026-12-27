@@ -227,7 +227,8 @@ enum HubGuide {
         topic("settings", .gettingAround, "Settings", symbol: "person.crop.circle.fill", keywords: ["avatar", "export", "import", "reset", "backup", "restore", "connections", "name"],
               ["Tap the round avatar at the top right of Today for Settings.",
                "There you set the name behind the avatar, open Connections and Hub connection, and back up or restore Hub. This Guide and the tour are under Help.",
-               "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after a phone reset, choose Restore from a backup."]),
+               "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after a phone reset, choose Restore from a backup.",
+               "Updates: Hub asks GitHub once a day whether a newer version is out and says so on Today; switch that off, or check by hand, here."]),
     ]
 
     /// Ask Hub and Siri. The answer badges are read from HubAIProvider, so the Guide names them as

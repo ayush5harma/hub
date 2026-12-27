@@ -184,6 +184,10 @@ hold the Home Screen, **Edit > Add Widget**, search for Hub.
   `python3 scripts/hub_profile.py init <folder>`; see
   [template/profile](template/profile). Keep it out of any git repository.
 
+Hub asks GitHub for its list of releases once a day (again after an hour if that
+failed), to tell you about a newer version, unless you switch that off under
+**Settings > Updates**. Nothing about you is sent.
+
 [PRIVACY.md](PRIVACY.md) lists every place data can go, and how to keep it from
 going there.
 
