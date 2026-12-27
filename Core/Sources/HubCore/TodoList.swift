@@ -140,16 +140,21 @@ public enum TodoList {
                                       title: old == 1 ? "Update 1 old value" : "Update \(old) old values", date: ""))
         }
 
-        return Overdue.sorted(mergingRoadmap(Overdue.merged(result, home: home), finance: finance, today: today))
+        // From the saved roadmap: a line covers its to-dos whether or not it is one to list yet.
+        let covered = Overdue.covered(Overdue.merged(result, home: home), roadmap: finance.roadmap)
+        return Overdue.sorted(mergingRoadmap(covered.items, finance: finance, covering: covered.lines))
     }
 
     /// The roadmap often carries a line for a bill that Hub also knows from its own record. They are
     /// one payment: a card bill or the advance tax stays as the roadmap line, which can be ticked, and
     /// a month's loan interest stays as the interest, which can be recorded. A line already done or
-    /// skipped takes the bill with it.
-    private static func mergingRoadmap(_ items: [OverdueItem], finance: FinanceWorkspace, today: String) -> [OverdueItem] {
+    /// skipped takes the bill with it, unless a line names that bill in `covers`: then closing it leaves the
+    /// bill to be recorded. `covering` are the lines that already stand for a record's to-do.
+    private static func mergingRoadmap(_ items: [OverdueItem], finance: FinanceWorkspace,
+                                       covering: Set<String>) -> [OverdueItem] {
         guard let events = finance.roadmap?.events else { return items }
         var result = items
+        let named = Set(events.flatMap { ($0.covers ?? []).compactMap(\.ref) })
         func same(_ a: Double?, _ b: Double?) -> Bool {
             guard let a, let b else { return false }
             return abs(a - b) < 1
@@ -157,11 +162,12 @@ public enum TodoList {
         /// Folds `bill` into the roadmap line `event`: the line stays when it is listed, the bill goes
         /// when the line is closed, and both stay as they were when the line is neither.
         func fold(_ bill: OverdueItem, into event: RoadmapEvent) {
+            let ref = TodoRef(kind: bill.kind, sourceID: bill.sourceID)
             if let at = result.firstIndex(where: { $0.kind == .roadmap && $0.sourceID == event.id }) {
-                result[at] = result[at].covering(TodoRef(kind: bill.kind, sourceID: bill.sourceID),
+                result[at] = result[at].covering(ref,
                                                  amount: result[at].amount == nil ? bill.amount : nil)
                 result.removeAll { $0.id == bill.id }
-            } else if !event.status.isOpen {
+            } else if !event.status.isOpen && !named.contains(ref) {
                 result.removeAll { $0.id == bill.id }
             }
         }
@@ -178,7 +184,8 @@ public enum TodoList {
                 }
             case .loanInterest:
                 guard let event = outflows.first(where: {
-                    $0.status.isOpen && $0.date.prefix(7) == bill.date.prefix(7) && same($0.amount, bill.amount)
+                    $0.status.isOpen && !covering.contains($0.id) && $0.date.prefix(7) == bill.date.prefix(7)
+                        && same($0.amount, bill.amount)
                 }), let at = result.firstIndex(where: { $0.id == bill.id }) else { continue }
                 result[at] = result[at].covering(TodoRef(kind: .roadmap, sourceID: event.id))
                 result.removeAll { $0.kind == .roadmap && $0.sourceID == event.id }
