@@ -300,10 +300,10 @@ def generate(project: Path, who: Identity, private_files: list[Path]) -> None:
 
     common_settings = {
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "47",
+        "CURRENT_PROJECT_VERSION": "48",
         "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
         "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
-        "MARKETING_VERSION": "3.2",
+        "MARKETING_VERSION": "3.3",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "iphoneos",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
