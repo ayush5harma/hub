@@ -99,7 +99,8 @@ struct LedgerSection: View {
 
     @ViewBuilder private var setUp: some View {
         FinanceRowCard {
-            Text("A sheet of jobs and dates that any assistant can edit: deploy its script, then paste the address ending in /exec.")
+            Text("A sheet of jobs and dates that any assistant can edit: deploy its script, choose Hub ledger > Allow a phone "
+                 + "to connect in the sheet, then paste the address ending in /exec.")
             .font(HubType.supporting)
             .foregroundStyle(HubTheme.secondaryText)
             .fixedSize(horizontal: false, vertical: true)
@@ -132,7 +133,7 @@ struct LedgerSection: View {
             HubListRow("Sync now", subtitle: model.isBusy ? "Syncing" : lastSynced(state), symbol: "arrow.triangle.2.circlepath",
                        area: .finance, identifier: "finance.jobSwitch.ledger.sync", tap: .action { Task { await model.sync() } })
             if model.needsReconnect {
-                HubListRow("Reconnect", subtitle: "Reset the connection in the sheet first", symbol: "link", area: .finance,
+                HubListRow("Reconnect", subtitle: "In the sheet, reset the connection and allow a phone", symbol: "link", area: .finance,
                            identifier: "finance.jobSwitch.ledger.reconnect", tap: .action { Task { await model.reconnect() } })
             }
         }
@@ -144,10 +145,14 @@ struct LedgerSection: View {
                        identifier: "finance.jobSwitch.ledger.disconnect", tap: .action { disconnecting = true })
         }
         .confirmationDialog("Disconnect the shared ledger?", isPresented: $disconnecting, titleVisibility: .visible) {
-            Button("Disconnect", role: .destructive) { model.disconnect() }
+            Button("Disconnect", role: .destructive) {
+                model.disconnect()
+                // The copy a restore keeps for Undo would otherwise still hold the key.
+                try? HubBackupService.engine.forget(.ledger)
+            }
                 .accessibilityIdentifier("finance.jobSwitch.ledger.confirmDisconnect")
         } message: {
-            Text("Before connecting another phone, choose Hub ledger > Reset connection in the sheet. What is already written stays in the sheet.")
+            Text("Before connecting another phone, choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet.")
         }
     }
 

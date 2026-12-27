@@ -220,8 +220,8 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
         return try await Task.detached { try engine.open(url, password: password) }.value
     }
 
-    static func restore(_ contents: BackupContents) throws {
-        try engine.restore(contents)
+    static func restore(_ contents: BackupContents, accepting: Set<BackupAddressChange.Connection>) throws {
+        try engine.restore(contents, accepting: accepting)
         UserDefaults.standard.set(contents.header.createdAt, forKey: BackupInventory.lastBackupKey)
         reloadApp()
     }

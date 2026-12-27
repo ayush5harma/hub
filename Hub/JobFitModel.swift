@@ -65,7 +65,7 @@ final class JobFitModel {
     /// The résumé may have been added or changed since the page was last looked at.
     func readResume() { resumeStamp = resume().map(JobFitStamp.of) }
 
-    /// For the page opening, and again when jobs are added to it: rates the open jobs that have no rating.
+    /// The page's button: rates the open jobs that have no rating. It sends the résumé, so only a tap whose\n    /// label says that calls it; opening the page does not (2026-12-27).
     func rateDue(visit: UUID) async {
         if visit != self.visit {
             self.visit = visit
@@ -76,7 +76,7 @@ final class JobFitModel {
         await run()
     }
 
-    /// "Rate again" and "Rate all again": the owner's own ask, so there is no cap and no wait after a failure.
+    /// The buttons for one job or for the rated ones: the owner's own ask, so there is no cap and no wait after a failure.
     func rate(_ ids: [String]) async {
         readResume()
         unanswered.subtract(ids)
@@ -133,13 +133,9 @@ final class JobFitModel {
             }
             do {
                 if client == nil {
-                    // Unasked, a missing or older hub is nothing to say: the jobs are simply not rated. The owner
-                    // may have asked while the hub was still being looked at, and then it is said.
-                    guard let found = try hub() else {
-                        return drop(asked || !queue.isEmpty ? "Set up the hub connection first." : nil)
-                    }
+                    guard let found = try hub() else { return drop("Set up the hub connection first.") }
                     guard try await found.health().types?.contains("resume-fit") == true else {
-                        return drop(asked || !queue.isEmpty ? "Your hub cannot rate jobs yet. Update it." : nil)
+                        return drop("Your hub cannot rate jobs yet. Update it.")
                     }
                     client = found
                 }

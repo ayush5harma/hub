@@ -98,6 +98,9 @@ public enum BackupInventory {
     public static let dataFolderName = buildName("HubDataFolder", default: "Hub")
     public static let servicePrefix = buildName("HubKeychainServicePrefix", default: "hub")
 
+    /// Addresses a profile suggested, waiting on the connection screens (HubProfileSuggestion).
+    public static let addressSuggestionFile = "profile-connection.json"
+
     // MARK: Keychain (the app's own access group)
 
     public static func service(_ what: String) -> String { "\(servicePrefix).Hub.\(what).v1" }

@@ -54,7 +54,7 @@ public enum HubValidation {
             throw FinanceError.invalidInput("Duplicate card record")
         }
         for card in finance.cards {
-            guard card.outstanding.map({ $0.isFinite && $0 >= 0 }) ?? true,
+            guard card.outstanding.map({ AmountLimit.holds($0) && $0 >= 0 }) ?? true,
                   card.dueDate.map({ RepaymentEngine.parseDate($0) != nil }) ?? true else {
                 throw FinanceError.invalidInput("Card balance or due date")
             }

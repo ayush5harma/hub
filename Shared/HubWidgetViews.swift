@@ -573,7 +573,8 @@ enum HubWidgetSpeech {
 
     /// An exact amount: "12345 rupees", "minus 678 rupees".
     static func rupees(_ value: Double) -> String {
-        guard value.isFinite else { return "unknown amount" }
+        // Bounded before Int(), which traps beyond its range; the widget does not link Core (2026-12-27).
+        guard value.isFinite, abs(value) < 1e15 else { return "unknown amount" }
         let whole = Int(abs(value).rounded())
         return (value < 0 && whole > 0 ? "minus " : "") + "\(whole) rupees"
     }

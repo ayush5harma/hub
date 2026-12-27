@@ -124,6 +124,31 @@ do
   expect 1 "TEAM-ID.*project.pbxproj" "team id in: $case" "$CHECK" --tree "$tree"
 done
 
+# Token and mail shapes, put together here so this file holds neither.
+for case in "TOKEN ghp_$(printf 'a%.0s' $(seq 36))" "TOKEN AKIA$(printf 'Q%.0s' $(seq 16))" \
+  "TOKEN sk-ant-$(printf 'b%.0s' $(seq 40))" "EMAIL invented.person$(printf '@')gmail.com"
+do
+  tree="$(fresh shape)"
+  put "$tree" docs/a.txt "${case#* }"
+  expect 1 "${case%% *}.*docs/a.txt" "${case%% *} shape fails" "$CHECK" --tree "$tree"
+done
+
+tree="$(fresh zipped)"
+printf 'cd %s/someone/work\n' "$USERS" > "$T/inside.txt"
+(cd "$T" && python3 -c 'import zipfile,sys; zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED).write("inside.txt")' "$tree/fixture.xlsx")
+expect 1 "USER-PATH.*fixture.xlsx" "a user path inside a spreadsheet fails" "$CHECK" --tree "$tree"
+
+# A JPEG with an Exif directory, with and without a GPS entry.
+jpeg() {   # jpeg <path> <tag, two bytes as \\x escapes>
+  mkdir -p "$(dirname "$1")"
+  printf "\xff\xd8\xff\xe1\x00\x1cExif\x00\x00II*\x00\x08\x00\x00\x00\x01\x00$2\x04\x00\x01\x00\x00\x00\x00\x00\x00\x00\xff\xd9" > "$1"
+}
+tree="$(fresh picture)"
+jpeg "$tree/shot.jpg" '\x0f\x01'
+expect 0 "clean" "a picture without a place passes" "$CHECK" --tree "$tree"
+jpeg "$tree/shot.jpg" '\x25\x88'
+expect 1 "GPS.*shot.jpg" "a picture that says where it was taken fails" "$CHECK" --tree "$tree"
+
 tree="$(fresh userpath)"
 put "$tree" scripts/x.sh "cd $USERS/someone/work"
 expect 1 "USER-PATH.*scripts/x.sh" "an absolute user path fails" "$CHECK" --tree "$tree"

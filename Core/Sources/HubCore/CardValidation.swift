@@ -15,18 +15,19 @@ public enum CardsValidation {
                 throw FinanceError.invalidInput("Card cycle or statement day")
             }
             if let offset = p.dueOffsetDays, !(0...60).contains(offset) { throw FinanceError.invalidInput("Card due offset") }
-            if let limit = p.creditLimitINR, !(limit.isFinite && limit >= 0) { throw FinanceError.invalidInput("Card limit") }
+            if let limit = p.creditLimitINR, !(AmountLimit.holds(limit) && limit >= 0) { throw FinanceError.invalidInput("Card limit") }
             let payments = p.billPayments ?? []
             guard Set(payments.map(\.id)).count == payments.count,
                   payments.allSatisfy({ paid in
                       [paid.statementClosed, paid.dueDate, paid.paidOn].allSatisfy { HealthEngine.date($0) != nil }
-                          && (paid.amountINR.map { $0.isFinite && $0 >= 0 } ?? true)
+                          && (paid.amountINR.map { AmountLimit.holds($0) && $0 >= 0 } ?? true)
                   }) else { throw FinanceError.invalidInput("Card payment") }
-            for b in p.plannedBills where !(b.amountINR.isFinite && b.amountINR >= 0) { throw FinanceError.invalidInput("Planned bill amount") }
+            for b in p.plannedBills where !(AmountLimit.holds(b.amountINR) && b.amountINR >= 0) { throw FinanceError.invalidInput("Planned bill amount") }
         }
         let cards = Set(ws.profiles.map(\.id))
         for t in ws.transactions {
-            guard cards.contains(t.cardId), HealthEngine.date(t.date) != nil, t.amountINR.isFinite, t.amountINR >= 0 else {
+            guard cards.contains(t.cardId), HealthEngine.date(t.date) != nil, AmountLimit.holds(t.amountINR), t.amountINR >= 0,
+                  t.foreignAmount.map(AmountLimit.holds) ?? true else {
                 throw FinanceError.invalidInput("Card transaction")
             }
         }
@@ -76,7 +77,7 @@ public enum CardsValidation {
         }
         if let lag = set.creditLagDays, !(0...maxCreditLagDays).contains(lag) { problems.append("credit lag of \(lag) days") }
         for r in set.earn {
-            for v in [r.rate, r.pointsPer, r.perINR, r.minTxnINR].compactMap({ $0 }) where !(v.isFinite && v >= 0) {
+            for v in [r.rate, r.pointsPer, r.perINR, r.minTxnINR].compactMap({ $0 }) where !(AmountLimit.holds(v) && v >= 0) {
                 problems.append("rule \(r.id) has a negative or invalid figure")
             }
             if let rate = r.rate, rate > 1 { problems.append("rule \(r.id) rate \(rate) is above 1 (rates are fractions: 0.25 is 25%)") }
@@ -89,11 +90,11 @@ public enum CardsValidation {
         }
         problems += set.cardCaps.flatMap { capProblems($0, owner: "card cap", in: set) }
         for m in set.milestones {
-            if !(m.thresholdINR.isFinite && m.thresholdINR > 0) { problems.append("milestone \(m.id) threshold") }
-            if let step = m.repeatEveryINR, !(step.isFinite && step > 0) { problems.append("milestone \(m.id) repeat step") }
+            if !(AmountLimit.holds(m.thresholdINR) && m.thresholdINR > 0) { problems.append("milestone \(m.id) threshold") }
+            if let step = m.repeatEveryINR, !(AmountLimit.holds(step) && step >= 1) { problems.append("milestone \(m.id) repeat step") }
             if let max = m.maxPerPeriod, max <= 0 { problems.append("milestone \(m.id) maximum per period") }
             for reward in [m.reward] + (m.repeatReward.map { [$0] } ?? []) {
-                for v in [reward.valueINR, reward.points].compactMap({ $0 }) where !(v.isFinite && v >= 0) {
+                for v in [reward.valueINR, reward.points].compactMap({ $0 }) where !(AmountLimit.holds(v) && v >= 0) {
                     problems.append("milestone \(m.id) reward")
                 }
                 if let rate = reward.rate, !within(rate, 0...1) { problems.append("milestone \(m.id) rate \(rate) is not a fraction") }
@@ -101,8 +102,8 @@ public enum CardsValidation {
         }
         for f in set.fees {
             if let percent = f.percent, !within(percent, 0...100) { problems.append("fee \(f.id) percent \(percent)") }
-            if let min = f.minTxnINR, !(min.isFinite && min >= 0) { problems.append("fee \(f.id) minimum") }
-            if let threshold = f.monthlyThresholdINR, !(threshold.isFinite && threshold > 0) { problems.append("fee \(f.id) threshold") }
+            if let min = f.minTxnINR, !(AmountLimit.holds(min) && min >= 0) { problems.append("fee \(f.id) minimum") }
+            if let threshold = f.monthlyThresholdINR, !(AmountLimit.holds(threshold) && threshold > 0) { problems.append("fee \(f.id) threshold") }
         }
         return problems
     }
@@ -116,7 +117,7 @@ public enum CardsValidation {
             problems.append("\(owner) cap multiple \(multiple) is outside 0 to \(Int(maxCapMultiple))")
         }
         if let percent = c.percent, !within(percent, 0...100) { problems.append("\(owner) cap percent \(percent) is outside 0 to 100") }
-        for v in [c.amountINR, c.points].compactMap({ $0 }) where !(v.isFinite && v >= 0) {
+        for v in [c.amountINR, c.points].compactMap({ $0 }) where !(AmountLimit.holds(v) && v >= 0) {
             problems.append("\(owner) cap amount is negative or invalid")
         }
         return problems

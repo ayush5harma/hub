@@ -249,7 +249,7 @@ public enum DecisionEngine {
                   ids.insert(id).inserted else { throw FinanceError.invalidInput(field) }
         }
         func amount(_ value: Double?, _ field: String) throws {
-            if let value, (!value.isFinite || value < 0) { throw FinanceError.invalidInput(field) }
+            if let value, (!AmountLimit.holds(value) || value < 0) { throw FinanceError.invalidInput(field) }
         }
         var kinds = Set<ProtectionKind>()
         for option in workspace.tokenOptions {

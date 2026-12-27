@@ -50,6 +50,34 @@ public struct BackupContents: Sendable {
     let secrets: [BackupSecret]
 }
 
+/// A connection a restore would point somewhere else than this phone does now, or somewhere when it
+/// points nowhere.
+public struct BackupAddressChange: Identifiable, Equatable, Sendable {
+    public enum Connection: String, CaseIterable, Sendable { case bridge, ledger }
+    public let connection: Connection
+    public let current: String?
+    public let incoming: String
+    public var id: Connection { connection }
+
+    public var currentName: String? { current.map { Self.name($0, beside: incoming) } }
+    public var incomingName: String { Self.name(incoming, beside: current) }
+
+    /// The server a request would reach, in its encoded form, so a look-alike letter shows as "xn--".
+    private static func host(_ address: String) -> String? {
+        guard let parts = URLComponents(string: address), let host = parts.encodedHost, !host.isEmpty else { return nil }
+        let scheme = parts.scheme?.lowercased() == "https" ? "" : "\(parts.scheme?.lowercased() ?? "")://"
+        return scheme + host.lowercased() + (parts.port.map { ":\($0)" } ?? "")
+    }
+
+    /// Every shared sheet is on script.google.com, so two addresses on one host also show how they end.
+    private static func name(_ address: String, beside other: String?) -> String {
+        guard let name = host(address) else { return "an address Hub cannot read" }
+        guard let other, host(other) == name, let parts = URLComponents(string: address) else { return name }
+        let rest = parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+        return "\(name) (ending \(rest.suffix(24)))"
+    }
+}
+
 /// Makes, opens and restores backups. Restoring is all or nothing: everything is unpacked and checked
 /// first, the current data is moved aside, and a journal lets an interrupted swap be put back at the
 /// next launch.
@@ -258,10 +286,34 @@ public struct BackupEngine: Sendable {
             guard let plist = extras["@settings"], let keychain = extras["@keychain"],
                   let items = try? JSONDecoder().decode([BackupSecret].self, from: keychain) else { throw BackupError.damaged }
             _ = try Self.values(plist)
+            for entry in manifest.entries where Self.holdsAmounts(entry.path) {
+                let data = try Data(contentsOf: destination(for: entry.path, in: staging))
+                // A file that does not parse restores as before: the app's recovery page deals with it.
+                if let tree = try? JSONDecoder().decode(JSONValue.self, from: data), !Self.onlyUsableNumbers(tree) {
+                    throw BackupError.unusableAmount
+                }
+            }
             return BackupContents(header: reader.header, manifest: manifest, folder: staging, settings: plist, secrets: items)
         } catch {
             try? files.removeItem(at: staging)
             throw error
+        }
+    }
+
+    /// The records every page reads.
+    private static func holdsAmounts(_ path: String) -> Bool {
+        !path.hasPrefix("@") && ["plan.json", "cards.json"].contains((path as NSString).lastPathComponent)
+    }
+
+    /// A figure past `AmountLimit` is refused before anything changes. Only the numbers are judged, so a
+    /// backup taken while a record failed some other rule still restores (2026-12-27).
+    private static func onlyUsableNumbers(_ value: JSONValue) -> Bool {
+        switch value {
+        case .number(let number): AmountLimit.holds(number)
+        case .array(let list): list.allSatisfy(onlyUsableNumbers)
+        // A rule set set aside as wrong stays aside, and nothing reads its figures.
+        case .object(let object): object.allSatisfy { $0.key == "quarantinedOverrides" || onlyUsableNumbers($0.value) }
+        default: true
         }
     }
 
@@ -276,20 +328,43 @@ public struct BackupEngine: Sendable {
 
     // MARK: restoring
 
-    public func restore(_ contents: BackupContents) throws {
+    /// Where restoring `contents` would send data that this phone does not send now.
+    public func addressChanges(_ contents: BackupContents) throws -> [BackupAddressChange] {
+        let incoming = Self.restorable(contents)
+        return try BackupAddressChange.Connection.allCases.compactMap { connection in
+            let service = BackupInventory.service(connection.rawValue)
+            guard let new = incoming.last(where: {
+                $0.service == service && !BackupInventory.isSecret(service: $0.service, account: $0.account)
+            }) else { return nil }
+            let old = try secrets.value(service: service, account: new.account)
+            return old == new.value ? nil : BackupAddressChange(connection: connection, current: old, incoming: new.value)
+        }
+    }
+
+    /// Only what the inventory lists, under this build's names. Should a file hold one item under two
+    /// prefixes, this build's own comes last and wins.
+    private static func restorable(_ contents: BackupContents) -> [BackupSecret] {
+        let mine = BackupInventory.servicePrefix + "."
+        return (contents.secrets.filter { !$0.service.hasPrefix(mine) } + contents.secrets.filter { $0.service.hasPrefix(mine) })
+            .compactMap(BackupInventory.restorable)
+    }
+
+    /// A connection in `addressChanges` and not in `accepting` keeps this phone's address and secret, and
+    /// the file's are left out: a backup must never decide on its own where the app sends data.
+    public func restore(_ contents: BackupContents, accepting: Set<BackupAddressChange.Connection> = []) throws {
         // Unpacked files that are gone (already restored, or cancelled) must not read as an empty phone.
         guard contents.manifest.entries.allSatisfy({
             $0.path.hasPrefix("@") || files.fileExists(atPath: contents.folder.appendingPathComponent($0.path).path)
         }) else { throw BackupError.damaged }
         let encrypted = contents.header.encryption != nil
-        // Only what the inventory lists, under this build's names. Should a file hold one item under two
-        // prefixes, this build's own comes last and wins.
-        let mine = BackupInventory.servicePrefix + "."
-        let incoming = (contents.secrets.filter { !$0.service.hasPrefix(mine) } + contents.secrets.filter { $0.service.hasPrefix(mine) })
-            .compactMap(BackupInventory.restorable)
-        var target = Dictionary(try secrets.items().map { ([$0.service, $0.account], $0) }, uniquingKeysWith: { a, _ in a })
+        let refused = Set(try addressChanges(contents).filter { !accepting.contains($0.connection) }
+            .map { BackupInventory.service($0.connection.rawValue) })
+        let incoming = Self.restorable(contents).filter { !refused.contains($0.service) }
+        let current = try secrets.items()
+        var target = Dictionary(current.map { ([$0.service, $0.account], $0) }, uniquingKeysWith: { a, _ in a })
         if encrypted {
-            target = Dictionary(incoming.map { ([$0.service, $0.account], $0) }, uniquingKeysWith: { _, b in b })
+            target = Dictionary((incoming + current.filter { refused.contains($0.service) }).map { ([$0.service, $0.account], $0) },
+                                uniquingKeysWith: { _, b in b })
         } else {
             // Without secrets the file brings the addresses. A secret on this phone stays only if it still
             // goes to the same address: a file must not be able to point the saved token somewhere else.
@@ -300,12 +375,29 @@ public struct BackupEngine: Sendable {
                 target[[item.service, item.account]] = item
             }
         }
+        let renames = try folderRenames(in: contents.folder)
+        try keepOwnAddressSuggestion(in: contents.folder, renames: renames)
         try apply(from: contents.folder, settings: try Self.values(contents.settings), secrets: Array(target.values),
-                  renames: try folderRenames(in: contents.folder), note: contents.header.createdAt)
+                  renames: renames, note: contents.header.createdAt)
         try? files.removeItem(at: contents.folder)
     }
 
     public func discard(_ contents: BackupContents) { try? files.removeItem(at: contents.folder) }
+
+    /// A connection screen fills itself in from this file, so the one a backup holds is left out: it would
+    /// put an address nobody confirmed where the next token is typed. This phone's own is carried over.
+    private func keepOwnAddressSuggestion(in staging: URL, renames: [String: String]) throws {
+        let name = BackupInventory.addressSuggestionFile
+        let support = staging.appendingPathComponent("ApplicationSupport")
+        for folder in try children(support) { try? files.removeItem(at: folder.appendingPathComponent(name)) }
+        guard let own = locations.container["ApplicationSupport"]?.appendingPathComponent(BackupInventory.dataFolderName)
+            .appendingPathComponent(name), files.fileExists(atPath: own.path) else { return }
+        // Under the folder's name in the file, so the rename still finds it.
+        let theirs = renames.first { $0.value == BackupInventory.dataFolderName }?.key
+        let target = theirs.map { staging.appendingPathComponent($0) } ?? support.appendingPathComponent(BackupInventory.dataFolderName)
+        try folder(target)
+        try files.copyItem(at: own, to: target.appendingPathComponent(name))
+    }
 
     /// A backup from a build that kept its files under another folder name (HubDataFolder): the one folder
     /// with a plan or cards in it takes this build's name, or the app would open beside them and show nothing.
@@ -343,6 +435,20 @@ public struct BackupEngine: Sendable {
         try apply(from: staging, settings: previous.settings, secrets: previous.secrets, renames: [:], note: nil)
         try? files.removeItem(at: staging)
         removeUndo(undoFolder)
+    }
+
+    /// For a connection removed in the app: what a restore set aside for Undo loses its address and
+    /// secret too, so removing it really removes them (2026-12-27).
+    public func forget(_ connection: BackupAddressChange.Connection) throws {
+        let service = BackupInventory.service(connection.rawValue)
+        for undo in [undoFolder, earlierUndo] {
+            guard let id = try? String(contentsOf: undo.appendingPathComponent("id"), encoding: .utf8),
+                  let json = try secrets.value(service: BackupInventory.undoService, account: id) else { continue }
+            let kept = try JSONDecoder().decode([BackupSecret].self, from: Data(json.utf8))
+                .filter { BackupInventory.restorable($0)?.service != service }
+            try secrets.set(BackupSecret(service: BackupInventory.undoService, account: id,
+                                         value: String(decoding: try JSONEncoder().encode(kept), as: UTF8.self)))
+        }
     }
 
     private func previousState(in undo: URL) throws -> (settings: [String: Any], secrets: [BackupSecret]) {

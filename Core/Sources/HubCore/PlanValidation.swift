@@ -142,8 +142,8 @@ public enum PlanValidation {
             try percent(loan.annualRate, "homeStatus.loan.annualRate")
             try optionalPercent(loan.apr, "homeStatus.loan.apr")
             try amount(loan.emi, "homeStatus.loan.emi")
-            guard loan.tenureMonths > 0 else { throw FinanceError.invalidInput("homeStatus.loan.tenureMonths") }
-            guard loan.moratoriumMonths >= 0 else { throw FinanceError.invalidInput("homeStatus.loan.moratoriumMonths") }
+            guard (1...1200).contains(loan.tenureMonths) else { throw FinanceError.invalidInput("homeStatus.loan.tenureMonths") }
+            guard (0...1200).contains(loan.moratoriumMonths) else { throw FinanceError.invalidInput("homeStatus.loan.moratoriumMonths") }
             try uniqueIDs(loan.draws.map(\.id), "homeStatus.draw.id")
             if let account = loan.account { try loanAccount(account) }
             try optionalDate(loan.rateCheckedOn, "homeStatus.loan.rateCheckedOn")
@@ -200,7 +200,8 @@ public enum PlanValidation {
                 if let note = research.note, note.count > MoveInResearch.noteLimit {
                     throw FinanceError.invalidInput("moveIn.item.research.note")
                 }
-                guard research.failures >= 0 else { throw FinanceError.invalidInput("moveIn.item.research.failures") }
+                // One is added after each failed run, so an Int.max from a file would overflow.
+                guard (0...1_000_000).contains(research.failures) else { throw FinanceError.invalidInput("moveIn.item.research.failures") }
             }
             if let seenAt = item.seenAt, seenAt < 0 { throw FinanceError.invalidInput("moveIn.item.seenAt") }
             if let note = item.houseNote, note.count > MoveInItem.houseNoteLimit {
@@ -378,7 +379,7 @@ public enum PlanValidation {
     }
 
     private static func amount(_ value: Double, _ name: String, positive: Bool = false) throws {
-        guard value.isFinite, value >= 0, !positive || value > 0 else {
+        guard AmountLimit.holds(value), value >= 0, !positive || value > 0 else {
             throw FinanceError.invalidInput(name)
         }
     }
@@ -444,7 +445,7 @@ public enum PlanValidation {
             ("inputs.otherMonthlyEMIs", value.otherMonthlyEMIs), ("inputs.monthlySIPs", value.monthlySIPs)
         ]
         for (name, number) in optional { try optionalAmount(number, name) }
-        if let surplus = value.expectedMonthlySurplus, !surplus.isFinite {
+        if let surplus = value.expectedMonthlySurplus, !AmountLimit.holds(surplus) {
             throw FinanceError.invalidInput("inputs.expectedMonthlySurplus")
         }
         try percent(value.annualRate, "inputs.annualRate")

@@ -243,6 +243,11 @@ import Testing
         #expect(JobFitText.rating(6, new: true) == "Rating 6 new jobs against your résumé")
         #expect(JobFitText.rating(1, new: true) == "Rating 1 new job against your résumé")
         #expect(JobFitText.rating(3, new: false) == "Rating 3 jobs against your résumé")
-        #expect(JobFitText.rateAll(1) == "Rate all again (1 job)" && JobFitText.rateAll(4) == "Rate all again (4 jobs)")
+        #expect(JobFitText.rateAll(1) == "Send my résumé and rate 1 job again")
+        #expect(JobFitText.sendToRate(4) == "Send my résumé to your hub to rate 4 jobs")
+        for label in [JobFitText.sendToRate(1), JobFitText.rateAll(4), JobFitText.sendForThisJob,
+                      JobFitText.sendAgainForThisJob, JobFitText.sendAgain] {
+            #expect(label.hasPrefix("Send my résumé"), "\(label)")
+        }
     }
 }

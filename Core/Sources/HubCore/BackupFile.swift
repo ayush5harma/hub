@@ -63,6 +63,7 @@ public enum BackupError: Error, Equatable, LocalizedError {
     case damaged
     case changedWhileReading(String)
     case notPutBack
+    case unusableAmount
 
     public var errorDescription: String? {
         switch self {
@@ -73,6 +74,8 @@ public enum BackupError: Error, Equatable, LocalizedError {
         case .damaged: "This backup is damaged or was changed. Nothing on the phone was touched."
         case .changedWhileReading(let path): "\(path) changed while it was being backed up. Try again."
         case .notPutBack: "The restore stopped part way. Close Hub and open it again to put things back."
+        case .unusableAmount:
+            "This backup holds an amount larger than Hub keeps (over ₹1 lakh crore). Nothing on the phone was touched."
         }
     }
 }

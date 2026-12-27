@@ -44,14 +44,16 @@ What the columns take: **Work mode** is `remote`, `hybrid`, `office` or `unknown
 2. Paste `Code.gs` over the editor's contents and save.
 3. Deploy > New deployment > Web app. Execute as: Me. Who has access: Anyone. Google asks you to authorise your
    own script the first time.
-4. Copy the URL ending in `/exec` and paste it into Hub: Finance > Job switch > Shared ledger > Connect.
+4. In the sheet, choose Hub ledger > Allow a phone to connect (reload the sheet if the menu is missing).
+5. Within 10 minutes, copy the URL ending in `/exec` and paste it into Hub: Finance > Job switch > Shared
+   ledger > Connect.
 
 "Anyone" means anyone who has the URL can call the script, so treat the URL as private. Only the app holding the
 key can read or write rows.
 
-The first app to connect receives the key; Hub ledger > Reset connection in the sheet menu forgets it, which is
-needed before another phone can connect. After changing `Code.gs`, use Deploy > Manage deployments > Edit >
-New version, so the URL stays the same.
+The app that connects receives the key. Outside those 10 minutes no new key is given. Hub ledger > Reset
+connection forgets the key, which is needed before another phone can connect.
+After changing `Code.gs`, use Deploy > Manage deployments > Edit > New version, so the URL stays the same.
 
 ## Check
 

@@ -210,7 +210,7 @@ public enum MoveInRefresh {
         let parts = items.map { item -> String in
             var text = item.title
             var extras: [String] = []
-            if let budget = item.budgetINR { extras.append("budget INR \(Int(budget.rounded()))") }
+            if let budget = item.budgetINR { extras.append("budget INR \(Int(saturating: budget.rounded()))") }
             if let needs = item.needs?.trimmingCharacters(in: .whitespacesAndNewlines), !needs.isEmpty { extras.append(needs) }
             if let note = item.note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty { extras.append(note) }
             if !extras.isEmpty { text += " (" + extras.joined(separator: "; ") + ")" }
@@ -249,7 +249,7 @@ public enum MoveInRefresh {
             for option in answer.options {
                 let name = option.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty else { continue }
-                let price = option.priceINR.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+                let price = option.priceINR.flatMap { AmountLimit.holds($0) && $0 >= 0 ? $0 : nil }
                 if let (item, existing) = match(name, in: group.items) {
                     if let price, price != existing.priceINR {
                         changes.append(MoveInChange(itemID: item.id, itemTitle: item.title, category: group.category,

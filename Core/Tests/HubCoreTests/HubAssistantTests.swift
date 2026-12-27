@@ -61,6 +61,33 @@ private func validate(_ actions: [HubProposedAction], allowed: [HubActionKind] =
 
 @Suite("Ask Hub contract")
 struct HubAssistantContractTests {
+    @Test("Everything an action would write is in its preview")
+    func thePreviewShowsWhatIsWritten() throws {
+        let note = "Line one\nhttps://example.com/pay"
+        let result = try validate([
+            HubProposedAction(kind: "createReminder", title: "Example", notes: note),
+            HubProposedAction(kind: "createEvent", title: "Example", notes: note, start: "2027-01-05T08:00", end: "2027-01-05T09:00"),
+            HubProposedAction(kind: "addTodo", title: "Example", notes: note),
+            HubProposedAction(kind: "addMoveInItem", itemName: "Lamp", category: "Lights", needs: note)
+        ])
+        #expect(result.actions.count == 4, "\(result.dropped)")
+        for action in result.actions { #expect(action.after.contains(note), "\(action.after)") }
+    }
+
+    @Test("Hidden and direction-changing characters are neither shown nor written")
+    func hiddenCharacters() throws {
+        let hidden = "\u{202E}\u{200B}\u{200D}\u{FEFF}\u{2066}\u{7}\u{E0041}"
+        let result = try validate([
+            HubProposedAction(kind: "createReminder", why: "Be\(hidden)cause", title: "Pay\(hidden)\nrent \t now",
+                              notes: "First\(hidden)\r\n\n\n\n\nLast\u{2028}end"),
+            HubProposedAction(kind: "addMoveInItem", itemName: "La\(hidden)mp", category: "Lig\nhts")
+        ])
+        let reminder = try #require(result.actions.first)
+        #expect(reminder.why == "Because")
+        #expect(reminder.change == .createReminder(title: "Pay rent now", due: nil, notes: "First\n\nLast\nend"))
+        #expect(result.actions.last?.change == .addMoveInItem(itemName: "Lamp", category: "Lig hts", budgetINR: nil, needs: nil))
+    }
+
     @Test("A request is trimmed and kept to the contract's limits")
     func requestLimits() throws {
         let request = try HubAssistantRequest.make(section: .home, question: "  What is due?  ", today: today,
@@ -256,6 +283,14 @@ struct HubAssistantValidationTests {
         #expect(result.actions.map(\.change) == [.markInterestPaid(interestID: "int-oct", paidOn: "2026-11-05")])
         #expect(result.actions.first?.target == "Loan interest of ₹12,345.50 applied Sat 31 Oct 2026")
         #expect(result.dropped.count == 3)
+    }
+
+    @Test("Card numbers of every usual shape are cut to their last four", arguments: [
+        ("3782 822463 10005", "••••0005"), ("3056 930902 5904", "••••5904"),
+        ("4111  1111  1111  1111", "••••1111"), ("4111.1111.1111.1111", "••••1111")
+    ])
+    func cardShapes(_ number: String, _ masked: String) {
+        #expect(HubAssistantDigest.mask("Card \(number) due") == "Card \(masked) due")
     }
 
     @Test("At most eight actions are shown")

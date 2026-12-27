@@ -386,7 +386,8 @@ public enum XLSXReader {
                 return .text(shared[index])
             case "inlineStr": return .text(inline)
             case "str", "e", "d": return value.isEmpty ? nil : .text(value)
-            default: return Double(value.trimmingCharacters(in: .whitespaces)).map(XLSXCell.number)
+            // "nan" and "inf" read as Doubles; no cell of a real statement holds one.
+            default: return Double(value.trimmingCharacters(in: .whitespaces)).flatMap { $0.isFinite ? .number($0) : nil }
             }
         }
 

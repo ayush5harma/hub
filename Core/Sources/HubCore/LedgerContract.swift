@@ -109,7 +109,7 @@ public struct LedgerAnswer: Decodable, Equatable, Sendable {
         case "already_claimed": throw LedgerError.alreadyClaimed
         case "layout_changed": throw LedgerError.layoutChanged(message)
         case "too_large": throw LedgerError.tooLarge(message)
-        case "bad_request": throw LedgerError.refused(message)
+        case "bad_request", "not_open": throw LedgerError.refused(message)
         default: throw LedgerError.unexpectedAnswer
         }
     }
@@ -124,7 +124,7 @@ public enum LedgerError: LocalizedError, Equatable, Sendable {
         switch self {
         case .invalidAddress: "Paste the web app address: it starts with https://script.google.com/macros/s/ and ends with /exec."
         case .unauthorized: "The ledger no longer accepts this phone's key. Reconnect to get a new one."
-        case .alreadyClaimed: "This ledger is already connected. In the sheet, choose Hub ledger > Reset connection, then connect again."
+        case .alreadyClaimed: "This ledger is already connected. In the sheet, choose Hub ledger > Reset connection, then Allow a phone to connect, and connect again."
         case .unexpectedAnswer: "The ledger did not answer as expected. Check the deployment's access is set to Anyone."
         case .layoutChanged(let why), .tooLarge(let why): why
         case .refused(let why): "The ledger did not accept the request: \(why)"

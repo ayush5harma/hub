@@ -525,16 +525,19 @@ public enum HubAssistantValidator {
         guard allowed.contains(kind) else {
             return .failure(Reason(text: "A \(kind.rawValue) action is not offered here and was left out."))
         }
-        let why = clip(firstLine(p.why ?? ""), titleLimit)
+        let why = clip(plain(firstLine(p.why ?? "")), titleLimit)
         func fail(_ text: String) -> Result<HubAssistantAction, Reason> { .failure(Reason(text: "\(kind.rawValue): \(text)")) }
         func ok(_ change: HubActionChange, target: String, before: String?, after: String) -> Result<HubAssistantAction, Reason> {
             .success(HubAssistantAction(id: id, why: why, change: change, target: target, before: before, after: after))
         }
-        func required(_ text: String?, _ limit: Int) -> String? {
-            let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : clip(trimmed, limit)
+        func required(_ text: String?, _ limit: Int, lines: Bool = false) -> String? {
+            let cleaned = plain(text ?? "", lines: lines)
+            return cleaned.isEmpty ? nil : clip(cleaned, limit)
         }
-        func optional(_ text: String?, _ limit: Int) -> String? { required(text, limit) }
+        // Notes and needs, which keep their lines.
+        func optional(_ text: String?, _ limit: Int) -> String? { required(text, limit, lines: true) }
+        // What is written is what is shown: every stored note is in the preview (2026-12-27).
+        func noted(_ text: String?, _ label: String = "Note") -> String { text.map { "\n\(label): \($0)" } ?? "" }
         func moment(_ text: String?) -> HubAssistantMoment?? {
             guard let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return .some(nil) }
             guard let parsed = HubAssistantMoment(text) else { return nil }
@@ -548,8 +551,9 @@ public enum HubAssistantValidator {
             guard let title = required(p.title, titleLimit) else { return fail("a reminder needs a title.") }
             guard let due = moment(p.due) else { return fail("‘\(clip(p.due ?? "", 30))’ is not a real date.") }
             if let due, past(due) { return fail("the due date \(due.display) is in the past.") }
-            return ok(.createReminder(title: title, due: due, notes: optional(p.notes, notesLimit)),
-                      target: "New reminder ‘\(title)’", before: nil, after: due.map { "Due \($0.display)" } ?? "No due date")
+            let notes = optional(p.notes, notesLimit)
+            return ok(.createReminder(title: title, due: due, notes: notes), target: "New reminder ‘\(title)’",
+                      before: nil, after: (due.map { "Due \($0.display)" } ?? "No due date") + noted(notes))
         case .rescheduleReminder:
             guard let id = HubAssistantTargets.cleanID(p.reminderID), let item = targets.reminders[id] else {
                 return fail("no reminder Hub knows has that id.")
@@ -568,7 +572,7 @@ public enum HubAssistantValidator {
             guard let id = HubAssistantTargets.cleanID(p.reminderID), let item = targets.reminders[id] else {
                 return fail("no reminder Hub knows has that id.")
             }
-            guard let notes = required(p.notes, notesLimit) else { return fail("there is no note to add.") }
+            guard let notes = optional(p.notes, notesLimit) else { return fail("there is no note to add.") }
             return ok(.appendReminderNote(reminderID: id, notes: notes), target: "Reminder ‘\(item.title)’",
                       before: nil, after: "Adds the note: \(notes)")
         case .createEvent:
@@ -576,8 +580,9 @@ public enum HubAssistantValidator {
             switch span(p.start, p.end, today: today, now: now) {
             case .failure(let reason): return fail(reason.text)
             case .success(let (start, end)):
-                return ok(.createEvent(title: title, start: start, end: end, notes: optional(p.notes, notesLimit)),
-                          target: "New event ‘\(title)’ in Calendar", before: nil, after: spanText(start, end))
+                let notes = optional(p.notes, notesLimit)
+                return ok(.createEvent(title: title, start: start, end: end, notes: notes),
+                          target: "New event ‘\(title)’ in Calendar", before: nil, after: spanText(start, end) + noted(notes))
             }
         case .moveEvent:
             guard let id = HubAssistantTargets.cleanID(p.eventID), let item = targets.events[id] else {
@@ -593,9 +598,9 @@ public enum HubAssistantValidator {
             guard let title = required(p.title, titleLimit) else { return fail("a to-do needs a title.") }
             guard let due = moment(p.due) else { return fail("‘\(clip(p.due ?? "", 30))’ is not a real date.") }
             if let due, due.day < today { return fail("the due date \(due.display) is in the past.") }
-            return ok(.addTodo(title: title, due: due?.day, notes: optional(p.notes, notesLimit)),
-                      target: "New to-do ‘\(title)’", before: nil,
-                      after: due.map { "Due \(HubAssistantMoment.displayDay($0.day))" } ?? "No due date")
+            let notes = optional(p.notes, notesLimit)
+            return ok(.addTodo(title: title, due: due?.day, notes: notes), target: "New to-do ‘\(title)’", before: nil,
+                      after: (due.map { "Due \(HubAssistantMoment.displayDay($0.day))" } ?? "No due date") + noted(notes))
         case .rescheduleTodo:
             guard let id = HubAssistantTargets.cleanID(p.todoID), let item = targets.todos[id] else {
                 return fail("no to-do has that id.")
@@ -615,12 +620,13 @@ public enum HubAssistantValidator {
         case .addMoveInItem:
             guard let name = required(p.itemName, titleLimit) else { return fail("an item needs a name.") }
             guard let category = required(p.category, 60) else { return fail("an item needs a category.") }
-            if let budget = p.budgetINR, !budget.isFinite || budget < 0 {
+            if let budget = p.budgetINR, !AmountLimit.holds(budget) || budget < 0 {
                 return fail("the budget must be a positive amount in rupees.")
             }
             let budgetText = p.budgetINR.map { ", budget \(Rupees.text($0))" } ?? ""
-            return ok(.addMoveInItem(itemName: name, category: category, budgetINR: p.budgetINR, needs: optional(p.needs, 500)),
-                      target: "Move-in list", before: nil, after: "Adds ‘\(name)’ under \(category)\(budgetText)")
+            let needs = optional(p.needs, 500)
+            return ok(.addMoveInItem(itemName: name, category: category, budgetINR: p.budgetINR, needs: needs),
+                      target: "Move-in list", before: nil, after: "Adds ‘\(name)’ under \(category)\(budgetText)" + noted(needs, "Needs"))
         case .markInterestPaid:
             guard let id = HubAssistantTargets.cleanID(p.interestID), let entry = targets.interest[id] else {
                 return fail("no loan interest entry has that id.")
@@ -674,6 +680,30 @@ public enum HubAssistantValidator {
 
     static func firstLine(_ text: String) -> String {
         text.split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+    }
+
+    /// Model-written text as it may be shown and stored. Control and format characters (direction
+    /// overrides, zero width, tags) can make a preview read differently from what is written, so they
+    /// go. A title is one line; a note keeps its lines, with no run of blank ones to push text out of sight.
+    static func plain(_ text: String, lines: Bool = false) -> String {
+        var cleaned = String.UnicodeScalarView()
+        for scalar in text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars {
+            if CharacterSet.newlines.contains(scalar) {
+                cleaned.append(lines ? "\n" : " ")
+            } else if scalar == "\t" {
+                cleaned.append(" ")
+            } else {
+                switch scalar.properties.generalCategory {
+                case .control, .format: continue
+                default: cleaned.append(scalar)
+                }
+            }
+        }
+        let rows = String(cleaned).split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.split(separator: " ").joined(separator: " ") }
+        var kept: [String] = []
+        for row in rows where !(row.isEmpty && kept.last?.isEmpty ?? true) { kept.append(row) }
+        return kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func clip(_ text: String, _ limit: Int) -> String {
