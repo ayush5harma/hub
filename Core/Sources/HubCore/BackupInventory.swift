@@ -57,12 +57,18 @@ public enum BackupInventory {
         "hub.backup.restoreOffered": "first launch restore offer answered",
         HubAreas.defaultsKey: "areas switched off",
         HubSetupStep.dismissedKey: "set-up rows put away",
+        AppUpdateKeys.automatic: "check for updates automatically",
+        AppUpdateKeys.skippedVersion: "update version skipped",
     ]
     /// Keys made from a text, one per page.
     public static let settingsPrefixes: [String: String] = ["howToOpen-": "which how-to sections are open"]
     public static let lastBackupKey = "hub.backup.lastMadeAt"
     static let derivedKeys: [String: String] = [
         lastBackupKey: "when this phone last saved a backup; a restore sets it to the restored file's date",
+        // What GitHub said and when: asked again by the next due check.
+        AppUpdateKeys.lastAnswer: "when the release list was last answered",
+        AppUpdateKeys.lastFailure: "when a check for updates last failed",
+        AppUpdateKeys.offer: "the newer release last found, with its notes",
         // A unit test leaves these behind if it is stopped part way; a release build never reads them,
         // and a token must not travel in an unencrypted file.
         "HubBridgeURL": "DEBUG builds only: a test's hub address",

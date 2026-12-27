@@ -5,7 +5,16 @@ crash reporting, and it uses no third-party code. The people who publish it
 receive nothing from the app.
 
 Data can still leave your phone, in the ways below. Each needs something you
-connect, tap or choose, and each can be left off.
+connect, tap or choose, and each can be left off. The one exception is the check
+for a newer version, which is on until you switch it off.
+
+## The check for updates
+
+| Where it goes | What goes | When | How to keep it off |
+| --- | --- | --- | --- |
+| **GitHub** (api.github.com) | A request for the public list of Hub's releases. Nothing about you or your phone is added: it names itself "Hub" and nothing more. As with any request, GitHub sees your internet address | When Hub opens or comes to the front, once a day (again an hour after a failed try), and when you tap **Check for Updates** | **Settings > Updates**, switch off **Check for updates automatically** |
+
+**Update** opens Eider or the release page only when you tap it.
 
 ## Services you connect
 

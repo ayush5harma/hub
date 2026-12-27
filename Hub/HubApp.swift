@@ -56,6 +56,11 @@ struct HubApp: App {
             .environment(store)
             .environment(cards)
             .onOpenURL { HubRouter.shared.open($0) }
+            // A newer release is looked for when the app opens or comes to the front; the model decides
+            // whether one is due.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { Task { await AppUpdateModel.shared.checkIfDue() } }
+            }
             // Leaving the sample brings the first-run question back, since nothing was saved.
             .onChange(of: store.isSample) { _, sample in
                 if !sample { offersRestore = HubBackupService.offersRestore(hasSavedPlan: store.hasSavedPlan) }

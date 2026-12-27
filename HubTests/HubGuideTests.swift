@@ -72,6 +72,7 @@ import XCTest
         // Nine with the walkthrough and the land-record check; the sheet stays a short list, not a changelog.
         XCTAssertTrue((5...9).contains(HubWhatsNew.items.count))
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Résumé and job fit" }, "build 46's résumé and fit are listed")
+        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Update check" }, "3.3 says that Hub now asks GitHub for a newer version")
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "", arguments: []))
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "2.4", arguments: []))
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "3.0", arguments: []), "someone who saw an older list sees the new one once")

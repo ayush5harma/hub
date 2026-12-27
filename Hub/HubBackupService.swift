@@ -238,6 +238,7 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
         PlanStore.shared.reload()
         CardsStore.shared.reload()
         ResumeStore.shared.reload()
+        AppUpdateModel.shared.reload()
         LedgerModel.shared.secretsChanged()
         LinkedReminderStore.shared.refresh(tasks: PlanStore.shared.data.tasks)
         PlanStore.shared.publishWidget()
