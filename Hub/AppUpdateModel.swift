@@ -26,13 +26,18 @@ final class AppUpdateModel {
         var open: @MainActor (URL) async -> Bool
         /// False in a test launch, where nothing may be asked by itself.
         var automaticAllowed = true
+        /// Whether "Update" may hand over to Eider. False in a build that carries its owner's own plan:
+        /// that copy was made on their Mac under their own bundle id, so the published source would
+        /// install a second, empty Hub beside it. They rebuild instead, and are shown the release page.
+        var installsFromSource = true
 
         @MainActor static var current: Source {
             var source = Source(
                 repository: HubBuildConfig.updateRepository.flatMap { AppUpdateRepository($0) },
                 running: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?",
                 defaults: .standard, fetch: AppUpdateModel.network,
-                open: { await UIApplication.shared.open($0) })
+                open: { await UIApplication.shared.open($0) },
+                installsFromSource: Bundle.main.url(forResource: "PersonalPlan", withExtension: "json") == nil)
             #if DEBUG
             AppUpdateStub.apply(to: &source)
             #endif
@@ -178,7 +183,7 @@ final class AppUpdateModel {
     /// "Update". An iPhone app cannot install itself, so: Eider where it takes the link, else the
     /// release's page. Tried rather than asked first, since canOpenURL is deprecated in iOS 27.
     func update() async {
-        if let link = source.repository?.eiderLink, await source.open(link) { return }
+        if source.installsFromSource, let link = source.repository?.eiderLink, await source.open(link) { return }
         if let page = offer?.releasePage { _ = await source.open(page) }
     }
 

@@ -42,7 +42,8 @@ import HubCore
     private var hasEider = false
 
     /// A model as a cold start builds it: the same settings, nothing carried in memory.
-    private func model(running: String = "3.2", repository: String = "example/hub") throws -> AppUpdateModel {
+    private func model(running: String = "3.2", repository: String = "example/hub",
+                       installsFromSource: Bool = true) throws -> AppUpdateModel {
         let github = github
         return AppUpdateModel(source: .init(
             repository: AppUpdateRepository(repository), running: running,
@@ -51,7 +52,7 @@ import HubCore
             open: { [unowned self] url in
                 opened.append(url.absoluteString)
                 return url.scheme != "eider" || hasEider
-            }))
+            }, installsFromSource: installsFromSource))
     }
 
     private var requests: Int { get async { await github.requests.count } }
@@ -233,6 +234,15 @@ import HubCore
         await subject.update()
         XCTAssertEqual(opened, ["eider://source/https://example.github.io/hub/apps.json",
                                 "https://github.com/example/hub/releases/tag/v3.4"])
+    }
+
+    func testABuildCarryingItsOwnersPlanGoesToTheReleasePageNotToEider() async throws {
+        await github.serve(["v3.4"])
+        let subject = try model(installsFromSource: false)
+        await subject.checkIfDue(now: start)
+        hasEider = true
+        await subject.update()
+        XCTAssertEqual(opened, ["https://github.com/example/hub/releases/tag/v3.4"])
     }
 
     /// The app this test runs in was launched by the test runner, so its own model must be unable to
