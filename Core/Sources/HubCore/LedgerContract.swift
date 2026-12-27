@@ -101,6 +101,8 @@ public struct LedgerAnswer: Decodable, Equatable, Sendable {
     public var inbox: [LedgerInboxRow]?
     public var inboxSkipped: [LedgerSkippedRow]?
     public var wrote: LedgerWrote?
+    /// Why the Snapshot tab was not written or emptied, in the script's words. The rest of the sync went through.
+    public var snapshotProblem: String?
 
     public init(ok: Bool = true, version: Int? = 1, key: String? = nil, sheet: LedgerSheet? = nil,
                 leads: [LedgerLead]? = nil, leadsSkipped: [LedgerSkippedRow]? = nil,

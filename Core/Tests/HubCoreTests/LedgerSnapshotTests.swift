@@ -70,8 +70,9 @@ import Foundation
         #expect(row(rows, "Sprint", "Sprint day")?.value == "1 of 100")
         #expect(row(rows, "Sprint", "Sprint start")?.value == "2026-12-28")
         #expect(row(rows, "Sprint", "Sprint end")?.value == "2027-04-06")
-        #expect(row(rows, "Week", "Strength training")?.value == "Mon Tue Thu Fri")
-        #expect(row(rows, "Week", "Morning walk")?.value == "daily")
+        #expect(row(rows, "Week", "Training")?.value == "Mon Tue Thu Fri")
+        #expect(row(rows, "Week", "Movement")?.value == "daily")
+        #expect(!rows.contains { $0.item == "Strength training" || $0.item == "Morning walk" })
     }
 
     /// Medication names and clinical titles stay on the phone; the date is still the app's.
@@ -90,7 +91,7 @@ import Foundation
         plan.healthWorkspace?.habits[0].requiresClinicalConfirmation = true
         let rows = Self.rows(plan)
         #expect(row(rows, "Checkpoint", "Next checkpoint")?.value == "2027-01-04")
-        #expect(!rows.contains { "\($0.item) \($0.value) \($0.note)".contains("78 kg") || $0.item == "Strength training" })
+        #expect(!rows.contains { "\($0.item) \($0.value) \($0.note)".contains("78 kg") || $0.item == "Training" })
     }
 
     @Test func anAccountWithNoInterestEntriesShowsNoTotals() throws {
@@ -103,9 +104,9 @@ import Foundation
         var plan = try Self.demo()
         let index = try #require(plan.tasks.firstIndex { $0.liveCheck?.landRecord != nil })
         let survey = try #require(plan.tasks[index].liveCheck?.landRecord?.surveys.first?.surveyNo)
-        plan.tasks[index].title = "Check khasra \(survey) and 1\(survey)9"
+        plan.tasks[index].title = "Check khasra \(survey) and \(survey)9"
         let item = try #require(Self.rows(plan, today: "2026-11-15").first { $0.item.hasPrefix("Check khasra") }?.item)
-        #expect(item == "Check khasra [id] and 1\(survey)9")
+        #expect(item == "Check khasra [id] and \(survey)9")
     }
 
     @Test func anUnknownFigureHasNoRow() {
@@ -166,39 +167,72 @@ import Foundation
     }
 
     /// Account and card numbers, references, addresses, files and links never reach the sheet, whether
-    /// they sit in their own field or were typed into a title.
+    /// they sit in their own field or were typed into a name that a row carries.
     @Test func noIdentifierIsWritten() throws {
         var plan = try Self.demo()
-        plan.propertyAddress = "12 Example Lane, Sampletown 400001"
+        plan.propertyAddress = "12 Example Lane, Sampletown"
         plan.mapURL = "https://maps.example.com/private-pin"
-        plan.financeWorkspace?.accounts = [BankAccount(id: "acct-99887766554", bank: "Example Bank", last4: "7731",
+        plan.financeWorkspace?.accounts = [BankAccount(id: "acct-99887766554", bank: "Example Bank 7731", last4: "7731",
                                                        balance: 5, asOf: "2026-11-01", fromStatement: true)]
-        plan.financeWorkspace?.heldMoney?[0].accountLast4 = "6620"
+        plan.financeWorkspace?.cards = [FinanceCard(id: "c", name: "Noted card 6620", outstanding: 10)]
+        plan.financeWorkspace?.heldMoney?[0].person = "Sample Person 5519"
         plan.financeWorkspace?.heldMoney?[0].accountLabel = "Private label account"
-        plan.homeStatus?.loan?.account?.accountLast4 = "5519"
         plan.homeStatus?.loan?.account?.source = "private-statement.xlsx"
+        plan.homeStatus?.loan?.rateBasis = "Floating, ref 80441234"
+        plan.homeStatus?.construction?.stages[0].title = "Slab for 12 Example Lane, Sampletown"
         for index in plan.tasks.indices where plan.tasks[index].liveCheck != nil {
             plan.tasks[index].liveCheck?.reference = "REF-PRIVATE-0042"
             plan.tasks[index].liveCheck?.lastResult?.caseNumber = "CASE-PRIVATE-7/2026"
-            plan.tasks[index].title += " REF-PRIVATE-0042 account 123456789012"
+            plan.tasks[index].title += " REF-PRIVATE-0042 CASE-PRIVATE-7/2026 account 123456789012"
         }
-        plan.holdings[0].name = "Folio 1234 5678 9012 ABCDE1234F someone@example.com"
+        plan.holdings[0].name = "Example fund folio 12345678 ABCDE1234F someone@example.com 1234 5678 9012"
         plan.holdings[0].source = "private-holdings.pdf"
         plan.holdings[0].note = "private holding note"
+        plan.healthWorkspace?.habits = [HealthHabit(id: "w", title: "Walk until 78 kg", time: "07:00", detail: "",
+                                                    category: "Movement", weekdays: [], enabled: true,
+                                                    requiresClinicalConfirmation: false)]
         var cards = try Self.exampleCards()
-        for index in cards.profiles.indices { cards.profiles[index].last4 = "4417" }
+        for index in cards.profiles.indices { cards.profiles[index].nickname = "Card 4417"; cards.profiles[index].last4 = "4417" }
 
         let rows = Self.rows(plan, cards: cards, today: "2026-11-15")
         let text = rows.map { [$0.area, $0.section, $0.item, $0.value, $0.asOf, $0.note].joined(separator: " | ") }
-        #expect(text.contains { $0.contains("[number]") }, "the typed number was written, masked")
+        // Each typed name did reach a row, masked.
+        for section in ["Bank", "Card dues noted", "Held for others", "Cards", "Investments", "Mutation"] {
+            #expect(rows.contains { $0.section == section && $0.item.contains("[number]") }, "\(section)")
+        }
+        #expect(row(rows, "Loan", "Rate type")?.value == "Floating, ref [number]")
+        #expect(row(rows, "Construction", "Current phase") != nil || row(rows, "Construction", "Next stage") != nil)
         let digits = /[0-9]{9,}/
-        let secrets = ["Example Lane", "private-pin", "99887766554", "7731", "6620", "Private label", "5519",
-                       "private-statement", "REF-PRIVATE", "CASE-PRIVATE", "123456789012", "1234 5678 9012", "ABCDE1234F",
-                       "someone@example.com", "private-holdings", "private holding note", "4417"]
+        let secrets = ["Example Lane", "private-pin", "99887766554", "7731", "6620", "5519", "4417", "Private label",
+                       "private-statement", "REF-PRIVATE", "CASE-PRIVATE", "123456789012", "12345678", "1234 5678",
+                       "80441234", "ABCDE1234F", "someone@example.com", "private-holdings", "private holding note", "78 kg"]
         for line in text {
             #expect(line.firstMatch(of: digits) == nil, "\(line)")
             for secret in secrets { #expect(!line.contains(secret), "\(secret) in \(line)") }
         }
+    }
+
+    /// Past the script's cap the longest lists are cut, never a whole part of the app, and the cut is said.
+    @Test func rowsPastTheCapAreCountedAndNoAreaIsLost() throws {
+        var plan = try Self.demo()
+        let one = plan.holdings[0]
+        plan.holdings = (0..<250).map { index in
+            var holding = one
+            holding.id = "h\(index)"; holding.name = "Example holding"
+            return holding
+        }
+        let rows = Self.rows(plan, today: "2026-11-15")
+        #expect(rows.count == LedgerSnapshot.maxRows)
+        #expect(Set(rows.dropLast().map(\.area)) == ["Finance", "Home", "Health"])
+        for section in ["Loan", "Sprint", "Checkpoint", "Move-in"] { #expect(rows.contains { $0.section == section }) }
+        #expect(row(rows, "Investments", "All investments") != nil)
+        let last = try #require(rows.last)
+        #expect(last.item == "Rows left out")
+        var few = plan
+        few.holdings = []
+        let others = Self.rows(few, today: "2026-11-15").count
+        // The holdings, their total and their group's total, less what the sheet had room for.
+        #expect(Int(last.value) == others + 252 - (LedgerSnapshot.maxRows - 1))
     }
 
     @Test func switchedOffItIsClearedOnce() {
@@ -223,6 +257,7 @@ import Foundation
         #expect(!state.scriptIgnoredSnapshot(sent: [], written: nil))
         state.setSnapshotSharing(true)
         #expect(state.scriptIgnoredSnapshot(sent: [], written: nil))
+        #expect(!state.scriptIgnoredSnapshot(sent: [], written: nil, problem: "The Snapshot tab has no column."))
         #expect(!state.scriptIgnoredSnapshot(sent: [], written: 0))
         #expect(!state.scriptIgnoredSnapshot(sent: nil, written: nil))
     }
@@ -248,5 +283,7 @@ import Foundation
         #expect(old.wrote?.snapshotRows == nil)
         let new = try LedgerAnswer.read(Data(#"{"ok":true,"wrote":{"snapshotRows":4}}"#.utf8))
         #expect(new.wrote?.snapshotRows == 4)
+        let problem = try LedgerAnswer.read(Data(#"{"ok":true,"snapshotProblem":"No Value column."}"#.utf8))
+        #expect(problem.snapshotProblem == "No Value column.")
     }
 }

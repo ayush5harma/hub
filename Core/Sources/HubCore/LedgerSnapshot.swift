@@ -17,7 +17,8 @@ public struct LedgerSnapshotRow: Codable, Equatable, Sendable {
 
 /// The figures the screens show, as rows assistants can read. Each section asks the engine its screen asks,
 /// so the sheet cannot disagree with the app; a figure the app does not know has no row. Documents, account
-/// and card numbers, references, addresses, body measurements and medication names are never read here.
+/// and card numbers, references, addresses, body measurements and medication names are never read here, and
+/// every name or title someone typed goes through `name` first.
 public enum LedgerSnapshot {
     /// The script refuses more.
     public static let maxRows = 200
@@ -34,7 +35,7 @@ public enum LedgerSnapshot {
         if areas.shows(.investments) { rows += investments(plan, today: today) }
         if areas.shows(.tax) { rows += tax(plan, today: today) }
         if areas.shows(.cards) {
-            rows += cardBills(cards.settled(through: plan.financeWorkspace?.cardsSettledThrough), today: today)
+            rows += cardBills(cards.settled(through: plan.financeWorkspace?.cardsSettledThrough), plan, today: today)
         }
         if areas.shows(.heldMoney) { rows += held(plan, today: today) }
         if areas.shows(.jobSwitch) { rows += jobSwitch(plan, today: today) }
@@ -43,7 +44,22 @@ public enum LedgerSnapshot {
         if areas.shows(.homeLoan) { rows += payoff(plan, today: today) }
         if areas.shows(.home) { rows += ownership(plan) + moveIn(plan) }
         if areas.shows(.health) { rows += sprint(plan, today: today) + week(plan) + checkpoint(plan, today: today) }
-        return masking(identifiers(plan), in: Array(rows.prefix(maxRows)))
+        return capped(masking(identifiers(plan), in: rows))
+    }
+
+    /// Past the cap the longest list loses its last rows first, so no part of the app goes missing, and the
+    /// last line says how many were left out.
+    private static func capped(_ rows: [LedgerSnapshotRow]) -> [LedgerSnapshotRow] {
+        guard rows.count > maxRows else { return rows }
+        var kept = rows
+        while kept.count >= maxRows {
+            let lists = Dictionary(grouping: kept.indices) { [kept[$0].area, kept[$0].section] }.values
+            // The index settles a tie, so two syncs of one plan write the same rows.
+            guard let index = lists.max(by: { ($0.count, $0.last ?? 0) < ($1.count, $1.last ?? 0) })?.last else { break }
+            kept.remove(at: index)
+        }
+        return kept + [line("Snapshot", "Limit", "Rows left out", "\(rows.count - kept.count)",
+                            note: ["the tab holds \(maxRows) rows"])]
     }
 
     /// References and addresses the plan holds in fields of their own, which a title can repeat.
@@ -54,15 +70,32 @@ public enum LedgerSnapshot {
             .filter { $0.count >= 6 }
     }
 
+    private static func masked(_ secrets: [String], in text: String) -> String {
+        secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "[id]", options: .caseInsensitive) }
+    }
+
     private static func masking(_ secrets: [String], in rows: [LedgerSnapshotRow]) -> [LedgerSnapshotRow] {
-        func mask(_ text: String) -> String {
-            secrets.reduce(text) { $0.replacingOccurrences(of: $1, with: "[id]", options: .caseInsensitive) }
-        }
-        return rows.map { row in
+        rows.map { row in
             var row = row
-            row.item = mask(row.item); row.value = mask(row.value); row.note = mask(row.note)
+            row.item = masked(secrets, in: row.item); row.value = masked(secrets, in: row.value)
+            row.note = masked(secrets, in: row.note)
             return row
         }
+    }
+
+    /// A name or title, typed by hand or read from a file. Four or more digits together in one are more likely
+    /// the end of an account or card number, a folio or a weight than anything a reader needs. The whole
+    /// identifiers are masked first, or their digits would go and leave the rest behind.
+    private static func name(_ text: String, _ plan: PlanData) -> String {
+        clean(masked(identifiers(plan), in: text))
+            .replacingOccurrences(of: "[0-9]{4,}", with: "[number]", options: .regularExpression)
+    }
+
+    /// Two rows of one name are told apart by a count.
+    private static func numbered(_ name: String, _ seen: inout [String: Int]) -> String {
+        seen[name, default: 0] += 1
+        let count = seen[name, default: 1]
+        return count == 1 ? name : "\(name) (\(count))"
     }
 
     // MARK: Text
@@ -108,10 +141,7 @@ public enum LedgerSnapshot {
         // Two accounts at one bank are told apart by a count: their numbers stay on the phone.
         var seen: [String: Int] = [:]
         for account in finance.accounts ?? [] {
-            let count = seen[account.bank, default: 0] + 1
-            seen[account.bank] = count
-            rows += money("Finance", "Bank", count == 1 ? account.bank : "\(account.bank) (\(count))", account.balance,
-                          asOf: account.asOf)
+            rows += money("Finance", "Bank", numbered(name(account.bank, plan), &seen), account.balance, asOf: account.asOf)
         }
         if let roadmap = finance.roadmap {
             if let trough = RoadmapEngine.lowestAhead(roadmap, today: today) {
@@ -127,7 +157,7 @@ public enum LedgerSnapshot {
     /// The hand-kept card list under Accounts, card dues and notes.
     static func handCards(_ plan: PlanData) -> [LedgerSnapshotRow] {
         (plan.financeWorkspace?.cards ?? []).flatMap { card in
-            money("Finance", "Card dues noted", card.name, card.outstanding,
+            money("Finance", "Card dues noted", name(card.name, plan), card.outstanding,
                   note: [card.dueDate.flatMap { day($0).isEmpty ? nil : "due \($0)" }])
         }
     }
@@ -138,7 +168,7 @@ public enum LedgerSnapshot {
         for section in summary.sections {
             rows += money("Finance", "Investments", section.group.title, section.total, note: ["total"])
             for holding in section.holdings {
-                rows += money("Finance", "Investments", holding.name, holding.value, asOf: holding.asOf,
+                rows += money("Finance", "Investments", name(holding.name, plan), holding.value, asOf: holding.asOf,
                               note: [section.group.title,
                                      holding.availableOn.flatMap { day($0).isEmpty ? nil : "available \($0)" }])
             }
@@ -179,7 +209,7 @@ public enum LedgerSnapshot {
         return rows
     }
 
-    static func cardBills(_ cards: CardsWorkspace, today: String) -> [LedgerSnapshotRow] {
+    static func cardBills(_ cards: CardsWorkspace, _ plan: PlanData, today: String) -> [LedgerSnapshotRow] {
         cards.profiles.filter { $0.active && !$0.isDebit }.flatMap { profile -> [LedgerSnapshotRow] in
             let overdue = CardSchedule.overdueBill(for: profile, statements: cards.statements, today: today,
                                                    settledThrough: cards.settledThrough)
@@ -187,9 +217,10 @@ public enum LedgerSnapshot {
                                                           settledThrough: cards.settledThrough).first(where: { $0.kind == .due })
             else { return [] }
             let notes = [bill.estimated ? "estimated date" : nil, overdue != nil ? "date has passed" : nil]
-            var rows = [line("Finance", "Cards", "\(bill.nickname), due date", bill.date, note: notes)]
+            let card = name(bill.nickname, plan)
+            var rows = [line("Finance", "Cards", "\(card), due date", bill.date, note: notes)]
             if let amount = bill.amountINR {
-                rows += money("Finance", "Cards", "\(bill.nickname), \(amount < 0 ? "in credit" : "amount due")", abs(amount),
+                rows += money("Finance", "Cards", "\(card), \(amount < 0 ? "in credit" : "amount due")", abs(amount),
                               note: ["due \(bill.date)"])
             }
             return rows
@@ -199,8 +230,9 @@ public enum LedgerSnapshot {
     static func held(_ plan: PlanData, today: String) -> [LedgerSnapshotRow] {
         (plan.financeWorkspace?.heldMoney ?? []).flatMap { entry in
             let result = HeldMoneyEngine.settlement(entry, payOn: today)
-            return money("Finance", "Held for others", "\(entry.person), amount held", entry.principal, asOf: entry.heldFrom)
-                + money("Finance", "Held for others", "\(entry.person), to pay today", result.amountToPay, asOf: today,
+            let person = name(entry.person, plan)
+            return money("Finance", "Held for others", "\(person), amount held", entry.principal, asOf: entry.heldFrom)
+                + money("Finance", "Held for others", "\(person), to pay today", result.amountToPay, asOf: today,
                         note: [result.isEstimate ? "an estimate" : nil])
         }
     }
@@ -225,14 +257,14 @@ public enum LedgerSnapshot {
         let summary = HomeStatusSummary(status: status, payments: plan.payments, today: today)
         var rows: [LedgerSnapshotRow] = []
         if let phase = summary.currentPhase {
-            rows.append(line("Home", "Construction", "Current phase", phase.title,
+            rows.append(line("Home", "Construction", "Current phase", name(phase.title, plan),
                              note: [phase.date.flatMap { day($0).isEmpty ? nil : "target \($0)" }]))
         }
         if let stages = status.construction?.stages, !stages.isEmpty {
             let done = stages.filter { $0.status == .complete }.count
             rows.append(line("Home", "Construction", "Stages complete", "\(done) of \(stages.count)"))
         }
-        if let next = summary.nextStage { rows.append(line("Home", "Construction", "Next stage", next.title)) }
+        if let next = summary.nextStage { rows.append(line("Home", "Construction", "Next stage", name(next.title, plan))) }
         if let target = status.construction?.targetDate, !day(target).isEmpty {
             rows.append(line("Home", "Construction", "Possession target", target))
         }
@@ -252,7 +284,7 @@ public enum LedgerSnapshot {
             let percent = rate.formatted(.number.locale(Locale(identifier: "en_IN")).precision(.fractionLength(0...2)))
             rows.append(line("Home", "Loan", "Interest rate", "\(percent)% a year"))
         }
-        if !loan.rateBasis.isEmpty { rows.append(line("Home", "Loan", "Rate type", loan.rateBasis)) }
+        if !loan.rateBasis.isEmpty { rows.append(line("Home", "Loan", "Rate type", name(loan.rateBasis, plan))) }
         rows += money("Home", "Loan", "EMI", loan.statedEMI)
         if !day(loan.firstEMIDate).isEmpty { rows.append(line("Home", "Loan", "First EMI date", loan.firstEMIDate)) }
         // With no interest entries the totals are nought only because nothing was recorded.
@@ -298,7 +330,7 @@ public enum LedgerSnapshot {
                 title.replacingOccurrences(of: "(?<![0-9/])\(NSRegularExpression.escapedPattern(for: survey))(?![0-9/])",
                                            with: "[id]", options: .regularExpression)
             }
-            return line("Home", "Mutation", title, status, asOf: TaskLiveCheck.date(checked).map(HealthEngine.dateString))
+            return line("Home", "Mutation", name(title, plan), status, asOf: TaskLiveCheck.date(checked).map(HealthEngine.dateString))
         }
     }
 
@@ -329,14 +361,16 @@ public enum LedgerSnapshot {
     /// Training and movement blocks only: other categories can name a medication or a clinic, and a block
     /// waiting for a clinician is left out for the same reason.
     static func week(_ plan: PlanData) -> [LedgerSnapshotRow] {
-        (plan.healthWorkspace?.habits ?? [])
+        var seen: [String: Int] = [:]
+        return (plan.healthWorkspace?.habits ?? [])
             .filter { $0.enabled && $0.appleCoverage == nil && !$0.requiresClinicalConfirmation
                 && ["Training", "Movement"].contains($0.category) }
             .sorted { ($0.time, $0.title) < ($1.time, $1.title) }
             .map { habit in
                 let days = habit.weekdays.isEmpty ? "daily" : habit.weekdays.sorted { (($0 + 5) % 7) < (($1 + 5) % 7) }
                     .map(HubAssistantMoment.weekdayName).joined(separator: " ")
-                return line("Health", "Week", habit.title, days,
+                // By its kind: a title is typed freely and can name a weight.
+                return line("Health", "Week", numbered(habit.category, &seen), days,
                             note: [habit.time, habit.durationMinutes.map { "\($0) min" }])
             }
     }
