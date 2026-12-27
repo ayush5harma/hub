@@ -88,9 +88,11 @@ taught it, so read the code it points at before altering that behaviour.
 - The ledger script gives its key only inside the ten-minute window its owner
   opens from the sheet's menu.
 - Sharing the headline figures (the sheet's Snapshot tab) is off by default,
-  no restore turns it on, and it writes only figures the screens already show:
-  never documents, account or card numbers, addresses, body measurements or
-  medication names (`Core/Sources/HubCore/LedgerSnapshot.swift`).
+  only the person on the phone turns it on (whatever takes the plan's place
+  goes through `LedgerState.keepSharing`), and it writes only figures the
+  screens already show: never documents, account or card numbers, addresses,
+  body measurements or medication names
+  (`Core/Sources/HubCore/LedgerSnapshot.swift`).
 - Report a vulnerability privately (`SECURITY.md`); private reporting is on for
   the repository.
 
