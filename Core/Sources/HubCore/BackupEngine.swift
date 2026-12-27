@@ -437,6 +437,20 @@ public struct BackupEngine: Sendable {
         removeUndo(undoFolder)
     }
 
+    /// For a connection removed in the app: what a restore set aside for Undo loses its address and
+    /// secret too, so removing it really removes them (2026-12-27).
+    public func forget(_ connection: BackupAddressChange.Connection) throws {
+        let service = BackupInventory.service(connection.rawValue)
+        for undo in [undoFolder, earlierUndo] {
+            guard let id = try? String(contentsOf: undo.appendingPathComponent("id"), encoding: .utf8),
+                  let json = try secrets.value(service: BackupInventory.undoService, account: id) else { continue }
+            let kept = try JSONDecoder().decode([BackupSecret].self, from: Data(json.utf8))
+                .filter { BackupInventory.restorable($0)?.service != service }
+            try secrets.set(BackupSecret(service: BackupInventory.undoService, account: id,
+                                         value: String(decoding: try JSONEncoder().encode(kept), as: UTF8.self)))
+        }
+    }
+
     private func previousState(in undo: URL) throws -> (settings: [String: Any], secrets: [BackupSecret]) {
         let values = try Self.values(Data(contentsOf: undo.appendingPathComponent("settings.plist")))
         let id = try String(contentsOf: undo.appendingPathComponent("id"), encoding: .utf8)

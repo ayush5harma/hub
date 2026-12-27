@@ -226,6 +226,21 @@ final class BackupTests: XCTestCase {
         }
     }
 
+    func testARemovedConnectionLeavesNoSecretInWhatUndoKeeps() throws {
+        try phone.fill("a")
+        let url = try phone.backUp(password: "correct horse")
+        phone.wipe()
+        try phone.fill("b")
+        try phone.restore(url, password: "correct horse")
+        bridgeURL = nil
+        phone.secrets.values[[BackupInventory.bridgeService, "token"]] = nil
+        try phone.engine.forget(.bridge)
+        XCTAssertFalse(phone.secrets.values.values.contains { $0.contains("token b") })
+        try phone.engine.undoRestore()
+        XCTAssertNil(bridgeToken)
+        XCTAssertEqual(phone.secrets.values[[BackupInventory.ledgerService, "key"]], "key b", "the rest still comes back")
+    }
+
     func testAnUntouchedRestoreHasNothingToConfirm() throws {
         try phone.fill("a")
         let url = try phone.backUp(password: "correct horse")

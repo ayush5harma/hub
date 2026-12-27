@@ -144,7 +144,11 @@ struct LedgerSection: View {
                        identifier: "finance.jobSwitch.ledger.disconnect", tap: .action { disconnecting = true })
         }
         .confirmationDialog("Disconnect the shared ledger?", isPresented: $disconnecting, titleVisibility: .visible) {
-            Button("Disconnect", role: .destructive) { model.disconnect() }
+            Button("Disconnect", role: .destructive) {
+                model.disconnect()
+                // The copy a restore keeps for Undo would otherwise still hold the key.
+                try? HubBackupService.engine.forget(.ledger)
+            }
                 .accessibilityIdentifier("finance.jobSwitch.ledger.confirmDisconnect")
         } message: {
             Text("Before connecting another phone, choose Hub ledger > Reset connection in the sheet. What is already written stays in the sheet.")

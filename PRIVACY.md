@@ -59,5 +59,7 @@ Screen to whoever can see it. Hub does not read or write Apple Health. It asks
 for Reminders or Calendar access only when you use those features, and sees a
 photo or video only when you pick it.
 
-Deleting the app deletes its files. Delete your hub's data, your Google Sheet and
-your backups where they are.
+Deleting the app deletes its files. iOS can keep Keychain items after an app is
+deleted, so remove the hub connection and disconnect the sheet first if their
+token and key should go too. Delete your hub's data, your Google Sheet and your
+backups where they are.
