@@ -107,7 +107,12 @@ class OwnSourceTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
         self.source = self.root / "apps.json"
-        self.source.write_text((REPO / "site/apps.json").read_text())
+        # The published source without its releases: these tests record their own, and must not
+        # depend on how many the repository has published (two from 3.3 on, which broke one).
+        published = json.loads((REPO / "site/apps.json").read_text())
+        for app in published["apps"]:
+            app["versions"] = []
+        self.source.write_text(json.dumps(published))
 
     def tearDown(self):
         self.folder.cleanup()
