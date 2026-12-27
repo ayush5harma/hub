@@ -122,13 +122,17 @@ public struct ResumeBuild: Decodable, Equatable, Sendable {
 public struct ResumeUpdateResult: Decodable, Equatable, Sendable {
     public let tex: String
     public let summary: String
-    public let build: ResumeBuild
+    /// Nil when the hub does not build PDFs, which is its default since 27 Dec 2026.
+    public let build: ResumeBuild?
+    /// What the hub warned about, with or without a PDF.
+    public let warnings: [String]
 
-    public init(tex: String, summary: String, build: ResumeBuild) {
+    public init(tex: String, summary: String, build: ResumeBuild?, warnings: [String] = []) {
         self.tex = tex; self.summary = summary; self.build = build
+        self.warnings = build?.warnings ?? warnings
     }
 
-    private enum CodingKeys: String, CodingKey { case tex, summary }
+    private enum CodingKeys: String, CodingKey { case tex, summary, pdf, pdfSkipped, warnings }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -137,7 +141,17 @@ public struct ResumeUpdateResult: Decodable, Equatable, Sendable {
             throw DecodingError.dataCorruptedError(forKey: .tex, in: c, debugDescription: "empty source")
         }
         summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
-        build = try ResumeBuild(from: decoder)
+        // A PDF may be missing only when the hub says it skipped it; otherwise the answer is broken.
+        let skipped = try c.decodeIfPresent(String.self, forKey: .pdfSkipped)
+        if let skipped, try c.decodeIfPresent(String.self, forKey: .pdf) == nil {
+            build = nil
+            // The hub repeats its reason among the warnings; the app words that itself.
+            warnings = (try c.decodeIfPresent([String].self, forKey: .warnings) ?? []).filter { $0 != skipped }
+        } else {
+            let built = try ResumeBuild(from: decoder)
+            build = built
+            warnings = built.warnings
+        }
     }
 }
 
@@ -148,10 +162,21 @@ public enum ResumeJobFailure: Equatable, Sendable {
     /// It did not build; the log's last lines.
     case build(log: String)
     case noEngine
+    /// The hub's operator has not approved this source for building.
+    case unapprovedSource
+    /// The rewrite added a link or address.
+    case addedLink
     case other
 
-    public init(message: String) {
-        if message.contains("resume-unsafe") {
+    /// `detailClass` is the job's `errorDetail.class`, which an older hub does not send.
+    public init(message: String, detailClass: String? = nil) {
+        // Matched at the start only: the rest of these messages may quote the source.
+        func has(_ code: String) -> Bool { detailClass == code || message.hasPrefix(code) }
+        if has("unapproved-source") {
+            self = .unapprovedSource
+        } else if has("resume-link") {
+            self = .addedLink
+        } else if message.contains("resume-unsafe") {
             self = .unsafe
         } else if let found = message.range(of: "resume-compile") {
             let log = message[found.upperBound...].drop { $0 == ":" || $0.isWhitespace }
