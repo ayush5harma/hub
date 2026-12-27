@@ -14,7 +14,18 @@
       "localizedDescription": "Hub keeps a home purchase, a money plan and a health sprint on your phone. It is India-first: rupees, Indian banks and brokers, and the 2026-27 tax year under the new regime. The land-record check is for Madhya Pradesh.\n\nThe download is unsigned: your sideloading app signs it with your own Apple account. It needs iOS 27 and has no Home Screen widget. Some features need a hub server you run yourself; the app is usable without one.",
       "iconURL": "https://ayush5harma.github.io/hub/icon.png",
       "category": "lifestyle",
-      "versions": []
+      "versions": [
+        {
+          "version": "3.2",
+          "buildVersion": "47",
+          "date": "2026-12-27",
+          "localizedDescription": "The first public release of Hub: Home, Finance, Health and Today. Unsigned IPA for iOS 27; no Home Screen widget in this build.",
+          "downloadURL": "https://github.com/ayush5harma/hub/releases/download/v3.2/Hub-3.2.ipa",
+          "size": 12285218,
+          "sha256": "fc781fddcc1ca76ee5d20208ce46f942ece51fec129dd3d6a1db90828efd68c2",
+          "minOSVersion": "27.0"
+        }
+      ]
     }
   ]
 }
