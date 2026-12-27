@@ -10,6 +10,7 @@ struct HubSettingsView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var router = HubRouter.shared
     @AppStorage(HubMonogram.nameKey) private var name = ""
+    @State private var releaseNotes: AppUpdateOffer?
 
     var body: some View {
         @Bindable var navigation = router
@@ -77,6 +78,7 @@ struct HubSettingsView: View {
                         .accessibilityIdentifier("settings.backup")
                     }
                 }
+                AppUpdateSettings(notes: $releaseNotes)
                 Section("About") {
                     LabeledContent("Version", value: Self.version)
                     LabeledContent("Saved", value: saveStatus)
@@ -93,6 +95,7 @@ struct HubSettingsView: View {
                 }
             }
             .hubRouteDestinations()
+            .sheet(item: $releaseNotes) { AppUpdateNotesSheet(offer: $0) }
         }
         .accessibilityIdentifier("hub.settings")
     }
