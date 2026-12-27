@@ -210,7 +210,7 @@ struct HubAssistantValidationTests {
             HubProposedAction(kind: "rescheduleReminder", due: "2026-12-05", reminderID: "REM-EXAMPLE-1")
         ])
         #expect(result.actions.map(\.after) == ["Due Sat 5 Dec 2026, 07:30; also moves the checkpoint in Hub",
-                                                "Due Sat 5 Dec 2026"])
+                                                "Due Sat 5 Dec 2026, 09:00"])
     }
 
     @Test("A time today must be later than now; a whole day today is still ahead")
@@ -635,5 +635,87 @@ struct HubCheckpointMoveTests {
         #expect(HealthEngine.movingMilestone(linkedTo: "REM-EXAMPLE-1", .reminder, to: "2026-12-05", time: nil, in: workspace()) == nil)
         #expect(HealthEngine.movingMilestone(linkedTo: "REM-HEALTH-1", .event, to: "2026-12-05", time: nil, in: workspace()) == nil)
         #expect(HealthEngine.movingMilestone(linkedTo: "REM-HEALTH-1", .reminder, to: "2026-02-30", time: nil, in: workspace()) == nil)
+    }
+}
+
+/// The preview is what the person agrees to, so each value Apply writes has to be readable on it
+/// (2026-12-27: a roadmap item's time and a reminder's default time were saved and not shown).
+@Suite("Ask Hub shows every field it writes")
+struct HubWrittenFieldTests {
+    private func plan() -> PlanData {
+        var plan = fixturePlan()
+        plan.holdings = [HoldingSnapshot(id: "hold-1", name: "Example fund", value: 1_000, asOf: "2026-11-01", status: .reported, source: "Example")]
+        return plan
+    }
+
+    private func proposal(_ kind: HubActionKind) -> HubProposedAction {
+        let k = kind.rawValue
+        let day = "2026-12-04", start = "2026-12-04T08:00", end = "2026-12-04T09:00", note = "Example note"
+        return switch kind {
+        case .createReminder: HubProposedAction(kind: k, title: "Example call", due: day, notes: note)
+        case .rescheduleReminder: HubProposedAction(kind: k, due: day, reminderID: "REM-EXAMPLE-1")
+        case .completeReminder: HubProposedAction(kind: k, reminderID: "REM-EXAMPLE-1")
+        case .appendReminderNote: HubProposedAction(kind: k, notes: note, reminderID: "REM-EXAMPLE-1")
+        case .createEvent: HubProposedAction(kind: k, title: "Example visit", notes: note, start: start, end: end)
+        case .moveEvent: HubProposedAction(kind: k, start: start, end: end, eventID: "EVT-HEALTH-1")
+        case .addTodo: HubProposedAction(kind: k, title: "Example task", due: "2026-12-04T15:00", notes: note)
+        case .rescheduleTodo: HubProposedAction(kind: k, due: day, todoID: "todo-insure")
+        case .completeTodo: HubProposedAction(kind: k, todoID: "todo-insure")
+        case .addMoveInItem: HubProposedAction(kind: k, itemName: "Example lamp", category: "Lights", budgetINR: 4_500, needs: note)
+        case .markInterestPaid: HubProposedAction(kind: k, interestID: "int-oct", paidOn: "2026-11-25")
+        case .completeRoadmapItem: HubProposedAction(kind: k, itemID: "rm-salary", doneOn: "2026-11-25")
+        case .rescheduleRoadmapItem: HubProposedAction(kind: k, due: "2027-03-05T03:15", itemID: "rm-far")
+        case .setRoadmapAmount: HubProposedAction(kind: k, itemID: "rm-far", amountINR: 6_000)
+        case .addRoadmapItem:
+            HubProposedAction(kind: k, title: "Example fee", due: "2027-01-12T03:15", notes: note, amountINR: 4_000, direction: "out")
+        case .setBankBalance: HubProposedAction(kind: k, amountINR: 12_000, asOf: "2026-11-25")
+        case .setHoldingValue: HubProposedAction(kind: k, asOf: "2026-11-25", holdingID: "hold-1", valueINR: 2_000)
+        case .addHolding: HubProposedAction(kind: k, title: "Example deposit", asOf: "2026-11-25", valueINR: 2_000, access: "locked")
+        case .addLoanPrepayment: HubProposedAction(kind: k, due: "2027-02-01", amountINR: 50_000)
+        }
+    }
+
+    /// The values Apply saves, as a preview words them. Exhaustive, so a new kind has to be listed.
+    private func written(_ change: HubActionChange) -> [String] {
+        func short(_ day: String) -> String { HubAssistantMoment.shortDay(day, today: today) }
+        func long(_ day: String) -> String { HubAssistantMoment.displayDay(day) }
+        let bills = "Send the example bills", insure = "Insure the example house"
+        let values: [String?] = switch change {
+        case .createReminder(let title, let due, let notes): [title, due?.asReminder.display, notes]
+        case .rescheduleReminder(_, let due): [bills, due.asReminder.display]
+        case .completeReminder: [bills, "Completed"]
+        case .appendReminderNote(_, let notes): [bills, notes]
+        case .createEvent(let title, let start, let end, let notes): [title, start.display, end.time, notes]
+        case .moveEvent(_, let start, let end): ["Example check-in", start.display, end.time]
+        case .addTodo(let title, let due, let notes): [title, due.map(long), notes]
+        case .rescheduleTodo(_, let due): [insure, long(due)]
+        case .completeTodo: [insure, "Done"]
+        case .addMoveInItem(let name, let category, let budget, let needs): [name, category, budget.map(Rupees.text), needs]
+        case .markInterestPaid(_, let paidOn): ["Paid", long(paidOn)]
+        case .completeRoadmapItem(_, let doneOn): ["Example salary", "done", doneOn.map(short)]
+        case .rescheduleRoadmapItem(_, let date, let time): ["Far example payment", short(date), time]
+        case .setRoadmapAmount(_, let amount): ["Far example payment", Rupees.text(amount)]
+        case .addRoadmapItem(let title, let date, let time, let direction, let amount, let notes):
+            [title, short(date), time, amount.map(Rupees.text), direction == .outflow ? " out" : nil, notes]
+        case .setBankBalance(let amount, let asOf): ["Bank balance", Rupees.text(amount), short(asOf)]
+        case .setHoldingValue(_, let value, let asOf): ["Example fund", Rupees.text(value), short(asOf)]
+        case .addHolding(let title, let value, let asOf, let access):
+            [title, Rupees.text(value), short(asOf), access == .locked ? "locked" : nil]
+        case .addLoanPrepayment(let date, let amount): [short(date), Rupees.text(amount)]
+        }
+        return values.compactMap { $0 }
+    }
+
+    @Test(arguments: HubActionKind.allCases)
+    func everyWrittenFieldIsShown(_ kind: HubActionKind) throws {
+        let result = try HubAssistantValidator.validate(
+            HubAssistantReply(answer: "Example answer.", actions: [proposal(kind)]), allowed: HubActionKind.allCases,
+            targets: HubAssistantTargets(plan: plan(), reminders: nil), today: today)
+        let action = try #require(result.actions.first, "\(result.dropped)")
+        #expect(action.kind == kind)
+        let shown = action.target + "\n" + action.after
+        for value in written(action.change) {
+            #expect(shown.contains(value), "\(kind): ‘\(value)’ is written and not shown in ‘\(shown)’")
+        }
     }
 }

@@ -282,6 +282,10 @@ public struct HubAssistantMoment: Equatable, Hashable, Sendable, Comparable {
     }
 
     public var hasTime: Bool { time != nil }
+    /// The day and time a reminder is saved with: one given as a whole day rings at the roadmap's 09:00.
+    public var asReminder: HubAssistantMoment {
+        hasTime ? self : HubAssistantMoment("\(day)T\(RoadmapEngine.defaultReminderTime)") ?? self
+    }
     public var text: String { time.map { "\(day)T\($0)" } ?? day }
 
     /// "Fri 27 Nov 2026" or "Fri 27 Nov 2026, 09:30", the same on every device.
@@ -553,7 +557,7 @@ public enum HubAssistantValidator {
             if let due, past(due) { return fail("the due date \(due.display) is in the past.") }
             let notes = optional(p.notes, notesLimit)
             return ok(.createReminder(title: title, due: due, notes: notes), target: "New reminder ‘\(title)’",
-                      before: nil, after: (due.map { "Due \($0.display)" } ?? "No due date") + noted(notes))
+                      before: nil, after: (due.map { "Due \($0.asReminder.display)" } ?? "No due date") + noted(notes))
         case .rescheduleReminder:
             guard let id = HubAssistantTargets.cleanID(p.reminderID), let item = targets.reminders[id] else {
                 return fail("no reminder Hub knows has that id.")
@@ -561,7 +565,7 @@ public enum HubAssistantValidator {
             guard let parsed = moment(p.due), let due = parsed else { return fail("the new due date is missing or not a real date.") }
             guard !past(due) else { return fail("the new due date \(due.display) is in the past.") }
             return ok(.rescheduleReminder(reminderID: id, due: due), target: "Reminder ‘\(item.title)’",
-                      before: "Due \(when(item.when))", after: "Due \(due.display)" + (item.checkpoint ? movesCheckpoint : ""))
+                      before: "Due \(when(item.when))", after: "Due \(due.asReminder.display)" + (item.checkpoint ? movesCheckpoint : ""))
         case .completeReminder:
             guard let id = HubAssistantTargets.cleanID(p.reminderID), let item = targets.reminders[id] else {
                 return fail("no reminder Hub knows has that id.")

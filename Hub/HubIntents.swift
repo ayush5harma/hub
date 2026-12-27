@@ -86,7 +86,7 @@ enum HubAskSection: String, CaseIterable, AppEnum {
 /// A due time for a reminder: the time when given, else the roadmap's 09:00 default.
 @MainActor enum HubIntentDates {
     static func reminderMoment(_ moment: HubAssistantMoment) -> HubAssistantMoment {
-        moment.hasTime ? moment : HubAssistantMoment("\(moment.day)T\(RoadmapEngine.defaultReminderTime)") ?? moment
+        moment.asReminder
     }
     static func reminderDue(_ moment: HubAssistantMoment) -> Date { reminderMoment(moment).date }
     static func day(_ date: Date) -> String { HealthEngine.dateString(date) }

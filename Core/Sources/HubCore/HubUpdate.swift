@@ -173,11 +173,19 @@ extension HubAssistantValidator {
             guard !roadmap.events.contains(where: { same(title, $0.title) && $0.date == due.day }) else {
                 return fail("‘\(title)’ on \(short(due.day)) is already on the roadmap.")
             }
-            let money = amount.map { ", " + Rupees.text($0) + (direction == .inflow ? " in" : direction == .outflow ? " out" : "") } ?? ""
+            let way = switch (direction, amount) {
+            case (.inflow, let amount?): ", \(Rupees.text(amount)) in"
+            case (.outflow, let amount?): ", \(Rupees.text(amount)) out"
+            case (.neutral, let amount?): ", \(Rupees.text(amount)), neither in nor out"
+            case (.inflow, nil): ", money in, amount not set"
+            case (.outflow, nil): ", money out, amount not set"
+            case (.neutral, nil): ""
+            }
+            let time = due.time.map { ", \($0)" } ?? ""
             let notes = text(p.notes, notesLimit, lines: true)
             return ok(.addRoadmapItem(title: title, date: due.day, time: due.time, direction: direction, amountINR: amount,
                                       notes: notes),
-                      "New", after: "\(title), \(short(due.day))\(money)" + (notes.map { "\nNote: \($0)" } ?? ""))
+                      "New", after: "\(title), \(short(due.day))\(time)\(way)" + (notes.map { "\nNote: \($0)" } ?? ""))
         case .setBankBalance:
             guard let amount = usable(p.amountINR, orZero: true) else { return fail("the balance must be zero or more.") }
             guard let day = moment(p.asOf)?.day else { return fail("the balance's date is missing or not a real date.") }
