@@ -17,8 +17,9 @@
  * connection" forgets the key so a new phone can claim.
  */
 
-var VERSION = 1;
+var VERSION = 2;
 var MAX_ROWS = 2000;
+var MAX_SNAPSHOT_ROWS = 200;
 var CLAIM_MINUTES = 10;
 var WORK_MODES = ['remote', 'hybrid', 'office', 'unknown'];
 var STATUSES = ['new', 'shortlisted', 'applied', 'interviewing', 'offer', 'rejected', 'skipped'];
@@ -46,6 +47,13 @@ var TABS = {
     cols: [['addedOn', 'Added on'], ['addedBy', 'Added by'], ['kind', 'Kind'], ['title', 'Title'],
       ['date', 'Date'], ['amount', 'Amount'], ['detail', 'Detail'], ['link', 'Link'], ['status', 'Status'],
       ['handledOn', 'Handled on']]
+  },
+  // Added by the script itself when a phone first sends figures, so a sheet set up
+  // before the tab existed needs no editing.
+  snapshot: {
+    name: 'Snapshot',
+    cols: [['area', 'Area'], ['section', 'Section'], ['item', 'Item'], ['value', 'Value'], ['asOf', 'As of'],
+      ['note', 'Note']]
   }
 };
 
@@ -93,7 +101,11 @@ function sync_(req) {
   var today = text_(req.today);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw fail_('bad_request', 'today must be a date such as 2026-12-25.');
   var by = text_(req.by) || 'Hub';
-  var wrote = {leadsUpdated: 0, leadsAdded: 0, agendaRows: null, inboxHandled: 0};
+  var wrote = {leadsUpdated: 0, leadsAdded: 0, agendaRows: null, inboxHandled: 0, snapshotRows: null};
+  // Refused before anything is written, so a refused call changes nothing.
+  if (Array.isArray(req.snapshot) && req.snapshot.length > MAX_SNAPSHOT_ROWS) {
+    throw fail_('too_large', 'The snapshot has more than ' + MAX_SNAPSHOT_ROWS + ' rows.');
+  }
 
   if (Array.isArray(req.leads) && req.leads.length) {
     var w = writeLeads_(open_(TABS.leads), req.leads, today, by);
@@ -102,6 +114,8 @@ function sync_(req) {
   }
   // agenda absent means "leave the tab alone"; an empty list clears it.
   if (Array.isArray(req.agenda)) wrote.agendaRows = writeAgenda_(open_(TABS.agenda), req.agenda);
+  // The same rule for the snapshot.
+  if (Array.isArray(req.snapshot)) wrote.snapshotRows = writeSnapshot_(req.snapshot);
   if (Array.isArray(req.inboxHandled) && req.inboxHandled.length) {
     wrote.inboxHandled = markInbox_(open_(TABS.inbox), req.inboxHandled, today);
   }
@@ -242,6 +256,24 @@ function writeLeads_(t, leads, today, by) {
 
 function writeAgenda_(t, items) {
   if (items.length > MAX_ROWS) throw fail_('too_large', 'The agenda has more than ' + MAX_ROWS + ' rows.');
+  return replace_(t, items);
+}
+
+function writeSnapshot_(items) {
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = book.getSheetByName(TABS.snapshot.name);
+  // Nothing to clear where nothing was ever written.
+  if (!items.length && (!sheet || !sheet.getLastRow())) return 0;
+  if (!sheet) sheet = book.insertSheet(TABS.snapshot.name);
+  if (!sheet.getLastRow()) {
+    var header = TABS.snapshot.cols.map(function (c) { return c[1]; });
+    sheet.getRange(1, 1, 1, header.length).setNumberFormat('@').setValues([header]);
+  }
+  return replace_(open_(TABS.snapshot), items);
+}
+
+// Every row under the header is replaced by the items.
+function replace_(t, items) {
   var last = t.sheet.getLastRow();
   if (last > 1) t.sheet.getRange(2, 1, last - 1, t.width).clearContent();
   if (!items.length) return 0;

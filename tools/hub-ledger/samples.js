@@ -28,6 +28,10 @@ out.already_claimed = w.post({op: 'claim'});
 const key = out.claim.key;
 out.ping = w.post({op: 'ping', key});
 out.sync = w.post({op: 'sync', key, today: '2026-12-26', by: 'Hub'});
+out.snapshot = w.post({op: 'sync', key, today: '2026-12-26', by: 'Hub', snapshot: [
+  {area: 'Finance', section: 'Bank', item: 'Bank balance', value: 'Rs 1,00,000', asOf: '2026-12-20', note: ''},
+  {area: 'Health', section: 'Sprint', item: 'Sprint day', value: '1 of 100', asOf: '2026-12-26', note: ''},
+]});
 out.bad_request = w.post({op: 'sync', key, today: 'today'});
 const broken = world([], [], {...H, Leads: H.Leads.filter(h => h !== 'Status')}, uuid);
 out.layout_changed = broken.post({op: 'sync', key: broken.post({op: 'claim'}).key, today: '2026-12-26'});

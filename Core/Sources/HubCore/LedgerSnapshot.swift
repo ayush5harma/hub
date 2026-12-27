@@ -22,6 +22,8 @@ public enum LedgerSnapshot {
     /// The script refuses more.
     public static let maxRows = 200
     private static let maxText = 200
+    public static let olderScriptNotice = "The sheet's script is older than this app, so the figures were not written. "
+        + "Paste the new Code.gs into the sheet and deploy a new version."
 
     /// `cards` as they are saved; `areas` are the parts of the app left switched on, and a part that is
     /// switched off is not written.

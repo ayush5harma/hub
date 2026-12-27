@@ -1,6 +1,6 @@
 # Hub ledger
 
-A Google Sheet ("Hub ledger", tabs Leads, Agenda and Inbox) that the owner and any assistant can edit
+A Google Sheet ("Hub ledger", tabs Leads, Agenda, Inbox and, if shared, Snapshot) that the owner and any assistant can edit
 with their own Google access. The Hub app reads and writes it through `Code.gs`, a web app bound to the sheet.
 `Code.gs` is the contract between the two.
 
@@ -37,6 +37,20 @@ missing. A "Read me" tab of your own notes is optional; the script does not read
 What the columns take: **Work mode** is `remote`, `hybrid`, `office` or `unknown`; a lead's **Status** is `new`,
 `shortlisted`, `applied`, `interviewing`, `offer`, `rejected` or `skipped`; an inbox **Kind** is `task`, `bill`,
 `date` or `note`; dates are written `YYYY-MM-DD`.
+
+## The Snapshot tab
+
+Off until you switch on **Share headline figures** in Hub. The script creates the tab the first time figures
+arrive, so there is nothing to make by hand. Each sync replaces its rows; switching the toggle off empties it on
+the next sync. Columns: **Area**, **Section**, **Item**, **Value**, **As of**, **Note**, at most 200 rows.
+
+It holds your bank and account balances, investments, tax, card bills, money held for others (with the person's
+name), job-switch counts, house, loan and move-in figures, and the health sprint's day, training blocks and next
+checkpoint. Figures the app does not know have no row. Parts of the app you have switched off are left out.
+Anyone, or any assistant, who can open the sheet can read all of it.
+
+**If your sheet was set up before this tab existed**, paste the new `Code.gs` over the old one and deploy a new
+version (below). Until then Hub says the script is older and writes no figures; everything else keeps working.
 
 ## Deploy the script (owner, once)
 
