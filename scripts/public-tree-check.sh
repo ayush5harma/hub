@@ -31,6 +31,10 @@
 #                These placeholders are not team ids: YOURTEAMID ABCDE12345 TEAMID1234 XXXXXXXXXX
 #                ZZZZZ99999 LOCAL00000 0000000000 1234567890
 #   USER-PATH    an absolute path into a user's home on a Mac
+#   TOKEN        the shape of a GitHub, Anthropic, Google, AWS or Slack access token
+#   EMAIL        an address at a personal mail provider; invented ones use example domains
+#   GPS          a picture whose Exif data says where it was taken
+# TEAM-ID, USER-PATH, KEY, TOKEN and EMAIL are also read inside zip containers and compressed PDF streams.
 # template/ holds an invented profile, so SEED, PROFILE and TEAM-ID do not apply under it; everything
 # else does.
 #
@@ -85,6 +89,10 @@ TEAM_PATTERNS = [re.compile(p) for p in (
 )]
 USER_PATH = re.compile(rb"(?<![A-Za-z0-9._-])/Users/[A-Za-z0-9._-]+")
 PRIVATE_KEY = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+TOKEN = re.compile(rb"(?<![A-Za-z0-9_-])(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}|sk-ant-[A-Za-z0-9_-]{40,}"
+                   rb"|AIza[A-Za-z0-9_-]{35}|AKIA[A-Z0-9]{16}|xox[abpr]-[0-9]{6,}-[A-Za-z0-9-]{10,})")
+PERSONAL_EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@(?:gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|mac|proton|protonmail"
+                            rb"|rediffmail|aol|zoho)\.(?:com|in|co\.in|co\.uk|me|ch)(?![A-Za-z0-9.-])", re.I)
 
 
 def die(message):
@@ -275,6 +283,22 @@ def mentions(content, path, names):
 
 # ── The structural check ───────────────────────────────────────────────────
 
+def located(content):
+    """Whether a picture's Exif data has a GPS block (tag 0x8825 in its first directory)."""
+    if not content.startswith((b"\xff\xd8\xff", b"\x89PNG", b"II*\0", b"MM\0*")) and content[4:8] != b"ftyp":
+        return False
+    for match in re.finditer(rb"II\*\0|MM\0\*", content):
+        at = match.start()
+        order = "little" if content[at:at + 2] == b"II" else "big"
+        directory = at + int.from_bytes(content[at + 4:at + 8], order)
+        entries = int.from_bytes(content[directory:directory + 2], order)
+        for i in range(min(entries, 200)):
+            entry = directory + 2 + 12 * i
+            if int.from_bytes(content[entry:entry + 2], order) == 0x8825:
+                return True
+    return False
+
+
 def structural(path, content):
     kinds = []
     low = path.lower()
@@ -296,13 +320,17 @@ def structural(path, content):
         kinds.append("VIDEO")
     if extension in (".mobileprovision", ".provisionprofile"):
         kinds.append("PROVISION")
-    if extension in KEY_EXTENSIONS or PRIVATE_KEY.search(content):
+    inside = views(content, path)
+    if extension in KEY_EXTENSIONS or any(PRIVATE_KEY.search(v) for v in inside):
         kinds.append("KEY")
     if not template and any(m.group(1).decode() not in PLACEHOLDER_TEAMS
-                            for p in TEAM_PATTERNS for m in p.finditer(content)):
+                            for v in inside for p in TEAM_PATTERNS for m in p.finditer(v)):
         kinds.append("TEAM-ID")
-    if USER_PATH.search(content):
-        kinds.append("USER-PATH")
+    for kind, pattern in (("USER-PATH", USER_PATH), ("TOKEN", TOKEN), ("EMAIL", PERSONAL_EMAIL)):
+        if any(pattern.search(v) for v in inside):
+            kinds.append(kind)
+    if located(content):
+        kinds.append("GPS")
     return kinds
 
 
