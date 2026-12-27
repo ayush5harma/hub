@@ -16,6 +16,16 @@
       "category": "lifestyle",
       "versions": [
         {
+          "version": "3.3",
+          "buildVersion": "48",
+          "date": "2026-12-27",
+          "localizedDescription": "Update check: Hub tells you on Today when a newer version is out. At most one request a day to GitHub's public release list; switch it off in Settings.",
+          "downloadURL": "https://github.com/ayush5harma/hub/releases/download/v3.3/Hub-3.3.ipa",
+          "size": 12357590,
+          "sha256": "b066123eb83dfad81b03c440ffcd630e990ce1db651286c77c5d4b17cb6343bb",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "3.2",
           "buildVersion": "47",
           "date": "2026-12-27",
