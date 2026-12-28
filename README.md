@@ -12,6 +12,7 @@
 
 No account, no Hub cloud, no analytics. What you enter stays on your phone unless you connect something.
 
+[The page](https://ayush5harma.github.io/hub/) · [Guide](https://ayush5harma.github.io/hub/guide.html) ·
 [Install](#install) · [What leaves your phone](PRIVACY.md) ·
 [Report a problem](https://github.com/ayush5harma/hub/issues/new/choose)
 
@@ -20,8 +21,8 @@ No account, no Hub cloud, no analytics. What you enter stays on your phone unles
 
 </div>
 
-<!-- SCREENSHOT PLACE 1: Today, light and dark, sample data only. -->
-_Screenshots will go here, taken with the built-in sample data._
+Current release: **3.5** ([releases](https://github.com/ayush5harma/hub/releases)). Screenshots of the built-in sample data are on
+[the page](https://ayush5harma.github.io/hub/#look).
 
 ## What it does
 
@@ -86,7 +87,8 @@ without it.** [Setting up a hub](docs/hub-server.md) has the steps.
 
 Three optional connections need no hub: your own Google Sheet for a shared job
 ledger ([tools/hub-ledger](tools/hub-ledger/README.md)), INDmoney for holdings,
-and the two government portals above.
+and the two government portals above. The sheet also has a **Snapshot** tab for your
+headline figures, written only if you turn on **Share headline figures** (3.5).
 
 ## Install
 
@@ -280,7 +282,6 @@ changing it takes.
   health reference notes.
 - Installing a re-signed copy and then checking that saved passwords and tokens
   still work has not been verified on a real device.
-- Screenshots are still to come.
 
 ## Source and checks
 

@@ -67,7 +67,7 @@ version (below). Until then Hub says the script is older and writes no figures; 
    own script the first time.
 4. In the sheet, choose Hub ledger > Allow a phone to connect (reload the sheet if the menu is missing).
 5. Within 10 minutes, copy the URL ending in `/exec` and paste it into Hub: Finance > Job switch > Shared
-   ledger > Connect.
+   sheet > Connect.
 
 "Anyone" means anyone who has the URL can call the script, so treat the URL as private. Only the app holding the
 key can read or write rows.
