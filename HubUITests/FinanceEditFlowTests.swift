@@ -268,4 +268,87 @@ final class FinanceEditFlowTests: XCTestCase {
         XCTAssertTrue(app.reveal(paid))
         XCTAssertTrue(paid.label.contains("40,000"), paid.label)
     }
+
+    /// A first run with no profile and nothing typed: each new or changed form opens and saves there.
+    @MainActor func testTheFormsSaveOnAnEmptyPlan() {
+        let app = XCUIApplication.hub()
+        app.launchArguments += ["-HubFirstRun", "-HubShowRestoreOffer", "-HubBackupSandbox",
+                                "finance-edits-" + String(UUID().uuidString.prefix(8)), "-HubBackupWipe"]
+        app.launch()
+        let fresh = app.buttons["firstRun.fresh"]
+        XCTAssertTrue(fresh.waitForExistence(timeout: 40))
+        fresh.tap()
+        XCTAssertTrue(app.buttons["firstRun.continue"].waitForExistence(timeout: 30))
+        app.reveal(app.buttons["firstRun.continue"])
+        app.buttons["firstRun.continue"].tap()
+        XCTAssertTrue(app.buttons["hub.avatar"].firstMatch.waitForExistence(timeout: 40))
+        app.openArea("Finance")
+
+        // Held money: a new entry, a payment, then the payment changed.
+        element(app, "finance.menu").tap()
+        app.buttons["finance.menu.addHeld"].tap()
+        type(app, "held.edit.person", "Sample Person")
+        type(app, "held.edit.amount", "10000")
+        type(app, "held.edit.account", "Savings")
+        type(app, "held.edit.tax", "31.2")
+        type(app, "held.edit.slab.rate", "3")
+        app.buttons["held.edit.save"].tap()
+        open(app, "finance.card.held")
+        open(app, "held.payment.open")
+        type(app, "held.payment.amount", "500")
+        app.buttons["held.payment.save"].tap()
+        open(app, "held.payment.open")
+        tap(app, app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "held.payment.row.")).firstMatch)
+        type(app, "held.payment.edit.amount", "400")
+        app.buttons["held.payment.edit.save"].tap()
+        app.buttons["held.payment.cancel"].tap()
+        app.openArea("Finance")
+
+        // A holding: added, then its details changed.
+        open(app, "finance.holdings")
+        open(app, "investments.addFirst")
+        type(app, "investments.edit.name", "Sample fund")
+        type(app, "investments.edit.value", "5000")
+        app.buttons["investments.edit.save"].tap()
+        let holding = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "investments.holding.")).firstMatch
+        tap(app, holding)
+        type(app, "investments.edit.invested", "4000")
+        type(app, "investments.edit.source", "Sample passbook")
+        app.buttons["investments.edit.save"].tap()
+        XCTAssertTrue(app.reveal(holding))
+        XCTAssertTrue(holding.label.contains("Sample passbook"), holding.label)
+        app.openArea("Finance")
+
+        // The roadmap: set up, a line with a note repeated, and an assumption.
+        openRoadmap(app)
+        open(app, "roadmap.setup")
+        type(app, "roadmap.setup.amount", "100000")
+        app.buttons["roadmap.setup.save"].tap()
+        let addLine = app.buttons["roadmap.todo.add"]
+        XCTAssertTrue(addLine.waitForExistence(timeout: 10))
+        addLine.tap()
+        type(app, "roadmap.editor.title", "Sample bill")
+        type(app, "roadmap.editor.note", "Sample note")
+        toggle(app, "roadmap.editor.repeats")
+        type(app, "roadmap.editor.months", "2")
+        app.buttons["roadmap.editor.save"].tap()
+        open(app, "roadmap.assumption.add")
+        type(app, "roadmap.assumption.editor.text", "Sample assumption text")
+        app.buttons["roadmap.assumption.editor.save"].tap()
+        XCTAssertTrue(app.reveal(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Sample assumption")).firstMatch))
+        open(app, "roadmap.options.allData")
+        assertCount(rows(app, containing: "Sample bill"), 2)
+        app.openArea("Finance")
+
+        // A job: the search set up, then one typed in.
+        open(app, "finance.jobSwitch.row")
+        open(app, "finance.jobSwitch.setUp")
+        open(app, "finance.jobSwitch.add")
+        type(app, "finance.jobSwitch.add.company", "Sample Works")
+        type(app, "finance.jobSwitch.add.role", "Sample Engineer")
+        type(app, "finance.jobSwitch.add.posting", "https://example.com/typed/2")
+        app.buttons["finance.jobSwitch.add.save"].tap()
+        XCTAssertTrue(app.reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sample Works")).firstMatch))
+    }
 }

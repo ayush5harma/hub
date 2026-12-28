@@ -12,7 +12,9 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
     public var reserveNote: String?
     public var assumptions: [RoadmapAssumption]
     public var events: [RoadmapEvent]
-    /// Ids of lines deleted on a phone, so their reminders can be completed (`retiredReminder`).
+    /// Ids of lines deleted on a phone, so their reminders can be completed (`retiredReminder`). Kept
+    /// because the Reminders app would otherwise keep a deleted line's alert going, and "no such line here"
+    /// cannot tell it from a line only another device on the same list has.
     public var deletedEventIDs: [String]?
 
     public init(asOf: String = "", title: String = "Money roadmap", openingBalance: RoadmapBalance? = nil,

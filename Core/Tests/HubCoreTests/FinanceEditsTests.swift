@@ -379,3 +379,34 @@ struct HeldPaymentEditsTests {
         #expect(next.payments.map(\.amount) == [20, 15])
     }
 }
+
+/// The three stored fields these edits add: absent from an older plan, carried by an export and an import,
+/// and settable by an update group.
+@Suite("Finance edits: stored fields")
+struct FinanceEditsStorageTests {
+    @Test("an older plan loads without them, an update sets them and they survive being written and read")
+    func travels() throws {
+        let file = templateProfile.appendingPathComponent("plan/PersonalPlan.json")
+        let older = try PlanData.read(Data(contentsOf: file)).plan
+        #expect(older.financeWorkspace?.roadmap?.deletedEventIDs == nil)
+        #expect(older.financeWorkspace?.jobSwitch?.removedLinks == nil)
+        #expect(older.financeWorkspace?.jobSwitch?.leads.first?.ownFields == nil)
+
+        let group = PlanPatchGroup(id: "sample-finance-fields", summary: "Sample", ops: [
+            PlanPatchOp(op: "add", path: "/financeWorkspace/roadmap/deletedEventIDs", value: .array([.string("sample-line")])),
+            PlanPatchOp(op: "add", path: "/financeWorkspace/jobSwitch/removedLinks",
+                        value: .array([.string("https://example.com/jobs/9")])),
+            PlanPatchOp(op: "add", path: "/financeWorkspace/jobSwitch/leads/0/ownFields", value: .array([.string("pay")])),
+        ])
+        let applied = PlanPatchEngine.apply(groups: [group], to: older, today: "2027-01-15")
+        #expect(applied.decided.map(\.result) == [.applied])
+
+        // What Export plan writes and Import plan reads; a backup carries the same file byte for byte.
+        let read = try PlanData.read(JSONEncoder().encode(applied.plan))
+        #expect(read.replaced == [])
+        try PlanValidation.validate(read.plan)
+        #expect(read.plan.financeWorkspace?.roadmap?.deletedEventIDs == ["sample-line"])
+        #expect(read.plan.financeWorkspace?.jobSwitch?.removedLinks == ["https://example.com/jobs/9"])
+        #expect(read.plan.financeWorkspace?.jobSwitch?.leads.first?.ownFields == ["pay"])
+    }
+}
