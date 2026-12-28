@@ -737,6 +737,19 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(phone.files["\(data)/Documents/\(name)"], Data("attached on the phone".utf8))
     }
 
+    /// Restored into a build of one's own, a copy of what that build holds would hide its next version.
+    func testARestoredCopyOfAFileInsideTheAppIsDropped() throws {
+        let data = "Library/Application Support/\(BackupInventory.dataFolderName)"
+        try phone.write("\(data)/plan.json", Data("plan".utf8))
+        try phone.write("\(data)/Documents/same.pdf", Data("inside".utf8))
+        try phone.write("\(data)/Documents/changed.pdf", Data("mine".utf8))
+        try phone.write("\(data)/Media/PropertyPlan.jpg", Data("inside".utf8))
+        try phone.write("App.bundle/file", Data("inside".utf8))
+        phone.engine.dropBundledCopies { _ in self.phone.root.appendingPathComponent("App.bundle/file") }
+        XCTAssertEqual(phone.files.keys.filter { $0.hasPrefix(data) }.sorted(),
+                       ["\(data)/Documents/changed.pdf", "\(data)/plan.json"])
+    }
+
     func testAPlainFileFromAnotherBuildCannotSendTheSavedTokenElsewhere() throws {
         let url = try otherBuildBackup(address: "https://elsewhere.example", password: nil)
         try phone.fill("b")

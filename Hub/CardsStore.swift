@@ -112,6 +112,14 @@ final class CardsStore {
         if source.isPersonal && grew && message == nil { try? write(seeded, notify: false) }
     }
 
+    /// Cards a personal build's seed added may still be only in memory: a launch with something to say
+    /// about the saved file writes nothing. A backup copies files.
+    func saveBeforeBackup() {
+        guard seedKind == .personal, policy != .sample, recovery == nil else { return }
+        let saved = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode(CardsWorkspace.self, from: $0) }
+        if saved != workspace { try? write(workspace, notify: false) }
+    }
+
     /// The sample's cards, from the sample's own temporary folder.
     func showSample(in folder: URL) {
         stateURL = folder.appendingPathComponent("cards.json")

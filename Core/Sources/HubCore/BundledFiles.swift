@@ -10,6 +10,22 @@ public enum BundledFiles {
     static let resumeName = "PersonalResumeName.txt"
     static let resumeFacts = "PersonalResumeFacts.json"
 
+    /// After a restore into a build that keeps the same file inside itself, the copy the backup brought is
+    /// removed: left there it would outrank the app's for good, and a rebuild with a corrected paper would
+    /// keep showing the old one. A file that differs is the person's own and stays.
+    static func removeCopies(in directory: URL, bundled: (String) -> URL?) {
+        let files = FileManager.default
+        for folder in ["Documents", "Media"] {
+            let found = (try? files.contentsOfDirectory(at: directory.appendingPathComponent(folder, isDirectory: true),
+                                                        includingPropertiesForKeys: nil)) ?? []
+            for file in found {
+                guard let source = bundled(file.lastPathComponent),
+                      files.contentsEqual(atPath: file.path, andPath: source.path) else { continue }
+                try? files.removeItem(at: file)
+            }
+        }
+    }
+
     /// Adds to `directory`, a copy of the data folder, what `bundled` finds inside the app and the folder
     /// lacks. A file already there is the person's newer one and stays.
     public static func add(to directory: URL, bundled: (String) -> URL?) throws {

@@ -156,6 +156,12 @@ public struct BackupEngine: Sendable {
         return BackupCapture(folder: target, settings: try Self.plist(backedUpSettings()), secrets: try secrets.items())
     }
 
+    /// After `restore`: see `BundledFiles.removeCopies`.
+    public func dropBundledCopies(_ bundled: (String) -> URL?) {
+        guard let support = locations.container.first(where: { $0.0 == "ApplicationSupport" })?.1 else { return }
+        BundledFiles.removeCopies(in: support.appendingPathComponent(dataFolder, isDirectory: true), bundled: bundled)
+    }
+
     /// Writes the capture to `destination` and removes it. Without a password the file holds everything
     /// except the secrets.
     @discardableResult

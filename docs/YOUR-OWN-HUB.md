@@ -92,13 +92,16 @@ first rebuild yours from the current source and install it over the old one. The
    password and confirm. It asks before it takes a hub or sheet address. A profile folder also works here
    (**Import a profile**), without tokens, passwords or app settings.
 4. Check: open a document and the walkthrough video, the résumé, your cards and loan, and the hub and sheet
-   connections in Settings. Then delete your own build.
+   connections in Settings. Then delete your own build. Do not use it in between: what you change there after
+   step 1 does not come along.
 
 What does not come along:
 
 - The Home Screen widget: the published app has none. Delete the old one from the Home Screen.
-- Permissions: allow Reminders, Calendar and the camera or photos again when asked. The reminders and events
-  themselves stay in Apple's apps; open a linked to-do to see that its link still holds.
+- The sheet's sharing switches: they start off, and the tabs they filled are emptied at the next sync. Turn
+  them on again if you use them.
+- Permissions: allow Reminders and Calendar again when asked. The reminders and events themselves stay in
+  Apple's apps; open a linked to-do to see that its link still holds.
 - Shortcuts and automations you made with your build's actions belong to it: make them again.
 - Updates of your plan that you write as files in your folder: import them
   (**Import a profile folder**) instead of building them in.

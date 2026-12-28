@@ -189,6 +189,7 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
 
     static func makeBackup(password: String?) async throws -> URL {
         PlanStore.shared.saveBeforeBackup()
+        CardsStore.shared.saveBeforeBackup()
         let engine = engine
         let capture = try engine.capture(bundled: BundledDocuments.bundled)
         let now = Date()
@@ -226,6 +227,7 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
 
     static func restore(_ contents: BackupContents, accepting: Set<BackupAddressChange.Connection>) throws {
         try engine.restore(contents, accepting: accepting)
+        engine.dropBundledCopies(BundledDocuments.bundled)
         UserDefaults.standard.set(contents.header.createdAt, forKey: BackupInventory.lastBackupKey)
         reloadApp()
     }

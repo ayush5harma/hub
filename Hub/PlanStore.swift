@@ -194,10 +194,12 @@ final class PlanStore {
         persistenceMessage = nil; lastSaved = Date(); publishWidget()
     }
 
-    /// A personal plan that was never changed is still only in memory, and a backup copies files. The
-    /// example is never written: a later personal build would take it for the owner's.
+    /// A personal build shows what it never wrote: a plan not changed yet, and sections its bundle has
+    /// that an older saved plan lacks. A backup copies files, so both are written first. The example is
+    /// never written: a later personal build would take it for the owner's.
     func saveBeforeBackup() {
-        if !isSample, !hasSavedPlan, policy == .personal || DemoSeed.isActive { save() }
+        guard !isSample, recovery == nil else { return }
+        if policy == .personal || !hasSavedPlan && DemoSeed.isActive { save() }
     }
 
     var hasSavedPlan: Bool { FileManager.default.fileExists(atPath: stateURL.path) }
