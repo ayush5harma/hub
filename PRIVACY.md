@@ -47,6 +47,9 @@ for a newer version, which is on until you switch it off.
   anyone who gets the file can read your data; saved tokens and passwords are
   then left out. Restoring moves no connection on its own: a new address is used
   only after you agree, and a connection the file does not hold stays.
+- **A profile folder** you export holds your plan, cards, papers, photos, résumé
+  and name as plain files, where you save it. It is not encrypted and holds no
+  token, key or saved password.
 - **Exports, reports, shared documents** go wherever you share them, and are not
   encrypted.
 - **Links** (a map, a product, a source page, a job posting, claude.ai) open in

@@ -156,8 +156,18 @@ taught it, so read the code it points at before altering that behaviour.
   step and runs only when its owner says the phone is free: taps sent while the
   owner uses the phone land in whatever app is in front.
 
+## Data goes in and comes out
+
+- The app writes the profile folder it reads (29 Dec 2026). Anything new that a
+  person can keep is added to `ProfileExportInventory` as exported or left out
+  on purpose; a test fails until it is. `docs/EXTENDING.md` says what exporting
+  it takes.
+- A launch only adds from a bundled seed. Only an import the person chooses
+  updates what is already on the phone.
+- `build.json` in the template leaves every derivable field empty: example
+  values that pass the check and then fail to sign are refused.
+
 ## Known limits, on purpose
 
-Tax tables end 31 March 2027, the currency is rupees, and the app cannot write
-a profile folder back out. `docs/EXTENDING.md` says where each lives. Do not
-paper over them with partial support.
+Tax tables end 31 March 2027 and the currency is rupees. `docs/EXTENDING.md`
+says where each lives. Do not paper over them with partial support.

@@ -21,7 +21,9 @@ No account, no Hub cloud, no analytics. What you enter stays on your phone unles
 
 </div>
 
-Current release: **3.5** ([releases](https://github.com/ayush5harma/hub/releases)). Screenshots of the built-in sample data are on
+**Making it yours:** [Your own Hub](docs/YOUR-OWN-HUB.md) goes from a first install to a new phone, in order.
+
+[Releases](https://github.com/ayush5harma/hub/releases). Screenshots of the built-in sample data are on
 [the page](https://ayush5harma.github.io/hub/#look).
 
 ## What it does
@@ -137,8 +139,8 @@ free account is limited to three sideloaded apps.
 
 ### 2. Build from source
 
-You need a Mac that runs Xcode 27, and your Apple account added under
-**Xcode > Settings > Accounts**.
+You need a Mac that runs Xcode 27, Python 3.9 or newer for the scripts (the one that comes with Xcode's
+command line tools will do), and your Apple account added under **Xcode > Settings > Accounts**.
 
 ```sh
 git clone https://github.com/ayush5harma/hub.git
@@ -151,7 +153,7 @@ For your own device, write `Hub.local.json` at the top of the clone with your
 Apple team id and a bundle id of yours:
 
 ```json
-{ "team": "YOURTEAMID", "bundleId": "com.example.myhub" }
+{ "team": "YOURTEAMID", "bundleId": "com.yourname.hub" }
 ```
 
 The team id is the 10-character code on your Apple Developer account's
@@ -251,10 +253,13 @@ hold the Home Screen, **Edit > Add Widget**, search for Hub.
   everything. With a password it is encrypted; without one, anyone who gets the
   file can read your data.
 - **In a profile folder, if you want one.** A plain folder in Files or iCloud
-  Drive with your plan, cards and documents, which Hub can import. Start one with
+  Drive with your plan, cards, papers, photos and résumé, which Hub imports and
+  **Settings > Backup & restore > Export profile folder** writes. It is not
+  encrypted. Start one by hand with
   `python3 scripts/hub_profile.py init <folder>`; see
-  [template/profile](template/profile), and [the plan format](docs/PLAN-FORMAT.md)
-  for every field. Keep it out of any git repository.
+  [template/profile](template/profile), [the plan format](docs/PLAN-FORMAT.md)
+  and [the other files](docs/PROFILE-FILES.md). Keep it out of any git
+  repository.
 
 A published build also asks GitHub for new releases ([Updates](#updates)).
 
@@ -267,10 +272,6 @@ going there.
   2027 Hub keeps your papers and figures but estimates nothing until a table for
   the new year is added.
 - **Rupees only.** The currency is written into the code and the field names.
-- **Nothing exports your data as a profile folder.** A profile goes into the app;
-  what you change on the phone comes out only as a backup file, or as the plan
-  alone with **Share Plan**, which you can save as `plan/PersonalPlan.json`
-  (cards stay in the backup).
 
 [docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
 changing it takes.

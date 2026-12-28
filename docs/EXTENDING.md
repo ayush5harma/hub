@@ -39,13 +39,12 @@ This is a large change, not a setting.
   too, or saved plans lose the figures.
 - The statement, payslip and tax readers parse Indian documents. They are not made general by changing a symbol.
 
-## Export a profile folder from the app
+## Keep something new in the app
 
-A profile goes in (`Core/Sources/HubCore/ProfileFolder.swift` reads it, `HubProfileImport` in the app applies
-it); nothing writes one out. Today the ways out are a backup file (**Settings > Backup & restore**) and **Share
-Plan**, which writes the plan alone, in the same JSON as `plan/PersonalPlan.json`.
-
-An exporter would write that layout from the stores: the plan as `plan/PersonalPlan.json`, the cards as
-`cards/CardsPersonal.json`, the app's `Documents` folder as `documents/`, the résumé files under the names
-`ProfileFolder` reads, and `profile.json`. The reader is the specification, so the test to write first is export
-then `ProfileFolder.read`, with nothing left out. Tokens and passwords are in the Keychain and must stay out.
+The profile folder is how a person takes their data out (`Core/Sources/HubCore/ProfileExport.swift` writes it,
+`ProfileFolder.swift` reads it, `HubProfileImport` in the app applies it). `ProfileExportInventory` lists every
+key of the plan and the cards, every file name the app writes and every setting, each as exported or left out
+on purpose, and a Core test fails until a new one is listed. A part that is exported also needs: a reader in
+`ProfileFolder`, a check in `scripts/hub_profile.py`, the import in `HubProfileImport`, a line in
+[PROFILE-FILES.md](PROFILE-FILES.md), and its place in the round-trip test. Tokens and passwords stay in the
+Keychain and out of the folder.

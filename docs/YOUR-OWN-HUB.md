@@ -1,0 +1,88 @@
+# Your own Hub
+
+The order to do things in, from nothing to a new phone. Your data is never part of the source: it is in the
+app, in backups you save, and, if you want one, in a **profile folder** of your own.
+
+## 1. Choose how to start
+
+**In the app, with nothing.** Install Hub ([ways to install](../README.md#install)), open it and tap
+**Start fresh**. Choose which of Home, Finance and Health to keep, then follow the "Set up" rows. No Mac, no
+files. Skip to step 3.
+
+**From a profile folder**, when you would rather type your plan into files on a computer:
+
+```sh
+python3 scripts/hub_profile.py init ~/HubProfile     # writes the invented template into an empty folder
+python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
+```
+
+Replace the invented content with yours and run `check` again. Every part is optional: delete what you do not
+want. The layout is in the folder's own [README](../template/profile/README.md), the plan's fields in
+[PLAN-FORMAT.md](PLAN-FORMAT.md), and the other files in [PROFILE-FILES.md](PROFILE-FILES.md). The scripts
+need Python 3.9 or newer (the one that comes with Xcode's command line tools will do).
+
+## 2. Put the folder on the phone
+
+**Import it** (any way of installing Hub): copy the folder to iCloud Drive or the phone's Files, then in Hub
+tap the round button at the top, **Backup & restore > Import a profile folder > Choose folder**. On a new
+install it is also on the first screen: **Restore a backup or a profile > Import a profile**. Hub shows what
+it found and what would change, and waits for **Import**.
+
+**Or build it into the app** (a Mac with Xcode 27). In `build.json` write two things, `bundleId` (an id of
+your own, such as `com.yourname.hub`) and `team` (your 10-character Apple team id):
+
+```sh
+python3 scripts/generate_project.py --profile ~/HubProfile
+open Hub-local.xcodeproj
+```
+
+Choose your phone and Run. `scripts/release_personal.sh --profile ~/HubProfile` instead builds and signs
+without opening Xcode; it needs the signing files the folder's README
+[lists](../template/profile/README.md#signing-for-release_personalsh). A build with your data in it holds
+that data: do not share the app.
+
+## 3. Change things in the app
+
+The app is where the plan lives from here on: what you change there is saved on the phone, and rebuilding with
+an older folder does not overwrite it. Settings, under the round button, holds your name and the areas shown.
+What the app has no screen for yet, change in an exported folder (next step) and import it again; the import
+**replaces** the plan on the phone and keeps a copy of the old one.
+
+## 4. Export the profile folder
+
+**Backup & restore > Export profile folder > Export profile folder**, then choose where in Files to save it.
+
+The folder holds your plan, cards and their statements, papers, videos, repair photos, the résumé and its
+copies, your name and areas, and the hub and sheet addresses. It does not hold tokens, keys, statement
+passwords, the sheet's sharing switches, other app settings, or your Reminders and calendar events. It is
+**not encrypted**. It is the same format you started with: import it, build from it, edit it, and run
+`hub_profile.py check` on it. To build from it on a Mac, add a `build.json`
+(copy `template/profile/build.json` and fill in step 2's two lines).
+
+## 5. Back up with a password
+
+**Backup & restore**, type a password twice and tap **Back up now**, then save the file to iCloud Drive. A
+backup is the protected copy and holds everything, saved passwords and tokens included (without a password
+they are left out). Without the password the file cannot be opened.
+
+## 6. Move to a new phone
+
+Install Hub on it first. Then either:
+
+| | Restore the backup | Import the profile folder |
+| --- | --- | --- |
+| Where | first screen, **Restore a backup or a profile > Restore a backup** | first screen, **Restore a backup or a profile > Import a profile** |
+| Plan, cards, papers, photos, résumé | yes | yes |
+| App settings | yes | name and areas only |
+| Saved tokens, passwords, the sheet connection | yes, from a password backup | no: type or connect them again |
+| Readable and editable as files | no | yes |
+
+Use the backup for a move. Use the folder when you want your data in plain files, or to start a build of your
+own.
+
+## What stays on the phone
+
+Your data goes only to what you connect, or where you send a file yourself. Tokens, the hub and sheet keys and
+statement passwords are in this device's Keychain and are never written into a profile folder. Reminders and
+calendar events stay in Apple's apps. [PRIVACY.md](../PRIVACY.md) lists every place data can go, the update
+check included.

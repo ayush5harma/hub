@@ -18,12 +18,15 @@ folder's layout by hand in the Files app; the app checks it again before it impo
 ## On the phone
 
 Hub > Settings > Backup & restore > Import a profile folder > choose this folder.
+The way back is **Export profile folder** on the same screen, which writes this layout from what is on the phone.
 
 Hub shows what it found and what it would change, and waits for you to tap Import.
 
 - The plan in the folder **replaces** the plan on the phone. A copy of the old one is kept first.
-- Cards are **added**; cards already on the phone are left as they are.
+- Cards are **added**, and cards already on the phone are **updated** from what the file states. A field the file
+  leaves out keeps the phone's value, and nothing is removed.
 - Documents, videos and pictures are added; one with the same name replaces the copy on the phone.
+- Repair photos are added. Your name and the areas switched off come from `settings.json`.
 - The résumé replaces yours, unless the phone already keeps saved copies of it.
 - The hub and sheet addresses only **fill in** the connection screens. You type the token or connect yourself.
 
@@ -35,9 +38,11 @@ from `plan/updates/`. Its checks must match what is on the phone, or nothing cha
     python3 scripts/generate_project.py --profile ~/HubProfile    # your bundle id, team and data
     scripts/release_personal.sh --profile ~/HubProfile            # build, sign, keep the signed app
 
-Both need `build.json`. Built into the app: the plan, the cards, `documents/`, `media/` and the résumé. **Not**
-built in: `plan/updates/` and `hub/connection.json`, which reach the phone only through the import above. Its `updateRepository` is empty: your copy offers no updates unless you name a GitHub
-repository there.
+Both need `build.json`, and for a phone two lines of it: `bundleId`, an id of your own such as
+`com.yourname.hub`, and `team`. Built into the app: the plan, the cards, `documents/`, `media/` and the main
+résumé. **Not** built in: `plan/updates/`, `settings.json`, `photos/`, the earlier résumé copies and
+`hub/connection.json`, which reach the phone only through the import above. Its `updateRepository` is empty:
+your copy offers no updates unless you name a GitHub repository there.
 
 ### Rebuilding after you edit the plan
 
@@ -53,11 +58,11 @@ the saved plan does not have at all). There are two ways to move a change to the
 **After a while, refresh the base plan from your phone.** Updates are checked against the plan saved on the
 phone, which also holds what you changed in the app. `plan/PersonalPlan.json` does not, so on a new device (or
 after a reset without a backup) an update whose check no longer matches is skipped and older figures show.
-To refresh: copy `plan.json` out of the app's data folder on the phone (for a copy you built and signed
-yourself, Xcode's Devices window or `xcrun devicectl device copy from` reads it), replace
-`plan/PersonalPlan.json` with it, remove its `ledger` entry if it has one, keep its `appliedPatches`, carry
-the old file's `pendingPatches` over, and run `hub_profile.py check`. Update files the
-plan already records are skipped by the check, as they are on a phone.
+To refresh: **Export profile folder** on the phone, take its `plan/PersonalPlan.json`, carry the old file's
+`pendingPatches` over, and run `hub_profile.py check`. (Without the export: copy `plan.json` out of the app's
+data folder, which Xcode's Devices window or `xcrun devicectl device copy from` reads for a copy you signed
+yourself, and remove its `ledger` entry.) Keep its `appliedPatches`: update files the plan already records are
+skipped by the check, as they are on a phone.
 
 Worked example: you booked the registration. Write `plan/updates/2027-02-01-registration-booked.json`:
 
@@ -102,13 +107,18 @@ The phone's plan, not the file, decides: every `test` is checked against what is
 | `resume/resume.tex`, `resume.pdf` | your résumé |
 | `resume/facts.json` | what an AI rewrite of the résumé may and must not claim |
 | `resume/name.txt` | one line: the name the PDF is shared under |
+| `resume/index.json`, `resume/versions/` | earlier résumé copies, as an export writes them |
+| `photos/*.jpg` | repair photos, by the names the plan's repairs give |
+| `settings.json` | `{"name": "...", "hiddenAreas": ["health"]}` |
 | `hub/connection.json` | `{"address": "https://...", "sheetAddress": "https://script.google.com/macros/s/.../exec"}` |
 | `build.json` | Mac builds only: bundle id, team, signing identity and profiles, device |
 | `signing/` | provisioning profiles and entitlement files that `build.json` names (no private keys); two sample entitlement files |
 | `public-tree.json` | words that identify you, for the check run before publishing a copy of the source |
 | `backups/` | a good place to save Hub's own backups from the phone |
 
-The app never reads `build.json`, `signing/`, `public-tree.json` or `backups/`.
+The app never reads `build.json`, `signing/`, `public-tree.json` or `backups/`. The cards file, `settings.json`
+and the résumé files are described in
+[docs/PROFILE-FILES.md](https://github.com/ayush5harma/hub/blob/main/docs/PROFILE-FILES.md).
 
 ### A plan update
 
@@ -130,6 +140,7 @@ with `codesign`, so `build.json` names these:
 | `signing.appEntitlements` | what the app may do: its id, team and Keychain groups | copy `signing/app.entitlements.plist` and replace the invented team and ids |
 | `signing.widgetEntitlements` | the same for the widget | copy `signing/widget.entitlements.plist` |
 | `device.udid` | your phone, only used to print the install command | `xcrun devicectl list devices`, or Xcode > Window > Devices and Simulators |
+| `bundleId` | an id of your own, such as `com.yourname.hub`. The widget's id and both Keychain groups follow from it | you choose it once; changing it makes a second app |
 | `team` | your 10-character team id | the Membership page of your developer account; with a free account, the certificate's "Organizational Unit" |
 
 To see which ids and Keychain groups a profile allows:
