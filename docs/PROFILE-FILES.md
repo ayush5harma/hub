@@ -55,9 +55,10 @@ An exported folder also has, and you would not normally write:
 A `transactions` row whose `statementId` names one of `statements` belongs to it.
 
 **Importing** adds cards the phone does not have and updates the ones it has from what the file states; a
-field you leave out keeps the phone's value. Statements and charges are added, not removed: a statement the
-phone already has for the same period is not added again, a charge typed by hand that a statement accounts for
-gives way to it, and one you removed on the phone stays removed. A rule you approved later on the phone stays.
+field you leave out keeps the phone's value. Statements and charges are added: a statement the phone already
+has for the same period is not added again, and one you removed on the phone stays removed. A charge goes only
+where importing the statement itself would replace it: a typed one that a statement accounts for, or a yearly
+statement's row for a month that has its own statement. A rule you approved later on the phone stays.
 A build with `--profile` is gentler: at launch it only **adds** cards and rows, so a change you made on the
 phone is never undone by the file.
 

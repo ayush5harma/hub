@@ -349,6 +349,49 @@ struct ProfileCardsTests {
         #expect(result.transactions == rows + [yearRows[1]])
     }
 
+    @Test("a month's statement arriving over the year's keeps every charge once")
+    func monthlyArrivesOverAnnual() {
+        let (monthly, rows) = statement("month", [100])
+        var (annual, yearRows) = statement("year", [100])
+        annual.kind = .annual
+        annual.periodStart = "2026-04-01"
+        annual.periodEnd = "2027-03-31"
+        // The same charge has the same id in both statements.
+        yearRows[0].id = rows[0].id
+        var here = phone
+        here.statements = [annual]
+        here.transactions = yearRows
+        let folder = CardsSeed(profiles: [card], transactions: rows, statements: [monthly])
+        let result = here.importing(folder)
+        #expect(result.transactions == rows)
+        #expect(result.importing(folder).transactions == rows)
+
+        // A typed charge beside the month is not used up by a year's row the month already covers.
+        let typed = CardFixtures.txn("a", "2027-01-13", 100, manual: true)
+        var mine = phone
+        mine.statements = [monthly]
+        mine.transactions = rows + [typed]
+        var other = yearRows[0]
+        other.id = "read-differently"
+        other.date = "2027-01-12"
+        let merged = mine.importing(CardsSeed(profiles: [card], transactions: [other], statements: [annual]))
+        #expect(merged.transactions == rows + [typed])
+    }
+
+    @Test("a card removed and imported again comes back with its typed charges")
+    func removedCardReturnsWhole() throws {
+        let typed = CardFixtures.txn("a", "2027-01-05", 100, manual: true)
+        var before = phone
+        before.transactions = [typed]
+        let exported = before.profileSeed()
+        var after = before
+        after.removedRowIds = [typed.id]
+        after.transactions = []
+        let back = try after.removingProfile(id: "a").importing(exported)
+        #expect(back.transactions == [typed])
+        #expect(back.removedRowIds?.isEmpty != false)
+    }
+
     @Test("a hand-written card that leaves a setting out does not change it")
     func unstatedSettings() throws {
         var phone = phone

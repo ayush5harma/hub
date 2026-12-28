@@ -17,8 +17,9 @@ public extension CardsWorkspace {
     }
 
     /// An import the person asked for: cards the folder holds are added (also ones removed earlier) or
-    /// updated, statements and rows not here are added, and nothing here is removed. A field the folder
-    /// leaves out keeps what is here, so a short hand-written card does not blank a full one.
+    /// updated, and statements and rows not here are added. A row here goes only where importing the
+    /// statement would replace it. A field the folder leaves out keeps what is here, so a short
+    /// hand-written card does not blank a full one.
     func importing(_ seed: CardsSeed) -> CardsWorkspace {
         var copy = self
         let held = Set(profiles.map(\.id))
@@ -49,13 +50,33 @@ public extension CardsWorkspace {
         }
         copy.statements += brought
         let arrived = Set(brought.map(\.id))
-        var rows = Set(transactions.map(\.id)).union(removedRowIds ?? [])
+        // Monthly rows win over annual rows for the dates a monthly statement covers, as in
+        // `importStatement`, and before anything is matched: a charge has the same id in both, so removing
+        // the annual one afterwards would leave it in neither.
+        let annual = Set(copy.statements.filter { $0.kind == .annual }.map(\.id))
+        let arriving = CardsWorkspace(transactions: seed.transactions)
+        var monthly: [String: [ClosedRange<String>]] = [:]
+        var replacing: [String: [ClosedRange<String>]] = [:]
+        for statement in copy.statements where statement.kind == .monthly {
+            let new = arrived.contains(statement.id)
+            guard let range = CardImporter.coverage(of: statement, in: new ? arriving : self) else { continue }
+            monthly[statement.cardId, default: []].append(range)
+            if new { replacing[statement.cardId, default: []].append(range) }
+        }
+        func covered(_ row: CardTransaction, by ranges: [String: [ClosedRange<String>]]) -> Bool {
+            row.statementId.map(annual.contains) == true && (ranges[row.cardId] ?? []).contains { $0.contains(row.date) }
+        }
+        copy.transactions.removeAll { covered($0, by: replacing) }
+        // A row removed here stays gone, but a card arriving again brings its rows with it.
+        let removed = Set(removedRowIds ?? [])
+        var rows = Set(copy.transactions.map(\.id))
         // A recorded row that is gone was superseded or removed; only a card arriving now gets it back.
         let recorded = Set(seededIds?.transactions ?? [])
         // Rows of statements this phone has and the folder does not know: a typed row in the folder that
         // one of them accounts for is the same charge.
-        var unaccounted = transactions.filter { row in row.statementId.map { !known.contains($0) } ?? false }
-        for row in seed.transactions where cards.contains(row.cardId) && !rows.contains(row.id) {
+        var unaccounted = copy.transactions.filter { row in row.statementId.map { !known.contains($0) } ?? false }
+        for row in seed.transactions where cards.contains(row.cardId) && !rows.contains(row.id)
+            && !(held.contains(row.cardId) && removed.contains(row.id)) && !covered(row, by: monthly) {
             if let statement = row.statementId, history.contains(statement) {
                 guard arrived.contains(statement) else { continue }
                 // What was typed here before this statement arrived is now accounted for.
@@ -80,15 +101,8 @@ public extension CardsWorkspace {
             }
             rows.insert(row.id)
         }
-        // Monthly rows win over annual rows for the dates a monthly statement covers, also when the two
-        // were imported on different phones.
-        if !brought.isEmpty {
-            for statement in copy.statements where statement.kind == .monthly {
-                guard let range = CardImporter.coverage(of: statement, in: copy) else { continue }
-                let annual = Set(copy.statements.filter { $0.cardId == statement.cardId && $0.kind == .annual }.map(\.id))
-                copy.transactions.removeAll { $0.statementId.map(annual.contains) == true && range.contains($0.date) }
-            }
-        }
+        let present = Set(copy.transactions.map(\.id))
+        copy.removedRowIds = copy.removedRowIds?.filter { !present.contains($0) }
         let terms = Set(maskTerms.map { $0.lowercased() })
         copy.maskTerms += seed.maskTerms.filter { !terms.contains($0.lowercased()) }
         for rule in seed.ruleOverrides ?? [] {
