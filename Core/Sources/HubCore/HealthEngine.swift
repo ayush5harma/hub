@@ -176,12 +176,13 @@ public struct HealthRestartUndo: Equatable, Sendable {
             result.logs[index].cycleID = old.cycleID
             result.logs[index].cycleStartDate = old.cycleStartDate
         }
-        for old in before.milestones where old.dayOffset != nil && (old.fixedDate?.isEmpty ?? true) && old.completed {
+        for old in before.milestones where old.dayOffset != nil && (old.fixedDate?.isEmpty ?? true) {
             guard let index = result.milestones.firstIndex(where: { $0.id == old.id }) else { continue }
-            result.milestones[index].completed = true
-            // Applying after the restart links a new reminder beside a finished one; go back to the finished one.
-            result.milestones[index].reminderID = old.reminderID
-            result.milestones[index].calendarEventID = old.calendarEventID
+            if old.completed { result.milestones[index].completed = true }
+            // Applying after the restart can link a new reminder beside one finished in Apple's app, ticked
+            // here or not. Going back to the old link leaves the new one to be offered for removal.
+            if !(old.reminderID ?? "").isEmpty { result.milestones[index].reminderID = old.reminderID }
+            if !(old.calendarEventID ?? "").isEmpty { result.milestones[index].calendarEventID = old.calendarEventID }
         }
         if let cycle = after.cycleID { result.retiredCycleIDs = (result.retiredCycleIDs ?? []) + [cycle] }
         try HealthEngine.validate(result)

@@ -111,8 +111,15 @@ final class SprintMove {
                 results.append(try await scheduler.syncHealthCalendar(store: store, expectedPreviewID: fresh.id))
                 calendar = nil
             }
+            // Everything with a change is written; what was only listed is no longer of use.
+            reminders = nil
+            calendar = nil
         } catch {
             problems = [error.localizedDescription]
+            // A preview goes stale (ten minutes, or a change in Apple's app) and is then refused for
+            // good, so whatever is still unwritten is read again and shown for another tap.
+            if reminders != nil { reminders = try? await scheduler.previewHealthReminders(store: store) }
+            if calendar != nil { calendar = try? await scheduler.previewHealthCalendar(store: store) }
         }
     }
 

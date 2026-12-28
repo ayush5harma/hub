@@ -97,17 +97,18 @@ struct HealthSprintMovedView: View {
     @ViewBuilder private func preview(_ move: SprintMove) -> some View {
         let shown = (move.reminders?.rows ?? []) + (move.calendar?.rows ?? [])
         let written = shown.filter { !["Keep", "Keep completed", "Skip"].contains($0.action) }
-        if move.results.isEmpty {
-            // With one side unread the headline would promise less than is there, so say only what was read.
-            if move.reminders != nil || move.calendar != nil {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(move.summary.headline).font(.headline)
-                        .accessibilityIdentifier("health.move.headline")
-                    if let note = move.summary.note { Text(note).font(HubType.footnote).foregroundStyle(HubTheme.secondaryText) }
-                    if move.summary.leftAlone > 0 {
-                        Text("\(HubFormat.count(move.summary.leftAlone, "item is", "items are")) left as they are. Reminders & calendars says why.")
-                            .font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
-                    }
+        ForEach(move.results, id: \.self) { result in
+            Text(result).accessibilityIdentifier("health.move.result")
+        }
+        // Whatever Apply can still write is on screen, also after one side has been written.
+        if move.reminders != nil || move.calendar != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(move.summary.headline).font(.headline)
+                    .accessibilityIdentifier("health.move.headline")
+                if let note = move.summary.note { Text(note).font(HubType.footnote).foregroundStyle(HubTheme.secondaryText) }
+                if move.summary.leftAlone > 0 {
+                    Text("\(HubFormat.count(move.summary.leftAlone, "item is", "items are")) left as they are. Reminders & calendars says why.")
+                        .font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
                 }
             }
             ForEach(written) { item in
@@ -123,10 +124,6 @@ struct HealthSprintMovedView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("health.move.row.\(item.id)")
-            }
-        } else {
-            ForEach(move.results, id: \.self) { result in
-                Text(result).accessibilityIdentifier("health.move.result")
             }
         }
         ForEach(move.problems, id: \.self) { text in

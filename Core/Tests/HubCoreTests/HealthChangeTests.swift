@@ -73,6 +73,17 @@ final class HealthChangeTests: XCTestCase {
         XCTAssertFalse(undo.applies(to: undone), "once")
     }
 
+    func testUndoRelinksAReminderFinishedOnlyInApplesApp() throws {
+        var before = sprint()
+        before.milestones[1].reminderID = "finished-in-reminders"
+        var after = try HealthEngine.restart(before, startDate: "2030-03-01")
+        let undo = HealthRestartUndo(before: before, after: after)
+        after.milestones[1].reminderID = "made-for-the-new-cycle"
+        let undone = try undo.undone(after)
+        XCTAssertEqual(undone.milestones[1].reminderID, "finished-in-reminders")
+        XCTAssertFalse(undone.milestones[1].completed)
+    }
+
     func testUndoKeepsWhatWasChangedSinceTheRestart() throws {
         let before = sprint()
         var after = try HealthEngine.restart(before, startDate: "2030-03-01")
@@ -146,6 +157,31 @@ final class HealthChangeTests: XCTestCase {
     }
 
     // MARK: older plans
+
+    func testTheNewKeysTravelWithThePlanFileAndCanBeSetByAnUpdate() throws {
+        var plan = PlanData()
+        plan.healthWorkspace = try HealthEngine.restart(sprint(), startDate: "2030-03-01").removingMilestone(id: "ahead")
+        plan.healthWorkspace?.retiredCycleIDs = ["taken-back"]
+        let read = try PlanData.read(JSONEncoder().encode(plan)).plan
+        XCTAssertEqual(read.healthWorkspace, plan.healthWorkspace)
+
+        let group = try JSONDecoder().decode(PlanPatchGroup.self, from: Data(#"""
+            {"id":"g","summary":"","ops":[{"op":"replace","path":"/healthWorkspace/removedCheckpointIDs","value":["a","b"]},
+                                          {"op":"replace","path":"/healthWorkspace/retiredCycleIDs","value":["c"]}]}
+            """#.utf8))
+        let out = PlanPatchEngine.apply(groups: [group], to: plan, today: "2030-03-02")
+        XCTAssertEqual(out.decided.first?.result, .applied)
+        XCTAssertEqual(out.plan.healthWorkspace?.removedCheckpointIDs, ["a", "b"])
+        XCTAssertEqual(out.plan.healthWorkspace?.retiredCycleIDs, ["c"])
+    }
+
+    func testTheNewEditsWorkOnAnEmptySprint() throws {
+        let noted = try HealthWorkspace().savingReferenceSection(HealthReferenceSection(id: "n", title: "Food", body: ""))
+        XCTAssertEqual(noted.referenceSections.map(\.title), ["Food"])
+        XCTAssertTrue(try noted.removingReferenceSection(id: "n").referenceSections.isEmpty)
+        XCTAssertThrowsError(try HealthEngine.correctingStart(HealthWorkspace(), startDate: "2030-01-01"))
+        XCTAssertTrue(HealthWorkspace().droppedCheckpointIDs.isEmpty)
+    }
 
     func testAPlanSavedBeforeTheNewKeysStillLoadsAndWritesNone() throws {
         let json = #"{"startDate":"2030-01-01","durationDays":60,"sourceTitle":"","sourceDate":"","sourceNotes":"","habits":[],"milestones":[],"logs":[],"referenceSections":[],"archivedCycles":[]}"#

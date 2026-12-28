@@ -17,6 +17,8 @@ import HubCore
         /// What the calendar lists when it is read again after the first time.
         var laterCalendarRows: [HubSchedulePreviewRow]?
         var reminderFailure: String?
+        /// How many reminder writes are refused first, as a stale preview is.
+        var refusals = 0
         private(set) var calls: [String] = []
         private var calendarReads = 0
 
@@ -34,6 +36,7 @@ import HubCore
             return preview("Calendar", calendarReads > 1 ? laterCalendarRows ?? calendarRows : calendarRows)
         }
         func syncHealthReminders(store: PlanStore, expectedPreviewID: UUID) async throws -> String {
+            if refusals > 0 { refusals -= 1; throw HubScheduleError.message("Preview again.") }
             calls.append("write reminders"); return "Reminders saved."
         }
         func syncHealthCalendar(store: PlanStore, expectedPreviewID: UUID) async throws -> String {
@@ -133,19 +136,59 @@ import HubCore
             HealthMilestone(id: "kept", title: "Kept", dayOffset: 13), HealthMilestone(id: "gone", title: "Gone", dayOffset: 20)
         ])
         let now = try HealthEngine.restart(before, startDate: "2030-03-01").removingMilestone(id: "gone")
-        func reason(_ id: String, _ cycle: String? = nil) -> String? {
-            HealthCalendarPlanner.leftoverReason(HealthCalendarPlanner.marker("milestone", id, cycle: cycle), in: now)
+        func left(_ id: String, _ cycle: String? = nil) -> HealthCalendarPlanner.Leftover? {
+            HealthCalendarPlanner.leftover(HealthCalendarPlanner.marker("milestone", id, cycle: cycle), in: now)
         }
-        XCTAssertEqual(reason("gone", "c1"), "Its checkpoint was removed from the sprint.")
-        XCTAssertEqual(reason("gone"), "Its checkpoint was removed from the sprint.", "a calendar block has no cycle in its link")
-        XCTAssertEqual(reason("kept", "c1"), "Left over from an earlier start date.")
-        XCTAssertNil(reason("kept", now.cycleID), "this cycle's own")
-        XCTAssertNil(reason("kept"), "a fixed date's, or a block")
-        XCTAssertNil(reason("someone-elses"), "a checkpoint this plan never had, perhaps another device's")
-        XCTAssertNil(reason("kept", "another-devices-cycle"))
-        XCTAssertNil(HealthCalendarPlanner.leftoverReason(HealthCalendarPlanner.marker("routine", "gone", cycle: "c1"), in: now))
-        XCTAssertNil(HealthCalendarPlanner.leftoverReason(URL(string: "hub://finance/roadmap/gone"), in: now))
-        XCTAssertNil(HealthCalendarPlanner.leftoverReason(nil, in: now))
+        XCTAssertEqual(left("gone", "c1")?.removed, true)
+        XCTAssertEqual(left("gone", now.cycleID)?.removed, true)
+        XCTAssertEqual(left("gone")?.removed, true, "a calendar block has no cycle in its link")
+        XCTAssertEqual(left("kept", "c1"), HealthCalendarPlanner.Leftover(checkpointID: "kept", removed: false))
+        XCTAssertNil(left("kept", now.cycleID), "this cycle's own")
+        XCTAssertNil(left("kept"), "a fixed date's, or a block")
+        XCTAssertNil(left("someone-elses"), "a checkpoint this plan never had, perhaps another device's")
+        XCTAssertNil(left("kept", "another-devices-cycle"))
+        XCTAssertNil(left("gone", "another-devices-cycle"), "removed here, but that device may still have it")
+        XCTAssertTrue(left("kept", "c1")?.reason.contains("another device") == true)
+        XCTAssertNil(HealthCalendarPlanner.leftover(HealthCalendarPlanner.marker("routine", "gone", cycle: "c1"), in: now))
+        XCTAssertNil(HealthCalendarPlanner.leftover(URL(string: "hub://finance/roadmap/gone"), in: now))
+        XCTAssertNil(HealthCalendarPlanner.leftover(nil, in: now))
+    }
+
+    func testARefusedApplyReadsAgainSoASecondTapWorks() async {
+        let store = store()
+        let fake = FakeScheduler()
+        fake.refusals = 1
+        let move = SprintMove(store: store, scheduler: fake)
+        await move.load(store: store)
+        await move.apply(store: store)
+        XCTAssertEqual(move.problems, ["Preview again."])
+        XCTAssertTrue(move.results.isEmpty)
+        XCTAssertFalse(fake.calls.contains("write calendar"), "one side refused stops the other")
+        XCTAssertEqual(fake.calls.filter { $0 == "read reminders" }.count, 2)
+        await move.apply(store: store)
+        XCTAssertEqual(move.results, ["Reminders saved.", "Calendar saved."])
+        XCTAssertNil(move.reminders)
+        XCTAssertNil(move.calendar)
+    }
+
+    /// The plan file a person shares and imports carries what Hub now remembers, and a file from before
+    /// does without it.
+    func testTheSprintKeysSurviveExportAndImportAndAnOlderFileLoads() throws {
+        let from = store()
+        from.healthWorkspace = try HealthEngine.restart(from.healthWorkspace, startDate: "2030-03-01")
+        from.healthWorkspace.removedCheckpointIDs = ["removed"]
+        from.healthWorkspace.retiredCycleIDs = ["taken-back"]
+        let to = store()
+        try to.importPlan(from: from.exportPlan())
+        XCTAssertEqual(to.healthWorkspace, from.healthWorkspace)
+
+        from.healthWorkspace.removedCheckpointIDs = nil
+        from.healthWorkspace.retiredCycleIDs = nil
+        let older = try from.exportPlan()
+        XCTAssertFalse(String(decoding: try Data(contentsOf: older), as: UTF8.self).contains("retiredCycleIDs"))
+        try to.importPlan(from: older)
+        XCTAssertNil(to.healthWorkspace.removedCheckpointIDs)
+        XCTAssertNil(to.healthWorkspace.retiredCycleIDs)
     }
 
     func testTheUndoIsOfferedOnceAndGoesWithAnotherRestart() throws {

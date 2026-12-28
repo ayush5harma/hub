@@ -127,6 +127,13 @@ final class HealthCalendarPlannerTests: XCTestCase {
         XCTAssertNil(action(result, "remove-H"))
     }
 
+    func testASeriesOfACycleThisPlanNeverHadIsLeftAlone() throws {
+        let workspace = try restartedWorkspace().new
+        let result = plan(workspace, [occurrence("strength", cycle: "another-devices-cycle", notes: nil, series: "THEIRS")])
+        XCTAssertTrue(result.removals.isEmpty)
+        XCTAssertEqual(result.rows.first { $0.id == "unknown-THEIRS" }?.action, "Keep")
+    }
+
     func testASeriesCarryingTwoMarkersIsRemovedOnce() throws {
         let (old, new) = try restartedWorkspace()
         let signature = HealthCalendarPlanner.routineSignature(new.habits[0], workspace: new)

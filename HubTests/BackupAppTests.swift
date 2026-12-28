@@ -92,6 +92,10 @@ import HubCore
         let data = root.appendingPathComponent("Library/Application Support/\(HubBuildConfig.dataFolderName)")
         let store = PlanStore(directory: data)
         store.data.generalNotes = "Kept \(id)"
+        var sprint = HealthWorkspace()
+        sprint.removedCheckpointIDs = ["removed \(id)"]
+        sprint.retiredCycleIDs = ["retired \(id)"]
+        store.data.healthWorkspace = sprint
         store.data.appliedPatches = [AppliedPatch(id: "group-\(id)", result: .applied, date: "2026-12-25")]
         let cards = CardsStore(directory: data)
         try cards.setMaskTerms(["masked \(id)"])
@@ -137,6 +141,7 @@ import HubCore
         // The running stores take the restored files, and keep them on their next save.
         fresh.reload()
         XCTAssertEqual(fresh.data.generalNotes, "Kept \(id)")
+        XCTAssertEqual(fresh.data.healthWorkspace, sprint)
         XCTAssertEqual(fresh.data.appliedPatches, store.data.appliedPatches, "nothing may run again")
         fresh.save()
         XCTAssertEqual(PlanStore(directory: data).data.generalNotes, "Kept \(id)")

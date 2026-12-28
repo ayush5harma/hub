@@ -345,13 +345,19 @@ final class HubScheduleService {
         // In a fixed order, so the check before writing compares the same list.
         let linked = Set(workspace.milestones.compactMap(\.reminderID))
         let kept = Set(operations.compactMap { $0.existing?.calendarItemIdentifier })
+        // An old reminder goes only where its checkpoint has another, gets one now, or is done: a skipped
+        // or conflicting checkpoint may have nothing but the old one.
+        let settled = Set(operations.map(\.milestoneID))
+            .union(rows.filter { $0.action == "Keep completed" }.map(\.id))
+            .union(workspace.milestones.filter(\.completed).map(\.id))
         let removals = reminders.filter { reminder in
-            !reminder.isCompleted && !reminder.hasRecurrenceRules && !kept.contains(reminder.calendarItemIdentifier)
-                && !linked.contains(reminder.calendarItemIdentifier) && !linked.contains(reminder.calendarItemExternalIdentifier ?? "")
-                && HealthCalendarPlanner.leftoverReason(reminder.url, in: workspace) != nil
+            guard !reminder.isCompleted && !reminder.hasRecurrenceRules && !kept.contains(reminder.calendarItemIdentifier)
+                    && !linked.contains(reminder.calendarItemIdentifier) && !linked.contains(reminder.calendarItemExternalIdentifier ?? ""),
+                  let left = HealthCalendarPlanner.leftover(reminder.url, in: workspace) else { return false }
+            return left.removed || settled.contains(left.checkpointID)
         }.sorted { $0.calendarItemIdentifier < $1.calendarItemIdentifier }
         for reminder in removals {
-            let why = HealthCalendarPlanner.leftoverReason(reminder.url, in: workspace) ?? ""
+            let why = HealthCalendarPlanner.leftover(reminder.url, in: workspace)?.reason ?? ""
             rows.append(row("remove-\(reminder.calendarItemIdentifier)", reminder.title ?? "Checkpoint", "Remove",
                             "\(why) The reminder is deleted.", revision: stamp(reminder)))
         }
@@ -463,7 +469,10 @@ final class HubScheduleService {
             if linkedItems.count > 1 {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "The stored identifier matches several calendar events.")); continue
             }
-            let byID = linkedItems.first
+            // Hub's own block already in the past stays as history, and the new date gets a new one, as a
+            // finished reminder does. Without this a moved sprint left its passed checkpoints in conflict.
+            let passed = linkedItems.first.map { $0.startDate < now && $0.url == url && !$0.hasRecurrenceRules } ?? false
+            let byID = passed ? nil : linkedItems.first
             if let byID, let markedItem = marked.first, byID.calendarItemIdentifier != markedItem.calendarItemIdentifier {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Saved identifier and Hub marker identify different events. Both were retained.")); continue
             }
@@ -474,19 +483,22 @@ final class HubScheduleService {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Several owned events match this milestone.")); continue
             }
             let match = byID ?? marked.first
-            if let id = milestone.calendarEventID, !id.isEmpty, match == nil {
+            if let id = milestone.calendarEventID, !id.isEmpty, match == nil, !passed {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Legacy event identifier not found. Skipped to avoid a duplicate.")); continue
             }
             if let match, match.startDate < now || (match.url != nil && match.url != url) || match.hasRecurrenceRules {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Linked event is past, recurring, or has another owner URL. It was retained.")); continue
             }
-            rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", HealthCalendarPlanner.milestoneDetail(day: day), revision: match.map(stamp) ?? ""))
+            let detail = HealthCalendarPlanner.milestoneDetail(day: day) + (passed ? " The past block is kept." : "")
+            rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", detail, revision: match.map(stamp) ?? ""))
             milestoneOperations.append((milestone, match, due))
         }
         let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
         var leftovers: [EKEvent] = []
-        for event in existing where !event.hasRecurrenceRules && !linkedEvents.contains(event.eventIdentifier ?? "") {
-            guard let why = HealthCalendarPlanner.leftoverReason(event.url, in: workspace),
+        for event in existing where !event.hasRecurrenceRules {
+            // A linked block is never a leftover by its link, only by its date once the checkpoint is recorded.
+            let unlinked = !linkedEvents.contains(event.eventIdentifier ?? "")
+            guard let why = staleBlock(event, in: workspace) ?? (unlinked ? HealthCalendarPlanner.leftover(event.url, in: workspace)?.reason : nil),
                   !leftovers.contains(where: { $0.calendarItemIdentifier == event.calendarItemIdentifier }) else { continue }
             leftovers.append(event)
             rows.append(row("event-remove-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", "Remove future",
@@ -496,6 +508,16 @@ final class HubScheduleService {
         let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
         preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removals: removals, milestones: milestoneOperations, leftovers: leftovers)
         return preview
+    }
+
+    /// A recorded checkpoint gets no new block, so one of Hub's left on another date (a restart taken
+    /// back) would stay there. Only day-based checkpoints: a fixed date never moves with the sprint.
+    private func staleBlock(_ event: EKEvent, in workspace: HealthWorkspace) -> String? {
+        guard let milestone = workspace.milestones.first(where: { $0.completed && $0.dayOffset != nil && ($0.fixedDate?.isEmpty ?? true)
+                  && marker("milestone", $0.id) == event.url }),
+              let day = HealthEngine.scheduledDate(for: milestone, in: workspace),
+              day != HealthEngine.dateString(event.startDate) else { return nil }
+        return "Its checkpoint is recorded, and this block is on another date."
     }
 
     /// The days a repeating event falls on, for adoption: [] for daily, the listed days for weekly
@@ -530,7 +552,12 @@ final class HubScheduleService {
         do {
             let calendar = try destination(.event, resolvedID: plan.resolvedID)
             for old in plan.removals { try events.remove(old, span: .futureEvents, commit: false) }
+            let gone = Set(plan.leftovers.compactMap(\.eventIdentifier))
             for old in plan.leftovers { try events.remove(old, span: .thisEvent, commit: false) }
+            for index in next.milestones.indices where gone.contains(next.milestones[index].calendarEventID ?? "") {
+                // A link to a deleted block would read as a conflict if the checkpoint were unticked later.
+                next.milestones[index].calendarEventID = nil
+            }
             for operation in plan.additions {
                 let event = EKEvent(eventStore: events)
                 event.calendar = calendar
@@ -570,8 +597,8 @@ final class HubScheduleService {
         } catch { events.reset(); preparedCalendar = nil; throw error }
         preparedCalendar = nil
         let count = plan.additions.count + plan.removals.count + plan.leftovers.count + savedMilestones.count
-        let gone = plan.leftovers.isEmpty ? "" : ", \(plan.leftovers.count) old checkpoint blocks removed"
-        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removals.count) future series removed, \(savedMilestones.count) checkpoint blocks\(gone). Backup: \(backup.lastPathComponent)."
+        let old = plan.leftovers.isEmpty ? "" : ", \(plan.leftovers.count) old checkpoint blocks removed"
+        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removals.count) future series removed, \(savedMilestones.count) checkpoint blocks\(old). Backup: \(backup.lastPathComponent)."
         store.connections.syncNote = message
         return message
     }
