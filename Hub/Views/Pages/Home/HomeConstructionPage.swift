@@ -8,6 +8,8 @@ import HubCore
 struct HomeConstructionPage: View {
     @Environment(PlanStore.self) private var store
     @State private var editingPayment: PaymentMilestone?
+    /// The "counts against the agreement" switch of the payment form that is open.
+    @State private var counted = true
     @State private var addingPayment: PaymentMilestone?
     @State private var editingAgreement = false
     @State private var editingStage: HomeStageEdit?
@@ -75,22 +77,27 @@ struct HomeConstructionPage: View {
                 PaymentEditor(initial: payment, save: { edited in
                     if let index = store.data.payments.firstIndex(where: { $0.id == edited.id }) {
                         store.data.payments[index] = edited
+                        if store.data.homeStatus?.construction != nil {
+                            try store.applyHomeSetup {
+                                try $0.countingPayment(id: edited.id, againstAgreement: counted, today: model.today)
+                            }
+                        }
                     }
                     editingPayment = nil
                 }, remove: {
                     try store.applyHomeSetup { try $0.removingPayment(id: payment.id, today: model.today) }
-                })
+                }, counted: model.status?.construction == nil ? nil : $counted)
             }
         }
         .sheet(item: $addingPayment) { payment in
             NavigationStack {
-                PaymentEditor(initial: payment) { added in
+                PaymentEditor(initial: payment, save: { added in
                     try store.applyHomeSetup {
-                        try $0.homeStatus?.construction == nil ? $0.savingPayment(added, today: model.today)
+                        try $0.homeStatus?.construction == nil || !counted ? $0.savingPayment(added, today: model.today)
                             : $0.savingConstructionPayment(added, today: model.today)
                     }
                     addingPayment = nil
-                }
+                }, counted: model.status?.construction == nil ? nil : $counted)
             }
         }
         .sheet(isPresented: $editingAgreement) { HomeConstructionForm(construction: store.data.homeStatus?.construction) }
@@ -155,7 +162,10 @@ struct HomeConstructionPage: View {
         let ids = Set(listed.map(\.id))
         let others = model.plan.payments.filter { !ids.contains($0.id) }
         HubPageSection("Payments", action: "Add", hint: hasAgreement ? "Adds a payment to the builder" : "Adds a payment",
-                       identifier: "home.payment.add", tap: .action { addingPayment = PaymentMilestone() }) {
+                       identifier: "home.payment.add", tap: .action {
+                           counted = true
+                           addingPayment = PaymentMilestone()
+                       }) {
             HubRowGroup {
                 if listed.isEmpty { HomeEmptyRow(text: hasAgreement ? "No payments to the builder yet." : "No payments yet.") }
                 ForEach(listed) { payment in paymentRow(payment, model: model) }
@@ -175,7 +185,10 @@ struct HomeConstructionPage: View {
                    subtitle: "\(payment.paid ? "Paid" : "Planned") · \(paymentDay(payment, today: model.today))",
                    symbol: payment.paid ? "checkmark.circle.fill" : "circle.dashed", area: payment.paid ? .home : nil,
                    value: HubFormat.fullRupees(payment.grossAmount), hint: "Opens the payment to edit",
-                   identifier: "home.payment.\(payment.id)", tap: .action { editingPayment = payment })
+                   identifier: "home.payment.\(payment.id)", tap: .action {
+                       counted = store.data.homeStatus?.construction?.paymentIDs.contains(payment.id) == true
+                       editingPayment = payment
+                   })
     }
 }
 

@@ -161,6 +161,12 @@ struct HomeDocumentForm: View {
     }
 
     private func save() throws {
+        // A photo still coming from iCloud takes seconds; saving then would keep the paper without it.
+        if reading { throw StillReading() }
         try store.saveHomeDocument(document, picked: picked, today: HealthEngine.dateString(Date()))
+    }
+
+    private struct StillReading: LocalizedError {
+        var errorDescription: String? { "The file is still being read. Save again in a moment." }
     }
 }

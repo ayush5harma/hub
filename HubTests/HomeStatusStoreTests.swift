@@ -64,12 +64,12 @@ final class HomeStatusStoreTests: XCTestCase {
         try store.applyHomeSetup { try $0.removingTask(id: "t1") }
         try store.applyHomeSetup { try $0.removingPayment(id: "p1", today: "2026-11-02") }
         try store.applyHomeSetup { try $0.removingQuestion(id: "q1", today: "2026-11-02") }
-        store.saveMoveInOption("lamp", option: MoveInOption(id: "o1", name: "Shop lamp", priceINR: 900))
+        store.saveMoveInOption("lamp", option: MoveInOption(id: "o1", name: "Shop lamp", priceINR: 900), today: "2026-11-02")
         store.setMoveInPriceAndNote("lamp", priceINR: 850, note: "Paid in cash")
 
         let restored = PlanStore(directory: directory).data
         XCTAssertEqual(restored.tasks.map(\.id), ["t2"])
-        XCTAssertTrue(restored.payments.isEmpty)
+        XCTAssertFalse(restored.payments.contains { $0.id == "p1" })
         XCTAssertEqual(restored.homeStatus?.construction?.paymentIDs, [])
         XCTAssertEqual(restored.homeStatus?.questions, [])
         XCTAssertEqual(restored.moveIn?.item("lamp")?.options.map(\.name), ["Shop lamp"])

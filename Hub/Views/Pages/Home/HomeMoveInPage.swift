@@ -701,7 +701,7 @@ extension MoveInText {
 
     /// Who found an option: the hub, Apple Intelligence (named exactly), or the plan itself.
     static func source(_ option: MoveInOption) -> String {
-        guard let raw = option.source else { return "Your plan" }
+        guard let raw = option.source else { return "You or your plan" }
         guard let provider = HubAIProvider(rawValue: raw) else { return raw }
         return provider.hasWebAccess ? provider.label : "\(provider.label), a suggestion"
     }

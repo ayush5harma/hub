@@ -74,6 +74,20 @@ struct HomeEditTests {
         #expect(throws: HomeSetupError.notFound) { _ = try after.removingPayment(id: "first", today: today) }
     }
 
+    @Test("a payment made before the agreement can be counted against it, and taken out again")
+    func countingAPayment() throws {
+        var entry = HomeConstructionEntry()
+        entry.builder = "Sample Builders"
+        entry.agreementDate = "2026-02-01"
+        let plan = try plan().savingPayment(payment("token"), today: today).savingConstruction(entry, today: today)
+        let counted = try plan.countingPayment(id: "token", againstAgreement: true, today: today)
+        #expect(counted.homeStatus?.construction?.paymentIDs == ["token"])
+        let again = try counted.countingPayment(id: "token", againstAgreement: true, today: today)
+        #expect(again.homeStatus?.construction?.paymentIDs == ["token"])
+        #expect(try counted.countingPayment(id: "token", againstAgreement: false, today: today).homeStatus?.construction?.paymentIDs == [])
+        #expect(throws: HomeSetupError.notFound) { _ = try plan.countingPayment(id: "no", againstAgreement: true, today: today) }
+    }
+
     @Test("deleting a payment on a plan with no house record makes none")
     func removingAPaymentWithoutAHome() throws {
         var bare = PlanData()
@@ -197,18 +211,63 @@ struct HomeEditTests {
     func typedOptions() throws {
         var list = try list()
         let typed = MoveInOption(id: "mine", name: "  Shop sofa ", priceINR: 25_000, seller: " ")
-        list = list.savingOption(itemID: "lamp", option: typed)
-        #expect(list.item("lamp")?.options == [MoveInOption(id: "mine", name: "Shop sofa", priceINR: 25_000)])
+        list = list.savingOption(itemID: "lamp", option: typed, today: today)
+        #expect(list.item("lamp")?.options == [MoveInOption(id: "mine", name: "Shop sofa", priceINR: 25_000, checkedOn: today)])
         #expect(list.item("lamp")?.research == nil, "Hub does not keep waiting to research what the owner filled in")
         list = list.choosingOption(itemID: "lamp", optionID: "mine")
-        list = list.savingOption(itemID: "lamp", option: MoveInOption(id: "mine", name: "Shop lamp", priceINR: nil, seller: "Corner"))
+        list = list.savingOption(itemID: "lamp", option: MoveInOption(id: "mine", name: "Shop lamp", priceINR: nil, seller: "Corner"),
+                                 today: today)
         #expect(list.item("lamp")?.options.count == 1)
         #expect(list.item("lamp")?.chosenOption?.name == "Shop lamp")
         list = list.removingOption(itemID: "lamp", optionID: "mine")
         #expect(list.item("lamp")?.options.isEmpty == true)
         #expect(list.item("lamp")?.chosenOptionID == nil)
-        #expect(list.savingOption(itemID: "lamp", option: MoveInOption(id: "x", name: " ")) == list)
-        #expect(list.savingOption(itemID: "lamp", option: MoveInOption(id: "x", name: "A", priceINR: -5)) == list)
+        #expect(list.savingOption(itemID: "lamp", option: MoveInOption(id: "x", name: " "), today: today) == list)
+        #expect(list.savingOption(itemID: "lamp", option: MoveInOption(id: "x", name: "A", priceINR: -5), today: today) == list)
+    }
+
+    @Test("an option changed by hand is no longer verified; one saved unchanged stays as it was")
+    func editingAVerifiedOption() throws {
+        var list = try list()
+        let found = MoveInOption(id: "v", name: "Model V", priceINR: 30_000, seller: "Shop", checkedOn: "2026-01-05", verified: true)
+        list.items[0].options = [found]
+        #expect(list.savingOption(itemID: "sofa", option: found, today: today) == list)
+
+        var renamed = found
+        renamed.seller = "Other shop"
+        let other = list.savingOption(itemID: "sofa", option: renamed, today: today).item("sofa")?.options.first
+        #expect(other?.verified == false)
+        #expect(other?.checkedOn == "2026-01-05", "the price was not looked at again")
+
+        var cheaper = found
+        cheaper.priceINR = 5_000
+        let option = list.savingOption(itemID: "sofa", option: cheaper, today: today).item("sofa")?.options.first
+        #expect(option?.verified == false && option?.checkedOn == today)
+    }
+
+    @Test("a typed option ends a research that checked no price, and keeps one that did")
+    func typedOptionAndResearch() throws {
+        for (state, kept) in [(MoveInResearchState.pending, false), (.suggested, false), (.failed, false),
+                              (.researching, false), (.checked, true)] {
+            var list = try list()
+            list.items[1].research = MoveInResearch(state: state)
+            let saved = list.savingOption(itemID: "lamp", option: MoveInOption(id: "mine", name: "A"), today: today)
+            #expect((saved.item("lamp")?.research != nil) == kept, "\(state)")
+        }
+    }
+
+    @Test("an update group sets the typed price, and the plan keeps it through its file")
+    func priceByUpdateAndRoundTrip() throws {
+        var plan = try plan()
+        plan.moveIn = try list()
+        let group = PlanPatchGroup(id: "g", summary: "Price the sofa", ops: [
+            PlanPatchOp(op: "test", path: "/moveIn/items/0/id", value: .string("sofa")),
+            PlanPatchOp(op: "add", path: "/moveIn/items/0/priceINR", value: .number(29_000)),
+        ])
+        let outcome = PlanPatchEngine.apply(groups: [group], to: plan, today: today)
+        #expect(outcome.decided.first?.result == .applied)
+        #expect(outcome.plan.moveIn?.item("sofa")?.priceINR == 29_000)
+        #expect(try PlanData.read(JSONEncoder().encode(outcome.plan)).plan.moveIn == outcome.plan.moveIn)
     }
 
     @Test("a plan saved before items carried a typed price still loads, and writes no price key")

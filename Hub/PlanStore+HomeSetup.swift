@@ -36,11 +36,11 @@ struct PickedPDF: Equatable, Sendable {
     /// print on a photographed paper stays readable and a 48 megapixel shot does not fill the backup.
     static let photoPixelLimit = 3_000
 
-    /// A photo as a one-page PDF, so it is stored, backed up, shown and shared exactly as an attached
+    /// A photo as a PDF, so it is stored, backed up, shown and shared exactly as an attached
     /// PDF is. `named` is the file's own name; its extension gives way to ".pdf".
     init(photo data: Data, named: String) throws {
         guard data.count <= Self.sizeLimit else { throw Refusal.tooLarge }
-        guard let page = Self.onePagePDF(of: data) else { throw Refusal.notPhoto }
+        guard let page = Self.paged(data) else { throw Refusal.notPhoto }
         let base = (named as NSString).deletingPathExtension
         try self.init(name: (base.isEmpty ? "Photo" : base) + ".pdf", data: page)
     }
@@ -56,17 +56,38 @@ struct PickedPDF: Equatable, Sendable {
         }
     }
 
-    /// Decoded at no more than `photoPixelLimit`, turned upright, flattened on white and packed as JPEG,
-    /// which Core Graphics puts into the PDF as it is rather than as raw pixels.
-    nonisolated private static func onePagePDF(of data: Data) -> Data? {
+    /// More pages than any scanned deed; past it a picture file is refused rather than held in memory.
+    static let photoPageLimit = 100
+
+    /// Each picture decoded at no more than `photoPixelLimit`, turned upright, flattened on white and
+    /// packed as JPEG, which Core Graphics puts into the PDF as it is rather than as raw pixels. A TIFF
+    /// scan of several pages keeps them all; any other file gives its main picture.
+    nonisolated private static func paged(_ data: Data) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let count = CGImageSourceGetCount(source)
+        let type = CGImageSourceGetType(source).flatMap { UTType($0 as String) }
+        let pages = type?.conforms(to: .tiff) == true ? Array(0..<count) : [CGImageSourceGetPrimaryImageIndex(source)]
+        guard count > 0, pages.count <= photoPageLimit else { return nil }
+        let output = NSMutableData()
+        var first = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(data: output), let pdf = CGContext(consumer: consumer, mediaBox: &first, nil)
+        else { return nil }
+        for index in pages {
+            let drawn = autoreleasepool { draw(source, at: index, into: pdf) }
+            guard drawn else { return nil }
+        }
+        pdf.closePDF()
+        return output as Data
+    }
+
+    nonisolated private static func draw(_ source: CGImageSource, at index: Int, into pdf: CGContext) -> Bool {
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                        kCGImageSourceCreateThumbnailWithTransform: true,
                        kCGImageSourceThumbnailMaxPixelSize: photoPixelLimit] as CFDictionary
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options),
               let canvas = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { return nil }
+        else { return false }
         let size = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         canvas.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
         canvas.fill(size)
@@ -74,22 +95,18 @@ struct PickedPDF: Equatable, Sendable {
         let jpeg = NSMutableData()
         guard let flat = canvas.makeImage(),
               let destination = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil)
-        else { return nil }
+        else { return false }
         CGImageDestinationAddImage(destination, flat, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
         guard CGImageDestinationFinalize(destination), let provider = CGDataProvider(data: jpeg),
               let packed = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
-        else { return nil }
+        else { return false }
         // The page takes the picture's shape, its longer side that of an A4 page in points.
         let scale = 842 / CGFloat(max(image.width, image.height))
         var page = CGRect(x: 0, y: 0, width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
-        let output = NSMutableData()
-        guard let consumer = CGDataConsumer(data: output), let pdf = CGContext(consumer: consumer, mediaBox: &page, nil)
-        else { return nil }
-        pdf.beginPDFPage(nil)
+        pdf.beginPDFPage([kCGPDFContextMediaBox: Data(bytes: &page, count: MemoryLayout<CGRect>.size)] as CFDictionary)
         pdf.draw(packed, in: page)
         pdf.endPDFPage()
-        pdf.closePDF()
-        return output as Data
+        return true
     }
 
     /// The size is checked before reading, so a wrong pick of a huge file never loads into memory.

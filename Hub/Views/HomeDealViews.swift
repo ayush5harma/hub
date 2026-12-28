@@ -38,6 +38,8 @@ struct PaymentEditor: View {
     let save: (PaymentMilestone) throws -> Void
     /// Set for a payment already in the plan, which can then be deleted.
     var remove: (() throws -> Void)? = nil
+    /// Set while there is a construction agreement: whether the payment counts as paid against it.
+    var counted: Binding<Bool>? = nil
     @State private var error: String?
 
     var body: some View {
@@ -51,6 +53,10 @@ struct PaymentEditor: View {
                 Toggle("Paid", isOn: $initial.paid)
                 HubTextField(title: "Receipt reference", text: $initial.receipt)
                 HubTextField(title: "Notes", text: $initial.note, axis: .vertical)
+                if let counted {
+                    Toggle("Counts against the builder's agreement", isOn: counted)
+                        .accessibilityIdentifier("payment.counted")
+                }
                 if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
             }
             if let remove {

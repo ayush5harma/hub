@@ -406,6 +406,18 @@ public extension PlanData {
         return plan
     }
 
+    /// Counts a payment against the construction agreement, or stops counting it: a token paid to the
+    /// builder before the agreement was entered is part of what was paid. Nothing without an agreement.
+    func countingPayment(id: String, againstAgreement counted: Bool, today: String) throws(HomeSetupError) -> PlanData {
+        guard HealthEngine.date(today) != nil else { throw .badDate("today") }
+        guard payments.contains(where: { $0.id == id }) else { throw .notFound }
+        var plan = self
+        guard var ids = plan.homeStatus?.construction?.paymentIDs, ids.contains(id) != counted else { return plan }
+        if counted { ids.append(id) } else { ids.removeAll { $0 == id } }
+        plan.homeStatus?.construction?.paymentIDs = ids
+        return plan
+    }
+
     /// Takes a payment off the plan and off the agreement's count, so no total still adds it.
     func removingPayment(id: String, today: String) throws(HomeSetupError) -> PlanData {
         guard HealthEngine.date(today) != nil else { throw .badDate("today") }

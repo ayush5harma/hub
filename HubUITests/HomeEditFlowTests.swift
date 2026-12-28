@@ -218,6 +218,103 @@ final class HomeEditFlowTests: XCTestCase {
         XCTAssertTrue(edit.waitForNonExistence(timeout: 10))
     }
 
+    /// First run, no profile and nothing recorded: every new form opens, saves and is still there
+    /// after a restart.
+    @MainActor func testEveryNewFormWorksOnAnEmptyPlan() {
+        let plan = "edit-empty-" + UUID().uuidString.prefix(8)
+        let app = XCUIApplication.hub()
+        app.launchArguments += ["-HubPlanEphemeral", plan, "-HubFirstRun"]
+        app.launchEnvironment["HubTestPickedImageBase64"] = Self.picture().base64EncodedString()
+        app.launch()
+        app.openArea("Home")
+
+        // A question, before there is any house; then the to-do it is listed beside.
+        XCTAssertTrue(HomeNavigation.openCategory("status", title: "House status", in: app))
+        tap(app.buttons["home.questions.add"], in: app)
+        type("Who pays the lift fee?", into: "home.question.form.title", in: app, view: true)
+        app.buttons["home.question.form.save"].tap()
+        let question = app.buttons.matching(NSPredicate(format: "label CONTAINS 'lift fee'")).firstMatch
+        XCTAssertTrue(app.reveal(question))
+        XCTAssertTrue(app.buttons["home.setup"].exists, "The house can still be set up")
+
+        XCTAssertTrue(HomeNavigation.openCategory("todos", title: "To-dos", in: app))
+        tap(app.buttons["todos.add"], in: app)
+        type("Pay the electricity bill", into: "todos.add.form.title", in: app)
+        app.buttons["todos.add.form.save"].tap()
+        let todo = app.buttons.matching(NSPredicate(format: "label CONTAINS 'electricity bill'")).firstMatch
+        tap(todo, in: app)
+        replace(field("journey.taskDetail", in: app), with: "At the office", in: app)
+        XCTAssertTrue(app.reveal(app.buttons["journey.taskDelete"]))
+
+        XCTAssertTrue(HomeNavigation.openCategory("construction", title: "Construction", in: app))
+        tap(app.buttons["home.payment.add"], in: app)
+        type("Token", into: "payment.title", in: app)
+        type("25000", into: "field.Gross amount", in: app)
+        XCTAssertFalse(app.switches["payment.counted"].exists, "There is no agreement to count against")
+        app.buttons["payment.save"].tap()
+        XCTAssertTrue(app.reveal(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Token'")).firstMatch))
+
+        XCTAssertTrue(HomeNavigation.openCategory("ownership", title: "Ownership", in: app))
+        tap(app.buttons["home.documents.add"], in: app)
+        type("Receipt photo", into: "home.document.form.title", in: app)
+        tap(app.buttons["home.document.form.photo"], in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["home.document.form.file"].waitForExistence(timeout: 10))
+        app.buttons["home.document.form.save"].tap()
+
+        XCTAssertTrue(HomeNavigation.openCategory("move-in", title: "Move-in shopping", in: app))
+        tap(app.buttons["movein.start"], in: app)
+        tap(app.buttons["movein.start.form.month"], in: app)
+        let month = app.buttons.matching(NSPredicate(format: "label MATCHES '.*20[0-9][0-9]$'")).firstMatch
+        XCTAssertTrue(month.waitForExistence(timeout: 10))
+        month.tap()
+        app.buttons["movein.start.form.save"].tap()
+        tap(app.buttons["home.moveIn.addItem"], in: app)
+        type("Desk lamp", into: "home.moveIn.add.name", in: app)
+        type("850", into: "home.moveIn.add.price", in: app)
+        app.buttons["home.moveIn.add.save"].tap()
+        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Desk lamp'")).firstMatch
+        tap(item, in: app)
+        tap(app.buttons["home.moveIn.option.add"], in: app)
+        type("Corner shop lamp", into: "home.moveIn.option.form.name", in: app)
+        app.buttons["home.moveIn.option.form.save"].tap()
+        let option = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Corner shop lamp'")).firstMatch
+        XCTAssertTrue(app.reveal(option))
+        app.navigationBars.buttons.firstMatch.tap()
+        tap(app.buttons["home.moveIn.editList"], in: app)
+        replace(field("movein.start.form.city", in: app), with: "Newtown", in: app)
+        app.buttons["movein.start.form.save"].tap()
+
+        // The agreement, with its progress, and the headline once there are steps.
+        XCTAssertTrue(HomeNavigation.openCategory("construction", title: "Construction", in: app))
+        tap(app.buttons["construction.setup"], in: app)
+        type("Sample Builders", into: "home.construction.form.builder", in: app)
+        tap(app.buttons["home.construction.form.signedOn.set"], in: app)
+        tap(app.buttons["home.construction.form.next"], in: app)
+        replace(field("home.construction.form.progress", in: app), with: "Plinth poured", in: app)
+        app.buttons["home.construction.form.next"].tap()
+        app.buttons["home.construction.form.save"].tap()
+        XCTAssertTrue(app.reveal(app.descendants(matching: .any)["home.construction.progress"]))
+
+        XCTAssertTrue(HomeNavigation.openCategory("status", title: "House status", in: app))
+        tap(app.buttons["home.setup"], in: app)
+        type("Sample House", into: "home.setup.name", in: app)
+        app.buttons["home.setup.next"].tap()
+        app.buttons["home.setup.save"].tap()
+        tap(app.buttons["home.steps.edit"], in: app)
+        replace(field("home.steps.headline", in: app), with: "Waiting on the roof", in: app)
+        app.buttons["home.steps.save"].tap()
+        XCTAssertTrue(app.reveal(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Waiting on the roof'")).firstMatch))
+
+        app.terminate()
+        app.launch()
+        app.openArea("Home")
+        XCTAssertTrue(HomeNavigation.openCategory("status", title: "House status", in: app))
+        XCTAssertTrue(app.reveal(question))
+        XCTAssertTrue(HomeNavigation.openCategory("move-in", title: "Move-in shopping", in: app))
+        XCTAssertTrue(app.reveal(app.buttons["home.moveIn.editList"]))
+        XCTAssertTrue(app.buttons["home.moveIn.editList"].label.contains("Newtown"))
+    }
+
     private static func picture() -> Data {
         UIGraphicsImageRenderer(size: CGSize(width: 600, height: 800)).jpegData(withCompressionQuality: 0.8) { context in
             UIColor.white.setFill()

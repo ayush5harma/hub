@@ -125,10 +125,13 @@ struct HubTodoDetail: View {
     // MARK: what it is
 
     @ViewBuilder private var words: some View {
-        ForEach(paragraphs, id: \.title) { paragraph in
-            text(paragraph.title, paragraph.body)
+        // A deleted to-do or question has nothing left to say or do.
+        if !deleted {
+            ForEach(paragraphs, id: \.title) { paragraph in
+                text(paragraph.title, paragraph.body)
+            }
+            if !steps.isEmpty { stepList }
         }
-        if !steps.isEmpty { stepList }
     }
 
     @ViewBuilder private var actOrClosed: some View {
@@ -143,10 +146,19 @@ struct HubTodoDetail: View {
         return DueLine(day: item.date.isEmpty ? nil : item.date, today: today, done: true)
     }
 
+    /// The record's own words: the row this page was opened from may be from before a rename.
+    private var title: String {
+        switch item.kind {
+        case .task: task?.title ?? item.title
+        case .question: question?.title ?? item.title
+        default: item.title
+        }
+    }
+
     private var summary: some View {
         let area = HubTodo.category(item.kind).area
         return VStack(alignment: .leading, spacing: 6) {
-            Text(item.title)
+            Text(title)
                 .font(.title2.weight(.bold))
                 .accessibilityIdentifier("todo.detail.title")
             if let due = dueLine {

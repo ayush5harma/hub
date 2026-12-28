@@ -56,6 +56,7 @@ import HubCore
         let id = item.sourceID
         var date = item.date
         var amount = item.amount
+        var title = item.title
         switch item.kind {
         case .roadmap:
             if let event = finance.roadmap?.events.first(where: { $0.id == id }) {
@@ -69,12 +70,18 @@ import HubCore
             }
         case .jobStep: date = finance.jobSwitch?.leads.first { $0.id == id }?.nextDate ?? ""
         case .constructionTarget: date = home?.construction?.targetDate ?? ""
-        case .task: date = store.linkedTasks.first { $0.task.id == id }?.task.dueDate ?? ""
+        case .task:
+            let task = store.linkedTasks.first { $0.task.id == id }?.task
+            date = task?.dueDate ?? ""
+            title = task?.title ?? title
         case .repair: date = store.data.snags.first { $0.id == id }?.dueDate ?? ""
-        case .question: date = home?.questions.first { $0.id == id }?.dueDate ?? ""
+        case .question:
+            let question = home?.questions.first { $0.id == id }
+            date = question?.dueDate ?? ""
+            title = question?.title ?? title
         case .draw, .loanInterest, .tax, .checkpoint, .cardDue, .loanRate, .holdingsSort, .holdingsStale: break
         }
-        return OverdueItem(kind: item.kind, sourceID: id, title: item.title, date: date, amount: amount,
+        return OverdueItem(kind: item.kind, sourceID: id, title: title, date: date, amount: amount,
                            estimated: item.estimated, merged: item.merged)
     }
 

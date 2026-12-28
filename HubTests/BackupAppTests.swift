@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import UIKit
 import XCTest
 import HubCore
 @testable import Hub
@@ -62,6 +63,64 @@ import HubCore
     func testRealStoresSettingsAndKeychainSurviveAWipe() async throws {
         try await roundTrip(password: "a long password")
         try await roundTrip(password: nil)
+    }
+
+    /// Nothing kept in the Keychain, so this runs on an unsigned build too.
+    private struct NoSecrets: BackupSecrets {
+        func items() throws -> [BackupSecret] { [] }
+        func value(service: String, account: String) throws -> String? { nil }
+        func set(_ item: BackupSecret) throws {}
+        func remove(service: String, account: String) throws {}
+    }
+
+    /// What can be typed on Home since 3.8, an item's own price and option and a photo kept as a PDF,
+    /// comes back from a backup after a reinstall, and through the plan's own export and import.
+    func testTypedMoveInFiguresAndAPhotoDocumentSurviveBackupAndExport() throws {
+        let id = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("backup-home-\(id)", isDirectory: true)
+        let suite = "hub.backup.tests.\(id)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let folders = Dictionary(uniqueKeysWithValues: BackupInventory.folders.map { ($0.name, root.appendingPathComponent($0.path)) })
+        let engine = BackupEngine(locations: .init(folders: folders, work: root.appendingPathComponent("Library/HubRestore")),
+                                  settings: HubBackupSettings(defaults: defaults, domain: suite), secrets: NoSecrets())
+        let data = root.appendingPathComponent("Library/Application Support/\(HubBuildConfig.dataFolderName)")
+
+        let store = PlanStore(directory: data)
+        store.data.moveIn = MoveInPlan(month: "2027-01", items: [
+            MoveInItem(id: "lamp", category: "Lamp", title: "Lamp", options: [MoveInOption(id: "o1", name: "Shop lamp", priceINR: 900)],
+                       priceINR: 850),
+        ])
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 300)).jpegData(withCompressionQuality: 0.8) { context in
+            UIColor.gray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 200, height: 300))
+        }
+        try store.saveHomeDocument(HomeDocument(id: "doc-photo", title: "Receipt", location: "Home file", status: .reported),
+                                   picked: PickedPDF(photo: picture, named: "receipt.jpg"), today: "2026-12-29")
+        let moveIn = store.data.moveIn
+        let documents = store.data.homeStatus?.documents
+        let file = try XCTUnwrap(documents?.first { $0.id == "doc-photo" }?.bundledFile)
+        let copy = store.documentsDirectory.appendingPathComponent(file)
+        let bytes = try Data(contentsOf: copy)
+
+        let backup = root.appendingPathComponent("out.hubbackup")
+        try engine.pack(engine.capture(), to: backup, password: nil, createdAt: Date(), appVersion: "3.9", appBuild: "1")
+        try FileManager.default.removeItem(at: data)
+        try engine.restore(engine.open(backup, password: nil), accepting: [])
+
+        let restored = PlanStore(directory: data)
+        XCTAssertEqual(restored.data.moveIn, moveIn)
+        XCTAssertEqual(restored.data.homeStatus?.documents, documents)
+        XCTAssertEqual(try Data(contentsOf: copy), bytes)
+
+        let exported = try restored.exportPlan()
+        restored.data.moveIn = nil
+        try restored.importPlan(from: exported)
+        XCTAssertEqual(restored.data.moveIn, moveIn)
+        XCTAssertEqual(restored.data.homeStatus?.documents, documents)
     }
 
     private func roundTrip(password: String?) async throws {

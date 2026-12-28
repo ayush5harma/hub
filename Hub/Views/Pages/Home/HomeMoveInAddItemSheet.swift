@@ -83,6 +83,8 @@ struct HomeMoveInAddItemSheet: View {
                         .accessibilityIdentifier("home.moveIn.add.note")
                 } header: {
                     Text("Note")
+                } footer: {
+                    Text("It goes with the item when Hub researches it or you refresh prices.")
                 }
                 if let error {
                     Section {
@@ -130,8 +132,8 @@ struct HomeMoveInAddItemSheet: View {
             error = "The budget must be zero or more."
             return
         }
-        if let price, !(price.isFinite && price >= 0) {
-            error = "The price must be zero or more."
+        if let price, !(AmountLimit.holds(price) && price >= 0) {
+            error = "The price must be zero or more, and a real amount."
             return
         }
         if let editing {
@@ -199,11 +201,6 @@ struct HomeMoveInOptionSheet: View {
     private func save() throws {
         if option.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { throw HomeSetupError.missing("name") }
         if let price = option.priceINR, !(AmountLimit.holds(price) && price >= 0) { throw HomeSetupError.badAmount("price") }
-        var edited = option
-        // The day this price was typed or last changed; an untouched option keeps its own.
-        if edited != store.data.moveIn?.item(itemID)?.options.first(where: { $0.id == option.id }) {
-            edited.checkedOn = HealthEngine.dateString(Date())
-        }
-        store.saveMoveInOption(itemID, option: edited)
+        store.saveMoveInOption(itemID, option: option, today: HealthEngine.dateString(Date()))
     }
 }

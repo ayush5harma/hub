@@ -347,19 +347,36 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     }
 
     /// Adds or replaces an option typed by hand. It has no `source`, so research keeps it and only adds
-    /// beside it. An item still waiting for its first research stops waiting: the owner has filled it in,
-    /// and a run would never start over options of the owner's own. A blank name or a price below zero
-    /// changes nothing.
-    public func savingOption(itemID: String, option: MoveInOption) -> MoveInPlan {
+    /// beside it. An item still waiting for, or showing, a research that has not checked a price stops:
+    /// the owner has filled it in, and no run starts over options of the owner's own. A name, price or
+    /// seller changed by hand is no longer what was read on a seller's page, so the option is not
+    /// "verified" any more, and `today` is its checked day when the price is what changed. A blank name
+    /// or a price below zero changes nothing.
+    public func savingOption(itemID: String, option: MoveInOption, today: String) -> MoveInPlan {
         guard let name = Self.cleanName(option.name), Self.validBudget(option.priceINR) else { return self }
         var option = option
         option.name = name
         option.seller = Self.cleanName(option.seller ?? "")
         return editing(itemID) { item in
-            if let index = item.options.firstIndex(where: { $0.id == option.id }) { item.options[index] = option }
-            else { item.options.append(option) }
-            if item.research?.state == .pending || item.research?.state == .failed { item.research = nil }
+            if let index = item.options.firstIndex(where: { $0.id == option.id }) {
+                let before = item.options[index]
+                let samePrice = before.priceINR == option.priceINR
+                guard !samePrice || before.name != option.name || before.seller != option.seller else { return }
+                option.verified = false
+                option.checkedOn = samePrice ? before.checkedOn : today
+                item.options[index] = option
+            } else {
+                option.verified = false
+                option.checkedOn = option.priceINR == nil ? nil : today
+                item.options.append(option)
+            }
+            if item.research?.state != .checked { item.research = nil }
         }
+    }
+
+    /// Forgets the research record of an item whose options are now the owner's own.
+    public func endingResearch(itemID: String) -> MoveInPlan {
+        editing(itemID) { $0.research = nil }
     }
 
     public func removingOption(itemID: String, optionID: String) -> MoveInPlan {

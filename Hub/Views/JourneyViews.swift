@@ -11,13 +11,15 @@ struct JourneyTaskEditor: View {
     @State private var checkNowRequests = 0
     /// The typed-code step's requests: the serial makes a second Submit with the same action a new request.
     @State private var codeRequest: (serial: Int, action: LandCodeAction?) = (0, nil)
-    /// The title as typed. It is written only while it has words, so a to-do cleared to be retyped is
-    /// never saved nameless.
+    /// The title as typed. It is written while it has words; cleared, the one the to-do had when the
+    /// form opened comes back, so a title being retyped is never left as its first letter or empty.
     @State private var title: String
+    @State private var opened: String
 
     init(task: Binding<JourneyTask>) {
         _task = task
         _title = State(initialValue: task.wrappedValue.title)
+        _opened = State(initialValue: task.wrappedValue.title)
     }
 
     var body: some View {
@@ -30,7 +32,7 @@ struct JourneyTaskEditor: View {
                 HubTextField(title: "Title", text: $title, axis: .vertical, identifier: "home.todo.title")
                     .font(.headline)
                 if Self.cleanTitle(title).isEmpty {
-                    Text("A to-do needs a title. The last one is kept.").font(.footnote).foregroundStyle(.secondary)
+                    Text("A to-do needs a title. Left empty, it keeps “\(opened)”.").font(.footnote).foregroundStyle(.secondary)
                 }
                 HubTextField(title: "Details", text: $task.detail, axis: .vertical, identifier: "journey.taskDetail")
                 Button {
@@ -89,11 +91,13 @@ struct JourneyTaskEditor: View {
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: title) { _, typed in
             let clean = Self.cleanTitle(typed)
-            if !clean.isEmpty, clean != task.title { task.title = clean }
+            let kept = clean.isEmpty ? opened : clean
+            if kept != task.title { task.title = kept }
         }
         // Renamed from somewhere else while open, such as by an approved suggestion.
         .onChange(of: task.title) { _, saved in
-            if saved != Self.cleanTitle(title) { title = saved }
+            let typed = Self.cleanTitle(title)
+            if typed.isEmpty ? saved != opened : saved != typed { (title, opened) = (saved, saved) }
         }
         // Only on opening the to-do, and only when the last answer is a day old (TaskLiveCheckModel).
         .task(id: task.id) { await liveCheck.checkIfDue(taskID: task.id, store: store) }
