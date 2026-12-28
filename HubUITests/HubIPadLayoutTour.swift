@@ -60,7 +60,7 @@ final class HubIPadLayoutTour: ScreenshotTourCase {
         record("split-turned-back", app, prefix: "l", scrolls: 0)
         if tap("todo.detail.act", app) { record("split-after-act", app, prefix: "l", scrolls: 0) }
         if tap("todoList.task:demo-task-mutation", app) { record("split-task", app, prefix: "l", scrolls: 0) }
-        if tap("todoList.roadmap:e-emi-dec", app), tap("todo.detail.skip", app) {
+        if tap("todoList.roadmap:e-emi-nov", app), tap("todo.detail.skip", app) {
             record("split-skipped", app, prefix: "l", scrolls: 0)
         }
         guard open(app, "hub://home"), tap("home.category.todos", app),

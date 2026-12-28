@@ -324,15 +324,22 @@ struct HubTodoListView: View {
             .filter { !$0.items.isEmpty || done?.area == $0.area.area }
         let first = groups.lazy.flatMap(\.items).first
         let split = wide && choice.item != nil
-        // One container, so that the two layouts are its children and it does not itself come and
-        // go when they change places.
-        ZStack {
-            if split {
-                columns(groups, items: items, today: today)
-            } else {
-                list(groups, today: today)
+        // The list keeps one scroll view in both layouts, and the chosen item's column is set beside
+        // it. Swapping one scroll view for another while the page was being pushed left the app never
+        // reporting its animations done after a turn (11-inch iPad, 28 Dec 2026).
+        HStack(alignment: .top, spacing: 0) {
+            list(groups, today: today, split: split)
+            if split, let shown = choice.shown(in: items) {
+                HubTodoDetail(item: shown.item, inColumn: true, listed: shown.listed, presenting: $presenting, typed: typed)
+                    // Without it the day typed for one payment carried over to the next item.
+                    .id(shown.item.id)
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(1)
+                    .accessibilityIdentifier("todoList.detail")
             }
         }
+        .frame(maxWidth: split ? HubPageColumnsLayout.maximumWidth + 2 * HubTheme.Space.margin : .infinity)
+        .frame(maxWidth: .infinity)
         .background(Color(uiColor: .systemGroupedBackground))
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: fits) { follow() }
@@ -366,51 +373,35 @@ struct HubTodoListView: View {
     private var title: String { section.map { "\($0.area.title) to do" } ?? "To do" }
     private var titleInColumn: Bool { HubIPad.isWide(sizeClass) }
 
-    private func list(_ groups: [AreaItems], today: String) -> some View {
+    /// In two columns the list is the left one, and VoiceOver reads it before the item.
+    private func list(_ groups: [AreaItems], today: String, split: Bool) -> some View {
         ScrollView {
-            HubPageColumns {
-                if titleInColumn { HubColumnTitle(title) }
-            } primary: {
-                if groups.isEmpty {
-                    empty
-                } else {
-                    areas(groups, today: today, split: false)
-                }
-            } secondary: {}
-            .columnsOnPadOnly()
-        }
-        .hubColumnTitle(title, inColumn: titleInColumn)
-    }
-
-    /// The list, then the chosen item, each scrolling on its own; VoiceOver reads them in that order.
-    private func columns(_ groups: [AreaItems], items: [OverdueItem], today: String) -> some View {
-        let half = HubPageColumnsLayout.columnGap / 2
-        return HStack(alignment: .top, spacing: 0) {
-            ScrollView {
+            if split {
                 VStack(alignment: .leading, spacing: HubTheme.Space.cardGap) {
                     HubColumnTitle(title)
                     if groups.isEmpty { empty } else { areas(groups, today: today, split: true) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, HubTheme.Space.margin)
-                .padding(.trailing, half)
+                .padding(.trailing, HubPageColumnsLayout.columnGap / 2)
                 .padding(.bottom, HubTheme.Space.section)
-            }
-            .hubColumnTitle(title, inColumn: true)
-            .accessibilityElement(children: .contain)
-            .accessibilitySortPriority(2)
-            .accessibilityIdentifier("todoList.column")
-            if let shown = choice.shown(in: items) {
-                HubTodoDetail(item: shown.item, inColumn: true, listed: shown.listed, presenting: $presenting, typed: typed)
-                    // Without it the day typed for one payment carried over to the next item.
-                    .id(shown.item.id)
-                    .accessibilityElement(children: .contain)
-                    .accessibilitySortPriority(1)
-                    .accessibilityIdentifier("todoList.detail")
+            } else {
+                HubPageColumns {
+                    if titleInColumn { HubColumnTitle(title) }
+                } primary: {
+                    if groups.isEmpty {
+                        empty
+                    } else {
+                        areas(groups, today: today, split: false)
+                    }
+                } secondary: {}
+                .columnsOnPadOnly()
             }
         }
-        .frame(maxWidth: HubPageColumnsLayout.maximumWidth + 2 * HubTheme.Space.margin)
-        .frame(maxWidth: .infinity)
+        .hubColumnTitle(title, inColumn: split || titleInColumn)
+        .accessibilityElement(children: .contain)
+        .accessibilitySortPriority(2)
+        .accessibilityIdentifier("todoList.column")
     }
 
     private var empty: some View {
