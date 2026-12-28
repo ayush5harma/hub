@@ -232,23 +232,29 @@ private struct HoldingEditor: View {
     @State private var removing = false
 
     var body: some View {
-        let saved = store.data.holdings.first { $0.id == draft.holdingID }
         Form {
             Section {
-                if draft.isNew {
-                    HubTextField(title: "Name", text: $draft.name, identifier: "investments.edit.name")
-                } else {
-                    Text(draft.name).font(.headline)
-                }
+                HubTextField(title: "Name", text: $draft.name, identifier: "investments.edit.name")
                 OptionalAmountField(title: "Value", value: Binding(get: { draft.value }, set: { draft.setValue($0, today: today) }),
                                     identifier: "investments.edit.value")
                 HubDateField("Value as of", iso: Binding(get: { draft.asOf }, set: { draft.setDate($0) }),
                              identifier: "investments.edit.asOf")
+                OptionalAmountField(title: "Invested", value: $draft.invested, identifier: "investments.edit.invested")
             } footer: {
-                if let saved {
-                    Text(saved.source.isEmpty || saved.source == HoldingSnapshot.ownerSource
-                         ? "Saved value \(saved.origin)." : "Saved value \(saved.origin): \(saved.source)")
+                Text("Invested is what you paid in. Leave it empty when you do not know it.")
+            }
+            Section {
+                Picker("How sure", selection: Binding(get: { draft.status }, set: { draft.setStatus($0) })) {
+                    ForEach(EvidenceStatus.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
+                .accessibilityIdentifier("investments.edit.status")
+                HubTextField(title: "Source", text: Binding(get: { draft.source }, set: { draft.setSource($0) }), axis: .vertical,
+                             identifier: "investments.edit.source")
+                HubTextField(title: "Note", text: $draft.note, axis: .vertical, identifier: "investments.edit.note")
+            } header: {
+                Text("Where the value comes from")
+            } footer: {
+                Text("Changing the value marks it as entered by you, unless you choose otherwise here.")
             }
             Section {
                 Picker("Group", selection: $draft.access) {
@@ -261,9 +267,6 @@ private struct HoldingEditor: View {
                     HubDateField("Unlocks on", iso: $draft.availableOn, identifier: "investments.edit.availableOn")
                 }
                 HubTextField(title: "Planned use", text: $draft.plannedUse, axis: .vertical, identifier: "investments.edit.use")
-            }
-            if let note = saved?.note, !note.isEmpty {
-                Section("Note") { Text(note) }
             }
             if let problem = draft.problem {
                 Section { HubCaution(text: problem).accessibilityIdentifier("investments.edit.problem") }

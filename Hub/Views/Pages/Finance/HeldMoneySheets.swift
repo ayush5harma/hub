@@ -265,6 +265,7 @@ struct HeldMoneyPaymentSheet: View {
     @State private var amount: Double?
     @State private var note = ""
     @State private var deleting: HeldMoneyPayment?
+    @State private var editing: HeldMoneyPayment?
 
     init(entry: HeldMoney, today: String) {
         self.entry = entry
@@ -292,17 +293,23 @@ struct HeldMoneyPaymentSheet: View {
                 if !entry.payments.isEmpty {
                     Section {
                         ForEach(entry.payments) { payment in
-                            LabeledContent {
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    Text(HubFormat.exactRupees(payment.amount))
-                                    if let note = payment.note {
-                                        Text(note).font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
+                            Button { editing = payment } label: {
+                                LabeledContent {
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text(HubFormat.exactRupees(payment.amount))
+                                        if let note = payment.note {
+                                            Text(note).font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
+                                        }
                                     }
+                                } label: {
+                                    Text(HubFormat.date(payment.date))
                                 }
-                            } label: {
-                                Text(HubFormat.date(payment.date))
+                                .contentShape(Rectangle())
                             }
+                            .foregroundStyle(.primary)
                             .accessibilityElement(children: .combine)
+                            .accessibilityHint("Opens the payment to change it")
+                            .accessibilityIdentifier("held.payment.row.\(payment.id)")
                             // Not role .destructive: that role takes the row out before the confirmation is
                             // answered (the same choice as the loan rate history).
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -314,7 +321,7 @@ struct HeldMoneyPaymentSheet: View {
                     } header: {
                         Text("Payments")
                     } footer: {
-                        Text("Swipe left on a payment recorded by mistake to delete it.")
+                        Text("Tap a payment to change it. Swipe left on one recorded by mistake to delete it.")
                     }
                 }
             }
@@ -327,12 +334,14 @@ struct HeldMoneyPaymentSheet: View {
             } message: { payment in
                 Text("The \(HubFormat.exactRupees(payment.amount)) paid on \(HubFormat.date(payment.date)) comes off, and what is owed goes back up by it.")
             }
+            .sheet(item: $editing) { HeldMoneyPaymentEditSheet(entry: entry, payment: $0) }
             .navigationTitle("Payments to \(entry.person)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                         .hubMinimumTarget { dismiss() }
+                        .accessibilityIdentifier("held.payment.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save(entry) }
@@ -358,6 +367,63 @@ struct HeldMoneyPaymentSheet: View {
         guard let amount else { return "Enter the amount paid." }
         guard amount.isFinite, amount > 0 else { return "Enter an amount above zero." }
         return nil
+    }
+}
+
+/// Changes the day, amount or note of a payment already recorded.
+private struct HeldMoneyPaymentEditSheet: View {
+    @Environment(PlanStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let entry: HeldMoney
+    let payment: HeldMoneyPayment
+    @State private var date: String
+    @State private var amount: Double?
+    @State private var note: String
+
+    init(entry: HeldMoney, payment: HeldMoneyPayment) {
+        self.entry = entry
+        self.payment = payment
+        _date = State(initialValue: payment.date)
+        _amount = State(initialValue: payment.amount)
+        _note = State(initialValue: payment.note ?? "")
+    }
+
+    var body: some View {
+        let problem = HeldMoneyPaymentSheet.problem(date: date, amount: amount, heldFrom: entry.heldFrom)
+        NavigationStack {
+            Form {
+                Section {
+                    HubDateField("Paid on", iso: $date, identifier: "held.payment.edit.date", clearable: false)
+                    OptionalAmountField(title: "Amount", value: $amount, identifier: "held.payment.edit.amount")
+                    HubTextField(title: "Note", text: $note, axis: .vertical, identifier: "held.payment.edit.note")
+                    if let problem { HubCaution(text: problem).accessibilityIdentifier("held.payment.edit.problem") }
+                }
+            }
+            .navigationTitle("Edit payment")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .hubMinimumTarget { dismiss() }
+                        .accessibilityIdentifier("held.payment.edit.cancel")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .hubMinimumTarget(perform: save)
+                        .disabled(problem != nil)
+                        .accessibilityIdentifier("held.payment.edit.save")
+                }
+            }
+        }
+        .tint(HubTheme.Area.finance.tint)
+    }
+
+    private func save() {
+        guard let amount, HeldMoneyPaymentSheet.problem(date: date, amount: amount, heldFrom: entry.heldFrom) == nil else { return }
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The same id, so it replaces the row rather than adding one.
+        let changed = HeldMoneyPayment(id: payment.id, date: date, amount: amount, note: trimmed.isEmpty ? nil : trimmed)
+        if changed == payment || store.recordHeldPayment(changed, entryID: entry.id) { dismiss() }
     }
 }
 
