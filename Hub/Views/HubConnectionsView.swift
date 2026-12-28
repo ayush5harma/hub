@@ -44,7 +44,7 @@ struct HubConnectionsView: View {
                 Button("Preview Health reminder changes") {
                     run { preview = try await service.previewHealthReminders(store: store) }
                 }.accessibilityIdentifier("connections.previewReminders")
-                Text("Milestone reminders use dates from this sprint. Missing legacy identifiers are shown as conflicts and skipped. Completed reminders are retained.")
+                Text("Milestone reminders use dates from this sprint. Missing legacy identifiers are shown as conflicts and skipped. Completed reminders are retained; open ones of a removed checkpoint or an earlier start date are listed for removal.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
                 Text("Last applied: \(store.connections.lastReminderSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastReminderSync))")
                     .font(.caption).foregroundStyle(HubTheme.secondaryText)
@@ -83,7 +83,7 @@ struct HubConnectionsView: View {
                                 Text(item.title)
                                 Spacer()
                                 Text(item.action).font(.caption.weight(.semibold))
-                                    .foregroundStyle(item.action == "Conflict" ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .foregroundStyle(["Conflict", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
                             }
                             Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
                         }

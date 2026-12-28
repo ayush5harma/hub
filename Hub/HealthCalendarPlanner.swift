@@ -96,6 +96,18 @@ enum HealthCalendarPlanner {
         if let cycle { result.appendPathComponent(cycle) }
         return result
     }
+    /// Why a checkpoint reminder or block Hub made no longer belongs to the sprint, from its link; nil
+    /// when it does, or when this plan does not know its checkpoint or cycle. Unknown ones are left
+    /// alone: another device with its own plan can have made them (29 Dec 2026).
+    static func leftoverReason(_ url: URL?, in workspace: HealthWorkspace) -> String? {
+        guard let url, url.scheme == "hub", url.host == "health" else { return nil }
+        let parts = url.pathComponents
+        guard parts.count == 3 || parts.count == 4, parts[1] == "milestone" else { return nil }
+        if workspace.droppedCheckpointIDs.contains(parts[2]) { return "Its checkpoint was removed from the sprint." }
+        guard parts.count == 4, workspace.milestones.contains(where: { $0.id == parts[2] }),
+              workspace.endedCycleKeys.contains(parts[3]) else { return nil }
+        return "Left over from an earlier start date."
+    }
     static func isRoutineMarker(_ url: URL?) -> Bool {
         url?.scheme == "hub" && url?.host == "health" && url?.pathComponents.dropFirst().first == "routine"
     }
