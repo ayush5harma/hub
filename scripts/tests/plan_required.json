@@ -724,6 +724,12 @@
       }
      ]
     }
+   ],
+   "removedCheckpointIDs": [
+    "example-checkpoint"
+   ],
+   "retiredCycleIDs": [
+    "example-cycle"
    ]
   },
   "propertyReview": {
@@ -1554,6 +1560,8 @@
   "/healthWorkspace/archivedCycles/0/startDate",
   "/healthWorkspace/archivedCycles/0/durationDays",
   "/healthWorkspace/archivedCycles/0/milestones",
+  "/healthWorkspace/removedCheckpointIDs",
+  "/healthWorkspace/retiredCycleIDs",
   "/propertyReview",
   "/propertyReview/status",
   "/propertyReview/asOf",

@@ -588,6 +588,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         many("logs", "HealthLog", "measurements saved by builds before 3.1"),
         many("referenceSections", "HealthReferenceSection"),
         many("archivedCycles", "HealthCycleArchive", "earlier runs, written by the app"),
+        texts("removedCheckpointIDs", "checkpoints removed by hand, written by the app", ["example-checkpoint"]),
+        texts("retiredCycleIDs", "cycles taken back with Undo, written by the app", ["example-cycle"]),
     ]),
     "HealthHabit": ("One routine block.", [
         ident("example-habit", "unique within `habits`"), text("title", example="Walk"),
