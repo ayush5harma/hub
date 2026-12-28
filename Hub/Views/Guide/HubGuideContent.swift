@@ -230,6 +230,11 @@ enum HubGuide {
                "There you set the name behind the avatar, open Connections and Hub connection, and back up or restore Hub. This Guide and the tour are under Help.",
                "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after \(HubDevice.aPhone) reset, choose Restore from a backup.",
                "Updates: Hub asks GitHub once a day whether a newer version is out and says so on Today; switch that off, or check by hand, here."]),
+        topic("your-plan", .gettingAround, "Your plan is a file", symbol: "doc.text",
+              keywords: ["profile", "folder", "export", "plan file", "private", "own data"],
+              ["The published app holds nobody's own data. Yours is in the plan on this \(HubDevice.phone) and, if you keep one, in a profile folder outside the app.",
+               "A profile folder holds your plan, cards, documents, videos and pictures, résumé and hub address. Bring it in under Settings, Backup & restore, Import a profile folder; nothing changes until you tap Import.",
+               "Plan file and reset, on the same page, shares the plan alone as a file and imports one. Hub does not write a profile folder back out; Back up now saves everything."]),
     ]
 
     /// Ask Hub and Siri. The answer badges are read from HubAIProvider, so the Guide names them as
