@@ -59,9 +59,9 @@ private struct Rich {
         export.media = [try files.write("app/PropertyPlan.jpg", Data("picture".utf8))]
         export.photos = [try files.write("app/photo-1.jpg", Data("snag".utf8))]
         export.resume = ["facts.json": try files.write("app/Resume/facts.json", #"{"mayClaim":["Swift"]}"#),
+                         "name.txt": try files.write("app/Resume/name.txt", "Meera Rao\n"),
                          "resume.tex": try files.write("app/Resume/resume.tex", "main tex"),
                          "resume.pdf": try files.write("app/Resume/resume.pdf", tinyPDF)]
-        export.resumeName = "Meera Rao"
         var library = ResumeLibrary()
         _ = library.keepAsMain(ResumeCopy(id: "first", createdAt: "2027-01-01T00:00:00Z", label: "First",
                                           fileName: "Meera-Rao.pdf"), openLeadIDs: [])

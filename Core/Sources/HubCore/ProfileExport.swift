@@ -18,8 +18,6 @@ public struct ProfileExport: Sendable {
     public var photos: [URL] = []
     /// By the names of `ProfileFolder.resumeNames`.
     public var resume: [String: URL] = [:]
-    /// What the résumé is shared as, when no name.txt says so.
-    public var resumeName: String?
     /// Where index.json and versions/ are kept, when the résumé has kept copies.
     public var resumeFolder: URL?
     /// YYYY-MM-DD.
@@ -30,6 +28,14 @@ public struct ProfileExport: Sendable {
     }
 
     public static func folderName(today: String) -> String { "Hub profile \(today)" }
+
+    /// The papers, and the walkthrough video, a plan names. Some may be only inside the app's build.
+    public static func namedFiles(in plan: PlanData) -> [String] {
+        var seen = Set<String>()
+        return ((plan.homeStatus?.documents.compactMap(\.bundledFile) ?? [])
+            + [plan.moveIn?.walkthrough?.file].compactMap { $0 })
+            .filter { HomeDocument.isValidBundledFile($0) && seen.insert($0).inserted }
+    }
 
     /// The repair photos a plan names; a picture no repair names is not something the app can show.
     public static func photoNames(in plan: PlanData) -> [String] {
@@ -97,9 +103,6 @@ public struct ProfileExport: Sendable {
         for name in ProfileFolder.resumeNames {
             if let source = resume[name] { try copy(source, "resume/\(name)") }
         }
-        if let resumeName, !resumeName.isEmpty, resume["name.txt"] == nil, !resume.isEmpty {
-            try write(Data((resumeName + "\n").utf8), "resume/name.txt")
-        }
         try writeResumeHistory(copy: copy, write: write, notes: &notes)
 
         var addresses: [String: String] = [:]
@@ -142,7 +145,7 @@ public struct ProfileExport: Sendable {
 
     /// Files the plan names that there was no copy of to write.
     private func missing(from written: Set<String>) -> [ProfileNote] {
-        let papers = (plan.homeStatus?.documents.compactMap(\.bundledFile) ?? [])
+        let papers = Self.namedFiles(in: plan)
             .map { (HouseWalkthrough.isValidFile($0) ? "media/" : "documents/") + $0 }
         let photos = Self.photoNames(in: plan).map { "photos/\($0)" }
         var seen = Set<String>()

@@ -69,6 +69,10 @@ struct HubBackupView: View {
             Section {
                 Button { pick() } label: { Label("Restore from a backup", systemImage: "arrow.down.doc") }
                     .accessibilityIdentifier("backup.restore")
+                NavigationLink { HubProfileExportView() } label: {
+                    Label("Export profile folder", systemImage: "square.and.arrow.up.on.square")
+                }
+                .accessibilityIdentifier("backup.export")
                 NavigationLink { HubProfileImportView() } label: { Label("Import a profile folder", systemImage: "folder") }
                     .accessibilityIdentifier("backup.profile")
                 if let undoable {

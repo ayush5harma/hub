@@ -49,6 +49,8 @@ struct HubProfilePreview: Equatable {
     let hubConnected: Bool
     let sheetConnected: Bool
     let today: String
+    /// Where the name and the areas switched off are kept.
+    var settings: UserDefaults = .standard
 
     static var app: HubProfileImport {
         HubProfileImport(plan: .shared, cards: .shared, resumeDirectory: ResumeFiles.directory,
@@ -138,6 +140,7 @@ struct HubProfilePreview: Equatable {
         var suggestion: HubProfileSuggestion?
         var cards: CardsWorkspace?
         var plan: PlanData?
+        var settings: ProfileSettings?
         var preview = HubProfilePreview()
     }
 
@@ -145,13 +148,40 @@ struct HubProfilePreview: Equatable {
 
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
-    private func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
+    private func counted(_ count: Int, _ noun: String, _ nouns: String? = nil) -> String {
+        "\(count) \(count == 1 ? noun : nouns ?? noun + "s")"
+    }
+
+    private func cardLines(from base: CardsWorkspace, to next: CardsWorkspace, replacingExample: Bool) -> [String] {
+        var lines: [String] = []
+        let added = next.profiles.count - base.profiles.count
+        if replacingExample {
+            lines.append("Cards: \(added) from the folder, in place of the example cards.")
+        } else {
+            var line = "Cards: \(added) added."
+            let updated = base.profiles.filter { old in next.profiles.first { $0.id == old.id } != old }.count
+            let same = base.profiles.count - updated
+            if updated > 0 { line += " \(counted(updated, "card")) already here updated from the folder." }
+            if same > 0 { line += " \(counted(same, "card")) already here \(same == 1 ? "stays" : "stay")." }
+            lines.append(line)
+        }
+        let entries = next.transactions.count - base.transactions.count
+        if entries > 0 { lines.append("Card charges listed in the folder: \(entries) added.") }
+        let statements = next.statements.count - base.statements.count
+        if statements > 0 { lines.append("Card statements: \(statements) added.") }
+        let rules = next.ruleOverrides.filter { !base.ruleOverrides.contains($0) }.count
+        if rules > 0 { lines.append("Card rules approved earlier: \(rules) from the folder.") }
+        let terms = next.maskTerms.count - base.maskTerms.count
+        if terms > 0 { lines.append("Words to hide from statement text: \(terms) added.") }
+        return lines
+    }
 
     private func work(_ profile: ProfileFolder) -> Work {
         var work = Work()
         let summary = profile.summary
         var changes: [String] = []
         var kept: [String] = []
+        var refused = profile.notes
 
         if let ready = profile.planForImport(today: today) {
             work.plan = ready.plan
@@ -170,36 +200,33 @@ struct HubProfilePreview: Equatable {
             let saved = exists(directory.appendingPathComponent("cards.json"))
             // Cards shown but never saved are the example's, and are not kept alongside real ones.
             let base = saved || cards.seedKind == .personal ? cards.workspace : CardsWorkspace()
-            let next = base.seeded(with: seed)
-            if next != base {
-                work.cards = next
-                let added = next.profiles.count - base.profiles.count
-                if !saved && cards.seedKind == .example && !cards.workspace.profiles.isEmpty {
-                    changes.append("Cards: \(added) from the folder, in place of the example cards.")
-                } else {
-                    var line = "Cards: \(added) added."
-                    if !base.profiles.isEmpty {
-                        line += " \(counted(base.profiles.count, "card")) already here \(base.profiles.count == 1 ? "stays" : "stay")."
-                    }
-                    changes.append(line)
-                }
-                let entries = next.transactions.count - base.transactions.count
-                if entries > 0 { changes.append("Card charges listed in the folder: \(entries) added.") }
-                let terms = next.maskTerms.count - base.maskTerms.count
-                if terms > 0 { changes.append("Words to hide from statement text: \(terms) added.") }
-            } else {
+            let next = base.importing(seed)
+            if next == base {
                 kept.append("Your cards: the folder's cards are already here.")
+            } else if (try? CardsValidation.validate(next)) == nil {
+                refused.append(ProfileNote(path: ProfileFolder.cardsPath,
+                                           reason: "Its cards and the ones here do not fit together, so no card changes."))
+                kept.append("Your cards.")
+            } else {
+                work.cards = next
+                changes += cardLines(from: base, to: next, replacingExample: !saved && cards.seedKind == .example
+                    && !cards.workspace.profiles.isEmpty)
             }
         } else {
             kept.append("Your cards.")
         }
 
+        // One source for each target: a later one wins, so a file is kept aside only once.
+        func add(_ source: URL, _ target: URL) {
+            work.copies.removeAll { $0.target == target }
+            work.copies.append(Copy(source: source, target: target))
+        }
         func files(_ list: [ProfileFile], into folder: URL, label: String) {
             guard !list.isEmpty else { return }
-            let copies = list.map { Copy(source: $0.url, target: folder.appendingPathComponent($0.name)) }
-            let replaced = copies.filter { exists($0.target) }.count
-            work.copies += copies
-            var line = "\(label): \(copies.count) added"
+            let targets = list.map { folder.appendingPathComponent($0.name) }
+            let replaced = targets.filter(exists).count
+            for (file, target) in zip(list, targets) { add(file.url, target) }
+            var line = "\(label): \(list.count) added"
             if replaced > 0 {
                 line += ", \(replaced) of them over \(replaced == 1 ? "a copy" : "copies") already on this \(HubDevice.phone)"
             }
@@ -207,20 +234,49 @@ struct HubProfilePreview: Equatable {
         }
         files(profile.documents, into: BundledDocuments.documentsFolder(beside: plan.mediaDirectory), label: "Documents")
         files(profile.media, into: HouseMedia.folder(in: directory), label: "Videos and pictures")
+        files(profile.photos, into: directory.appendingPathComponent("Photos", isDirectory: true), label: "Repair photos")
 
-        if !profile.resume.isEmpty {
+        if !profile.resume.isEmpty || profile.resumeLibrary != nil {
             // With kept copies the résumé page rewrites resume.tex and resume.pdf from its own list, so new
             // ones written under it would vanish at the next launch.
             let hasCopies = exists(resumeDirectory.appendingPathComponent("index.json"))
             let wanted = profile.resume.filter { !hasCopies || !$0.name.hasPrefix("resume.") }
-            let copies = wanted.map { Copy(source: $0.url, target: resumeDirectory.appendingPathComponent($0.name)) }
-            work.copies += copies
+            let replacing = wanted.contains { exists(resumeDirectory.appendingPathComponent($0.name)) }
+            for file in wanted { add(file.url, resumeDirectory.appendingPathComponent(file.name)) }
             if hasCopies {
                 kept.append("Your résumé and its saved copies.")
-                if !copies.isEmpty { changes.append("Résumé notes: updated from the folder.") }
+                if !wanted.isEmpty { changes.append("Résumé notes: updated from the folder.") }
             } else {
-                changes.append(copies.contains { exists($0.target) } ? "Résumé: the folder's, in place of yours." : "Résumé: added.")
+                var line = replacing ? "Résumé: the folder's, in place of yours" : "Résumé: added"
+                if let library = profile.resumeLibrary, let main = library.main {
+                    for file in profile.resumeHistory {
+                        add(file.url, resumeDirectory.appendingPathComponent(String(file.path.dropFirst("resume/".count))))
+                    }
+                    // resume.tex and resume.pdf are what a person edits by hand; the main copy takes them.
+                    for (name, has, ext) in [("resume.tex", main.hasTex, "tex"), ("resume.pdf", main.hasPDF, "pdf")] {
+                        guard has, let file = wanted.first(where: { $0.name == name }) else { continue }
+                        add(file.url, resumeDirectory.appendingPathComponent("versions/\(main.id).\(ext)"))
+                    }
+                    line += ", with \(counted(library.copies.count, "saved copy", "saved copies"))"
+                }
+                changes.append(line + ".")
             }
+        }
+
+        if let found = profile.settings {
+            var next = ProfileSettings()
+            if let name = found.name, name != settings.string(forKey: HubMonogram.nameKey) {
+                next.name = name
+                changes.append("Your name: the folder's.")
+            }
+            if let areas = found.hiddenAreas {
+                let chosen = HubAreas(hidden: Set(areas.compactMap(HubArea.init(rawValue:))))
+                if chosen != HubAreas(stored: settings.string(forKey: HubAreas.defaultsKey) ?? "") {
+                    next.hiddenAreas = chosen.hidden.map(\.rawValue)
+                    changes.append("Areas switched off: the folder's.")
+                }
+            }
+            if !next.isEmpty { work.settings = next }
         }
 
         var suggestion = HubProfileSuggestion.load(in: directory) ?? HubProfileSuggestion()
@@ -242,7 +298,9 @@ struct HubProfilePreview: Equatable {
             }
         }
         if suggestion != before { work.suggestion = suggestion }
-        kept.append("Photos, settings, saved tokens and passwords.")
+        let untouched = [profile.photos.isEmpty ? "photos" : nil, profile.settings == nil ? "settings" : nil,
+                         "saved tokens and passwords"].compactMap { $0 }.joined(separator: ", ")
+        kept.append(untouched.prefix(1).uppercased() + untouched.dropFirst() + ".")
 
         var rows = [
             ("plan", "Plan", summary.hasPlan
@@ -250,12 +308,15 @@ struct HubProfilePreview: Equatable {
             ("cards", "Cards", "\(summary.cards)"),
             ("documents", "Documents", "\(summary.documents.count)"),
             ("media", "Videos and pictures", "\(summary.media.count)"),
-            ("resume", "Résumé", summary.resume.isEmpty ? "no" : "yes"),
+            ("resume", "Résumé", summary.resumeCopies > 0
+                ? "yes, \(counted(summary.resumeCopies, "saved copy", "saved copies"))" : summary.resume.isEmpty ? "no" : "yes"),
             ("hub", "Hub address", summary.hubHost ?? "no"),
         ]
+        if !summary.photos.isEmpty { rows.append(("photos", "Repair photos", "\(summary.photos.count)")) }
+        if summary.hasSettings { rows.append(("settings", "Name and areas", "yes")) }
         if !summary.updates.isEmpty { rows.append(("updates", "Plan updates", "\(summary.updates.count)")) }
         work.preview = HubProfilePreview(rows: rows.map { HubProfilePreview.Row(id: $0.0, label: $0.1, value: $0.2) },
-                                         changes: changes, kept: kept, notImported: profile.notes)
+                                         changes: changes, kept: kept, notImported: refused)
         return work
     }
 
@@ -326,6 +387,12 @@ struct HubProfilePreview: Equatable {
         } catch {
             undo()
             throw error
+        }
+        // Last, once nothing else can fail: writing a setting cannot.
+        if let name = work.settings?.name { settings.set(name, forKey: HubMonogram.nameKey) }
+        if let hidden = work.settings?.hiddenAreas {
+            settings.set(HubAreas(hidden: Set(hidden.compactMap(HubArea.init(rawValue:)))).stored, forKey: HubAreas.defaultsKey)
+            plan.publishWidget()
         }
         // The résumé page reads its folder once; without this an imported résumé shows at the next launch.
         if resumeDirectory == ResumeFiles.directory { ResumeStore.shared.reload() }

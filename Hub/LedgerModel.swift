@@ -42,6 +42,8 @@ final class LedgerModel {
     static let shared = LedgerModel.forThisLaunch()
 
     private(set) var isConnected = false
+    /// The sheet's address while connected, for a profile export. Never the key.
+    var connectedAddress: String? { isConnected ? secrets.address() : nil }
     private(set) var isBusy = false
     /// One line about the last failure; nil after a success.
     private(set) var problem: String?

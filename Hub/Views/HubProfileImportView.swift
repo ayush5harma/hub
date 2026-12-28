@@ -58,7 +58,7 @@ struct HubProfileImportView: View {
                 Text("Bring in your own data")
                     .font(.title2.weight(.semibold))
                     .accessibilityIdentifier("profile.import")
-                Text("A profile folder holds your plan, cards, documents, résumé and hub address.")
+                Text("A profile folder holds your plan, cards, documents, photos, résumé, name and areas, and hub address.")
                     .font(.subheadline)
                     .foregroundStyle(HubTheme.secondaryText)
             }

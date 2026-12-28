@@ -159,6 +159,10 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
         where ["json", "txt"].contains(url.pathExtension) && (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
             try? files.removeItem(at: url)
         }
+        // Profile folders written for Files: the same data, unencrypted.
+        for url in contents(temporary) where url.lastPathComponent.hasPrefix(HubProfileExport.workPrefix) {
+            try? files.removeItem(at: url)
+        }
         func written(_ url: URL) -> Date {
             (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
         }
