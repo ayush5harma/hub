@@ -53,7 +53,7 @@ final class HomeEditFlowTests: XCTestCase {
         XCTAssertEqual(field("journey.taskDetail", in: app).value as? String, "Take the papers")
 
         tap(app.buttons["journey.taskDelete"], in: app)
-        tap(app.buttons["journey.taskDelete.confirm"], in: app)
+        confirm("journey.taskDelete.confirm", in: app)
         XCTAssertTrue(app.navigationBars["To-dos"].waitForExistence(timeout: 10), "Back on the list")
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
         restart(app, at: "todos", title: "To-dos")
@@ -67,12 +67,12 @@ final class HomeEditFlowTests: XCTestCase {
         let paid = app.buttons["home.payment.example-payment-foundation"]
         tap(paid, in: app)
         tap(app.buttons["payment.delete"], in: app)
-        tap(app.buttons["payment.delete.confirm"], in: app)
+        confirm("payment.delete.confirm", in: app)
         XCTAssertTrue(paid.waitForNonExistence(timeout: 10))
 
         tap(app.buttons["home.construction.edit"], in: app)
         tap(app.buttons["home.construction.form.remove"], in: app)
-        tap(app.buttons["home.construction.form.remove.confirm"], in: app)
+        confirm("home.construction.form.remove.confirm", in: app)
         XCTAssertTrue(app.buttons["construction.setup"].waitForExistence(timeout: 10), "No agreement now")
         tap(app.buttons["home.payment.add"], in: app)
         type("Token", into: "payment.title", in: app)
@@ -133,7 +133,7 @@ final class HomeEditFlowTests: XCTestCase {
         type("Who pays the lift fee?", into: "home.question.form.title", in: app, view: true)
         snap(app, "question-form")
         app.buttons["home.question.form.save"].tap()
-        let added = app.buttons.matching(NSPredicate(format: "label CONTAINS 'lift fee'")).firstMatch
+        let added = question("lift fee", in: app)
         XCTAssertTrue(app.reveal(added), "The question is listed")
 
         app.bringClear(added)
@@ -142,13 +142,13 @@ final class HomeEditFlowTests: XCTestCase {
         app.buttons["home.question.form.save"].tap()
 
         restart(app, at: "status", title: "House status")
-        let changed = app.buttons.matching(NSPredicate(format: "label CONTAINS 'water fee'")).firstMatch
+        let changed = question("water fee", in: app)
         XCTAssertTrue(app.reveal(changed))
         XCTAssertFalse(added.exists, "The old words are gone")
         app.bringClear(changed)
         changed.tap()
         tap(app.buttons["home.question.form.delete"], in: app)
-        tap(app.buttons["home.question.form.delete.confirm"], in: app)
+        confirm("home.question.form.delete.confirm", in: app)
         XCTAssertTrue(changed.waitForNonExistence(timeout: 10))
     }
 
@@ -214,7 +214,7 @@ final class HomeEditFlowTests: XCTestCase {
         let edit = app.buttons.matching(NSPredicate(format: "label == 'Edit Corner shop sofa'")).firstMatch
         tap(edit, in: app)
         tap(app.buttons["home.moveIn.option.form.delete"], in: app)
-        tap(app.buttons["home.moveIn.option.form.delete.confirm"], in: app)
+        confirm("home.moveIn.option.form.delete.confirm", in: app)
         XCTAssertTrue(edit.waitForNonExistence(timeout: 10))
     }
 
@@ -233,15 +233,15 @@ final class HomeEditFlowTests: XCTestCase {
         tap(app.buttons["home.questions.add"], in: app)
         type("Who pays the lift fee?", into: "home.question.form.title", in: app, view: true)
         app.buttons["home.question.form.save"].tap()
-        let question = app.buttons.matching(NSPredicate(format: "label CONTAINS 'lift fee'")).firstMatch
-        XCTAssertTrue(app.reveal(question))
+        let asked = question("lift fee", in: app)
+        XCTAssertTrue(app.reveal(asked))
         XCTAssertTrue(app.buttons["home.setup"].exists, "The house can still be set up")
 
         XCTAssertTrue(HomeNavigation.openCategory("todos", title: "To-dos", in: app))
         tap(app.buttons["todos.add"], in: app)
         type("Pay the electricity bill", into: "todos.add.form.title", in: app)
         app.buttons["todos.add.form.save"].tap()
-        let todo = app.buttons.matching(NSPredicate(format: "label CONTAINS 'electricity bill'")).firstMatch
+        let todo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'home.todo.' AND NOT identifier ENDSWITH '.toggle' AND label CONTAINS 'electricity bill'")).firstMatch
         tap(todo, in: app)
         replace(field("journey.taskDetail", in: app), with: "At the office", in: app)
         XCTAssertTrue(app.reveal(app.buttons["journey.taskDelete"]))
@@ -272,7 +272,7 @@ final class HomeEditFlowTests: XCTestCase {
         type("Desk lamp", into: "home.moveIn.add.name", in: app)
         type("850", into: "home.moveIn.add.price", in: app)
         app.buttons["home.moveIn.add.save"].tap()
-        let item = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Desk lamp'")).firstMatch
+        let item = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'home.moveIn.item.' AND label CONTAINS 'Desk lamp'")).firstMatch
         tap(item, in: app)
         tap(app.buttons["home.moveIn.option.add"], in: app)
         type("Corner shop lamp", into: "home.moveIn.option.form.name", in: app)
@@ -309,7 +309,7 @@ final class HomeEditFlowTests: XCTestCase {
         app.launch()
         app.openArea("Home")
         XCTAssertTrue(HomeNavigation.openCategory("status", title: "House status", in: app))
-        XCTAssertTrue(app.reveal(question))
+        XCTAssertTrue(app.reveal(asked))
         XCTAssertTrue(HomeNavigation.openCategory("move-in", title: "Move-in shopping", in: app))
         XCTAssertTrue(app.reveal(app.buttons["home.moveIn.editList"]))
         XCTAssertTrue(app.buttons["home.moveIn.editList"].label.contains("Newtown"))
@@ -329,6 +329,19 @@ final class HomeEditFlowTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND (elementType == %d OR elementType == %d)",
                                                              identifier, XCUIElement.ElementType.textField.rawValue,
                                                              XCUIElement.ElementType.textView.rawValue)).firstMatch
+    }
+
+    /// iOS 27 shows a confirmation's row and its button as two nested buttons with one identifier, and a
+    /// swipe to reach it would dismiss the dialog.
+    @MainActor private func confirm(_ identifier: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[identifier].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Delete asks first: \(identifier)", file: file, line: line)
+        button.tap()
+    }
+
+    /// The words of a question's row, not its circle, whose label also carries the title.
+    @MainActor private func question(_ words: String, in app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier ENDSWITH '.text' AND label CONTAINS %@", words)).firstMatch
     }
 
     /// Scrolls to it first: a Form builds a row only as it nears the screen.
