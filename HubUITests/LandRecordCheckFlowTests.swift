@@ -36,9 +36,9 @@ final class LandRecordCheckFlowTests: XCTestCase {
         let onRecord = NSPredicate(format: "label CONTAINS %@", "On the record")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: onRecord, object: listed)], timeout: 10), .completed,
                        "Check now brought no listing in: \(listed.label)")
-        XCTAssertTrue(element("todo.live.land.share", in: app).label.contains("123/4: 9/186"))
+        XCTAssertTrue(element("todo.live.land.share", in: app).label.contains("123/4: 7/120"))
         XCTAssertTrue(element("todo.live.land.owners", in: app).label.contains("3"))
-        XCTAssertTrue(element("todo.live.land.area", in: app).label.contains("0.0917"))
+        XCTAssertTrue(element("todo.live.land.area", in: app).label.contains("0.0850"))
         XCTAssertTrue(element("todo.live.land.use", in: app).label.contains("Agriculture"))
         XCTAssertTrue(element("todo.live.changed", in: app).exists, "Being listed is called out as a change")
         XCTAssertFalse(element("todo.live.error", in: app).exists)
