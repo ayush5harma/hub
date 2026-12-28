@@ -402,7 +402,7 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.7-52"
+    static let edition = "3.8-53"
     /// The version the list is named after on screen: the edition's own. `version` stopped being a name anyone
     /// should read once releases moved on without the tour (28 Dec 2026: 3.6 opened on "What's New in Hub 3.2").
     static var shown: String { String(edition.prefix { $0 != "-" }) }
@@ -417,7 +417,7 @@ enum HubWhatsNew {
 
     static let items: [Item] = [
         Item(symbol: "ipad.landscape", title: "Made for iPad",
-             detail: "Every page now sits on one grid on iPad. Today, Search, Job switch, the roadmap and the other pages use a second column on a wide screen instead of one narrow strip."),
+             detail: "Every page sits on one grid on iPad and uses a second column on a wide screen. The full to-do list now shows the chosen to-do beside it, so you can work down the list without going back."),
         Item(symbol: "square.and.arrow.up.on.square.fill", title: "Share figures with assistants",
              detail: "A new switch under Job switch > Shared sheet writes your balances, investments, tax, loan, house and sprint figures to a Snapshot tab in your own sheet, so an assistant with your Google access can read them. It is off until you turn it on, and turning it off clears the tab."),
         Item(symbol: "calendar.badge.checkmark", title: "Your plan wins",

@@ -111,6 +111,12 @@ taught it, so read the code it points at before altering that behaviour.
 - The large title sits on the column's grid at the same height on every tab.
   Nothing goes in the middle of the navigation bar on iPad (it adds a row and
   pushes the title down 57 pt).
+- Areas push pages; there is no list-and-detail split per area (decided
+  28 Dec 2026: it would leave pushed pages too narrow for two columns). The one
+  split is the full to-do list on a page 864 pt or wider. Its detail never
+  moves on to the next item after an action: a second tap would record the next
+  payment (a test holds this).
+- Text that names the device goes through the one device-name helper.
 - The iPhone must draw exactly as before: compare screenshots when layout code
   changes. `HubUITests/HubIPadLayoutTour` walks every page in both orientations.
 

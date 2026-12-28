@@ -70,7 +70,7 @@ import XCTest
 
     func testWhatsNewIsNamedAfterTheVersionThatShipsIt() {
         // 28 Dec 2026: 3.6 on an iPad opened on "What's New in Hub 3.2", the name kept for the tour's key.
-        XCTAssertEqual(HubWhatsNew.shown, "3.7")
+        XCTAssertEqual(HubWhatsNew.shown, "3.8")
         XCTAssertTrue(HubWhatsNew.edition.hasPrefix(HubWhatsNew.shown + "-"))
         if let running = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, Bundle.main.bundleIdentifier != nil,
            Bundle.main.bundlePath.hasSuffix(".app") {
