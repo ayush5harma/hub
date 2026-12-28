@@ -68,12 +68,22 @@ import XCTest
         XCTAssertTrue(router.showingSettings)
     }
 
+    func testWhatsNewIsNamedAfterTheVersionThatShipsIt() {
+        // 28 Dec 2026: 3.6 on an iPad opened on "What's New in Hub 3.2", the name kept for the tour's key.
+        XCTAssertEqual(HubWhatsNew.shown, "3.7")
+        XCTAssertTrue(HubWhatsNew.edition.hasPrefix(HubWhatsNew.shown + "-"))
+        if let running = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, Bundle.main.bundleIdentifier != nil,
+           Bundle.main.bundlePath.hasSuffix(".app") {
+            XCTAssertEqual(HubWhatsNew.shown, running, "the list's edition moves with the version in generate_project.py")
+        }
+    }
+
     func testWhatsNewShowsOnceAndUITestsCanSkipOrForceIt() {
         // Nine with the walkthrough and the land-record check; the sheet stays a short list, not a changelog.
         XCTAssertTrue((5...9).contains(HubWhatsNew.items.count))
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Résumé and job fit" }, "build 46's résumé and fit are listed")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Update check" }, "3.3 says that Hub now asks GitHub for a newer version")
-        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Made for iPad" }, "3.6 says the iPad layout changed")
+        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Made for iPad" }, "3.7 says the iPad layout changed")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Share figures with assistants" }, "3.5 says the snapshot exists and is off until switched on")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Your plan wins" }, "3.4 says a planned roadmap line stands in for the record's to-do")
         XCTAssertTrue(HubWhatsNew.shouldShow(seenVersion: "", arguments: []))
@@ -94,7 +104,7 @@ import XCTest
     /// The help is generic: no amounts or years from anyone's plan (Hub's own day counts and
     /// version number are the only figures it may name).
     func testHelpCarriesNoFiguresBeyondHubsOwnWindows() {
-        let allowed: Set<String> = ["7", "14", "30", HubWhatsNew.version]
+        let allowed: Set<String> = ["7", "14", "30", HubWhatsNew.version, HubWhatsNew.shown]
         let text = HubGuide.topics.flatMap(\.lines) + HubWhatsNew.items.map(\.detail)
         for line in text {
             let figures = line.split { !($0.isNumber || $0 == ".") }.map { String($0).trimmingCharacters(in: .punctuationCharacters) }

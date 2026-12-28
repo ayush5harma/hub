@@ -182,7 +182,7 @@ enum HubGuide {
     static let title = "How to use Hub"
 
     /// Words that find the Guide itself in search.
-    static let keywords = ["guide", "help", "how to", "tutorial", "learn", "tips", "what's new", "whats new", "new in \(HubWhatsNew.version)"]
+    static let keywords = ["guide", "help", "how to", "tutorial", "learn", "tips", "what's new", "whats new", "new in \(HubWhatsNew.shown)"]
 
     static func matches(_ query: String) -> Bool { HubSearch.matches(query, in: [title] + keywords) }
 
@@ -401,7 +401,10 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.6-51"
+    static let edition = "3.7-52"
+    /// The version the list is named after on screen: the edition's own. `version` stopped being a name anyone
+    /// should read once releases moved on without the tour (28 Dec 2026: 3.6 opened on "What's New in Hub 3.2").
+    static var shown: String { String(edition.prefix { $0 != "-" }) }
     static let seenKey = "hub.whatsNew.seenVersion"
 
     struct Item: Identifiable {

@@ -21,7 +21,7 @@ struct HubGuideView: View {
             }
             HubPageSection("What's New") {
                 HubRowGroup {
-                    HubListRow("What's new in \(HubWhatsNew.version)", subtitle: "The main changes in this version",
+                    HubListRow("What's new in \(HubWhatsNew.shown)", subtitle: "The main changes in this version",
                                symbol: "sparkles", hint: "Opens the list of changes", identifier: "guide.whatsNew",
                                tap: .value(HubRoute.whatsNew))
                 }
@@ -156,7 +156,7 @@ private struct HubWhatsNewList: View {
 /// What's new as a page in the Guide (and Settings > Help).
 struct HubWhatsNewPage: View {
     var body: some View {
-        HubGuidePage("What's new in \(HubWhatsNew.version)", area: nil) {
+        HubGuidePage("What's new in \(HubWhatsNew.shown)", area: nil) {
             HubWhatsNewList()
                 .hubCardSurface()
                 .padding(.top, HubTheme.Space.inner)
@@ -178,7 +178,7 @@ struct HubWhatsNewSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: HubTheme.Space.section) {
-                Text("What's New in Hub \(HubWhatsNew.version)")
+                Text("What's New in Hub \(HubWhatsNew.shown)")
                     .font(.largeTitle.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)

@@ -55,7 +55,7 @@ struct HubSettingsView: View {
                         .accessibilityIdentifier("settings.tour")
                     }
                     NavigationLink(value: HubRoute.whatsNew) {
-                        Label("What's new in \(HubWhatsNew.version)", systemImage: "sparkles")
+                        Label("What's new in \(HubWhatsNew.shown)", systemImage: "sparkles")
                     }
                     .accessibilityIdentifier("settings.whatsNew")
                 }
