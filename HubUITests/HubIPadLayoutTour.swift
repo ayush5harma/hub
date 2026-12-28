@@ -169,6 +169,13 @@ final class HubIPadLayoutTour: ScreenshotTourCase {
                     sleep(1)
                     snap("blank-\(area.lowercased())", app)
                 }
+                // Job switch before it is set up, which the sample plan never shows.
+                app.openArea("Finance")
+                if tap("finance.jobSwitch.row", app) {
+                    snap("blank-job-switch", app)
+                } else {
+                    missing("blank-job-switch")
+                }
             }
         } else {
             missing("first-run")
