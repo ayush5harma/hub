@@ -52,7 +52,7 @@ final class HubIPadLayoutTour: ScreenshotTourCase {
         turn(to: .portrait)
         record("split-chosen-turned", app, prefix: "p", scrolls: 0)
         if !app.buttons["todoList.roadmap:e-premium"].isHittable {
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.navigationBars.buttons["BackButton"].firstMatch.tap()
             sleep(1)
             record("split-back-upright", app, prefix: "p", scrolls: 0)
         }

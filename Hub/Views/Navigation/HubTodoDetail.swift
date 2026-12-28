@@ -5,16 +5,23 @@ import HubCore
 /// button named for the act. Nothing here is cut to a line.
 struct HubTodoDetailPage: View {
     let item: OverdueItem
+    var typed: HubTodoTyped?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        HubTodoDetail(item: item, leave: { dismiss() })
+        HubTodoDetail(item: item, typed: typed, leave: { dismiss() })
             .navigationTitle("To do")
             .navigationBarTitleDisplayMode(.inline)
             // On iPad anything in the middle of the bar takes a second row; the item's own title
             // leads the page.
             .toolbar(removing: UIDevice.current.userInterfaceIdiom == .pad ? .title : nil)
     }
+}
+
+/// The days typed on to-do pages opened from the full list, by item id. The list holds them, so a
+/// turned iPad does not put today back in place of the day someone set (28 Dec 2026).
+@MainActor @Observable final class HubTodoTyped {
+    var days: [String: String] = [:]
 }
 
 /// What that page holds, also set as the second column of the full list.
@@ -27,13 +34,17 @@ struct HubTodoDetail: View {
     /// it is finished.
     var listed = true
     var presenting: Binding<Bool> = .constant(false)
+    var typed: HubTodoTyped?
     var leave: () -> Void = {}
 
     @Environment(PlanStore.self) private var store
     @Environment(CardsStore.self) private var cards
     @Environment(\.openURL) private var openURL
-    /// The day the money was released or paid, for the acts that record one.
-    @State private var day = ""
+    /// The day the money was released or paid, for the acts that record one, as the page fills it in.
+    @State private var filled = ""
+    /// The column's link to another page. It hangs on the column, not on the button: the act on that
+    /// page takes the item off the list and the button with it, which would take the page down too.
+    @State private var pushing = false
     @State private var paying: HeldMoney?
     @State private var repairing: SnagItem?
     @State private var editing: RoadmapEvent?
@@ -51,6 +62,12 @@ struct HubTodoDetail: View {
     private var milestone: HealthMilestone? { store.healthWorkspace.milestones.first { $0.id == item.sourceID } }
     private var lead: JobLead? { store.financeWorkspace.jobSwitch?.leads.first { $0.id == item.sourceID } }
     private var held: HeldMoney? { store.financeWorkspace.heldMoney?.first { $0.id == item.sourceID } }
+    private var day: String { typed?.days[item.id] ?? filled }
+    private var daySet: Binding<String> {
+        Binding(get: { day }, set: { filled = $0; typed?.days[item.id] = $0 })
+    }
+    /// An unlisted item that is still owed is drawn with its record's date and amount.
+    private var drawn: OverdueItem { listed || !isOpen ? item : HubTodo.current(item, store: store, today: today) }
 
     var body: some View {
         ScrollView {
@@ -82,9 +99,10 @@ struct HubTodoDetail: View {
             presenting.wrappedValue = up
         }
         .onAppear {
-            guard day.isEmpty else { return }
-            day = item.kind == .draw && !item.date.isEmpty && item.date <= today ? item.date : today
+            guard filled.isEmpty else { return }
+            filled = item.kind == .draw && !item.date.isEmpty && item.date <= today ? item.date : today
         }
+        .navigationDestination(isPresented: $pushing) { destination }
         .sheet(item: $paying) { HeldMoneyPaymentSheet(entry: $0, today: today) }
         .sheet(item: $editing) { RoadmapEventEditor(event: $0) }
         .sheet(isPresented: $reminding) { RoadmapRemindersSheet() }
@@ -119,7 +137,7 @@ struct HubTodoDetail: View {
 
     /// The date line; in the column a finished item is no longer late, and a skipped one has none.
     private var dueLine: DueLine? {
-        guard inColumn, !isOpen else { return HubTodo.due(item, today: today) }
+        guard inColumn, !isOpen else { return HubTodo.due(drawn, today: today) }
         guard HubTodo.closedTitle(item, store: store) != "Skipped" else { return nil }
         return DueLine(day: item.date.isEmpty ? nil : item.date, today: today, done: true)
     }
@@ -133,7 +151,7 @@ struct HubTodoDetail: View {
             if let due = dueLine {
                 HubVerdictLine(text: due.text, tone: due.isLate ? .overdue : .normal)
             }
-            if let amount = HubTodo.amount(item) {
+            if let amount = HubTodo.amount(drawn) {
                 Text(amount)
                     .font(.title3.monospacedDigit().weight(.semibold))
                     .lineLimit(1)
@@ -270,9 +288,24 @@ struct HubTodoDetail: View {
         case .roadmap: event?.status.isOpen ?? false
         case .checkpoint: milestone?.completed == false
         case .jobStep: lead?.nextDate != nil
-        case .held: held != nil && listed
-        case .constructionTarget, .tax, .cardDue, .loanRate, .holdingsSort, .holdingsStale: listed
+        // Leaving the list is not the same as being settled: a date moved past the two months, or
+        // cleared, takes an item off it too. So these read their records.
+        case .held:
+            held.map { !inColumn || HeldMoneyEngine.settlement($0, payOn: today).amountToPay >= 1 } ?? false
+        case .constructionTarget:
+            listed || (home?.construction.map { $0.stages.isEmpty || $0.stages.contains { $0.status != .complete } } ?? false)
+        case .cardDue: listed || typedBillOwed
+        case .tax, .loanRate, .holdingsSort, .holdingsStale: listed
         }
+    }
+
+    /// A bill typed into the balances sheet, still owing after its day was moved or cleared.
+    private var typedBillOwed: Bool {
+        guard item.sourceID.hasPrefix(TodoList.typedCardPrefix),
+              let card = store.financeWorkspace.cards.first(where: { TodoList.typedCardPrefix + $0.id == item.sourceID }),
+              card.outstanding.map({ $0 > 0 }) ?? true else { return false }
+        guard let day = card.dueDate, let settled = store.financeWorkspace.cardsSettledThrough else { return true }
+        return day > settled
     }
 
     @ViewBuilder private var act: some View {
@@ -325,24 +358,17 @@ struct HubTodoDetail: View {
                     button("Update the repair", leaves: false) { repairing = repair }
                 }
             case .tax:
-                push("Record the payment") { TaxYearPage(today: today) }
+                push("Record the payment")
             case .cardDue:
-                push("Record it as paid") {
-                    // A bill typed into the balances sheet has no card page of its own.
-                    if item.sourceID.hasPrefix(TodoList.typedCardPrefix) {
-                        FinanceSnapshotView()
-                    } else {
-                        CardDetailView(cardId: item.sourceID)
-                    }
-                }
+                push("Record it as paid")
             case .constructionTarget:
-                push("Update the stages") { HubDestinations.category(.construction) }
+                push("Update the stages")
             case .loanRate:
-                push("Check the rate") { HubDestinations.category(.loanDraws) }
+                push("Check the rate")
             case .holdingsSort:
-                push("Sort the holdings") { HubDestinations.category(.holdings) }
+                push("Sort the holdings")
             case .holdingsStale:
-                push("Update the values") { HubDestinations.category(.holdings) }
+                push("Update the values")
             }
         }
         .padding(.top, HubTheme.Space.section - HubTheme.Space.cardGap)
@@ -350,7 +376,8 @@ struct HubTodoDetail: View {
 
     private var closed: some View {
         VStack(spacing: HubTheme.Space.inner) {
-            let title = HubTodo.closedTitle(item, store: store)
+            // The iPhone keeps the word it has always used (28 Dec 2026).
+            let title = UIDevice.current.userInterfaceIdiom == .pad ? HubTodo.closedTitle(item, store: store) : "Done"
             Label(title, systemImage: title == "Skipped" ? "minus.circle.fill" : "checkmark.circle.fill")
                 .font(.headline)
                 // As tall as the button it replaces, so a second tap does not land on the way back.
@@ -371,7 +398,7 @@ struct HubTodoDetail: View {
     }
 
     private func dayField(_ title: String) -> some View {
-        HubDateField(title, iso: $day, identifier: "todo.detail.date", clearable: false)
+        HubDateField(title, iso: daySet, identifier: "todo.detail.date", clearable: false)
             .hubCardSurface()
     }
 
@@ -386,10 +413,35 @@ struct HubTodoDetail: View {
         .accessibilityIdentifier("todo.detail.act")
     }
 
-    private func push<Destination: View>(_ title: String, @ViewBuilder to destination: @escaping () -> Destination) -> some View {
-        NavigationLink { destination() } label: { Text(title).frame(maxWidth: .infinity) }
-            .hubPrimary()
-            .accessibilityIdentifier("todo.detail.act")
+    @ViewBuilder private func push(_ title: String) -> some View {
+        let label = Text(title).frame(maxWidth: .infinity)
+        if inColumn {
+            Button { pushing = true } label: { label }
+                .hubPrimary()
+                .accessibilityIdentifier("todo.detail.act")
+        } else {
+            NavigationLink { destination } label: { label }
+                .hubPrimary()
+                .accessibilityIdentifier("todo.detail.act")
+        }
+    }
+
+    /// The page an act that is recorded elsewhere opens.
+    @ViewBuilder private var destination: some View {
+        switch item.kind {
+        case .tax: TaxYearPage(today: today)
+        case .cardDue:
+            // A bill typed into the balances sheet has no card page of its own.
+            if item.sourceID.hasPrefix(TodoList.typedCardPrefix) {
+                FinanceSnapshotView()
+            } else {
+                CardDetailView(cardId: item.sourceID)
+            }
+        case .constructionTarget: HubDestinations.category(.construction)
+        case .loanRate: HubDestinations.category(.loanDraws)
+        case .holdingsSort, .holdingsStale: HubDestinations.category(.holdings)
+        case .draw, .loanInterest, .question, .task, .repair, .roadmap, .checkpoint, .held, .jobStep: EmptyView()
+        }
     }
 
     // MARK: the rest

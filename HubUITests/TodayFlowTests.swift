@@ -137,6 +137,37 @@ final class TodayFlowTests: XCTestCase {
         XCTAssertEqual(closed.label, "Skipped")
     }
 
+    /// Recording the act on the page the column opened takes the item off the list; the page has
+    /// to stay where the person is.
+    @MainActor func testTheActsPageStaysUpOnceTheItemIsRecorded() throws {
+        try XCTSkipUnless(XCUIApplication.isPad)
+        let app = launch()
+        try openSplit(app, .landscapeLeft)
+        let bill = listRows(app).matching(NSPredicate(
+            format: "identifier BEGINSWITH 'todoList.cardDue:' AND NOT identifier CONTAINS 'typed-'")).firstMatch
+        XCTAssertTrue(app.reveal(bill))
+        app.bringClear(bill)
+        bill.tap()
+        let act = app.buttons["todo.detail.act"]
+        XCTAssertTrue(act.waitForExistence(timeout: 10))
+        XCTAssertEqual(act.label, "Record it as paid")
+        act.tap()
+        let paid = app.buttons["finance.cardDue.markPaid"]
+        XCTAssertTrue(app.reveal(paid))
+        paid.tap()
+        let amount = app.textFields["cards.pay.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        if (amount.value as? String ?? "").allSatisfy({ !$0.isNumber }) {
+            amount.tap()
+            amount.typeText("3293")
+        }
+        app.buttons["cards.pay.save"].tap()
+        let payment = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cards.payment.'")).firstMatch
+        XCTAssertTrue(app.reveal(payment), "the card's page was taken down")
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["todo.detail.closed"].waitForExistence(timeout: 10))
+    }
+
     /// Turning an 11-inch iPad upright leaves one column: a chosen item is pushed, one the page
     /// chose is not, and turning back keeps it. A 13-inch is two columns either way.
     @MainActor func testTurningTheDeviceKeepsAChosenItem() throws {
@@ -156,6 +187,12 @@ final class TodayFlowTests: XCTestCase {
         row.tap()
         XCTAssertEqual(title.label, "Example insurance premium")
 
+        // Leaving the app and coming back changes nothing.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertEqual(title.label, "Example insurance premium")
+
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.buttons["todoList.roadmap:e-premium"].waitForNonExistence(timeout: 10), "not pushed")
         XCTAssertEqual(title.label, "Example insurance premium")
@@ -164,7 +201,7 @@ final class TodayFlowTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
         XCTAssertFalse(app.buttons["todoList.roadmap:e-premium"].isHittable, "the list changed under the page")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(row.isSelected)
         XCTAssertEqual(title.label, "Example insurance premium")

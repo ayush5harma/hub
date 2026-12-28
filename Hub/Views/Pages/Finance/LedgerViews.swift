@@ -159,7 +159,7 @@ struct LedgerSection: View {
             }
                 .accessibilityIdentifier("finance.jobSwitch.ledger.confirmDisconnect")
         } message: {
-            Text("Before connecting another \(HubDevice.phone), choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet, except the Snapshot tab, which Hub empties first.")
+            Text("Before connecting another \(HubDevice.isPad ? "device" : "phone"), choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet, except the Snapshot tab, which Hub empties first.")
         }
     }
 

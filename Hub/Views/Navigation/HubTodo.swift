@@ -48,6 +48,36 @@ import HubCore
         return skipped ? "Skipped" : "Done"
     }
 
+    /// The item with its record's date and amount as they are now, for one still owed that the list
+    /// no longer holds: the wide list's column must not keep a date that was since moved.
+    static func current(_ item: OverdueItem, store: PlanStore, today: String) -> OverdueItem {
+        let home = store.data.homeStatus
+        let finance = store.financeWorkspace
+        let id = item.sourceID
+        var date = item.date
+        var amount = item.amount
+        switch item.kind {
+        case .roadmap:
+            if let event = finance.roadmap?.events.first(where: { $0.id == id }) {
+                date = event.date
+                amount = event.amount
+            }
+        case .held:
+            if let entry = finance.heldMoney?.first(where: { $0.id == id }) {
+                date = entry.returnBy ?? ""
+                amount = HeldMoneyEngine.settlement(entry, payOn: today).amountToPay
+            }
+        case .jobStep: date = finance.jobSwitch?.leads.first { $0.id == id }?.nextDate ?? ""
+        case .constructionTarget: date = home?.construction?.targetDate ?? ""
+        case .task: date = store.linkedTasks.first { $0.task.id == id }?.task.dueDate ?? ""
+        case .repair: date = store.data.snags.first { $0.id == id }?.dueDate ?? ""
+        case .question: date = home?.questions.first { $0.id == id }?.dueDate ?? ""
+        case .draw, .loanInterest, .tax, .checkpoint, .cardDue, .loanRate, .holdingsSort, .holdingsStale: break
+        }
+        return OverdueItem(kind: item.kind, sourceID: id, title: item.title, date: date, amount: amount,
+                           estimated: item.estimated, merged: item.merged)
+    }
+
     static func amount(_ item: OverdueItem) -> String? {
         item.amount.map { (item.kind == .held && item.estimated ? "About " : "") + HubFormat.fullRupees($0) }
     }
@@ -62,7 +92,7 @@ import HubCore
     static func tick(_ item: OverdueItem, store: PlanStore) -> (() throws -> HubDoneTick)? {
         let id = item.sourceID
         func done(_ undo: @escaping @MainActor () -> Void) -> HubDoneTick {
-            HubDoneTick(title: item.title, area: category(item.kind).area, undo: undo)
+            HubDoneTick(title: item.title, area: category(item.kind).area, item: item.id, undo: undo)
         }
         switch item.kind {
         case .task:
@@ -113,6 +143,7 @@ struct OverdueSelection {
 private struct OverdueSelectionSheets: ViewModifier {
     @Environment(PlanStore.self) private var store
     @Binding var selection: OverdueSelection
+    let typed: HubTodoTyped?
 
     private var opened: Binding<OverdueItem?> {
         Binding(get: { selection.todo ?? selection.event.map(HubTodo.item) },
@@ -131,7 +162,7 @@ private struct OverdueSelectionSheets: ViewModifier {
                     }
                 }
             }
-            .navigationDestination(item: opened) { HubTodoDestination(item: $0) }
+            .navigationDestination(item: opened) { HubTodoDestination(item: $0, typed: typed) }
     }
 }
 
@@ -152,7 +183,12 @@ struct HubTodoChoice {
         byHand = inSplit
     }
 
-    var pushedWhenNarrowed: OverdueItem? { byHand ? item : nil }
+    /// What a page that narrows pushes: the item the person tapped or typed a day on, with its
+    /// present figures, and only while the list still holds it. A finished one stays where it is.
+    func pushedWhenNarrowed(from items: [OverdueItem], typedInto: Set<String> = []) -> OverdueItem? {
+        guard let shown = shown(in: items), shown.listed, byHand || typedInto.contains(shown.item.id) else { return nil }
+        return shown.item
+    }
 
     /// The item with its figures as the list has them now; once the list no longer holds it, as it
     /// was. A card bill and the advance tax come back under the same id a month or a quarter later,
@@ -172,10 +208,11 @@ struct HubTodoChoice {
 /// What a to-do row opens: its page, except a card bill, which is read and recorded as paid where the card is.
 private struct HubTodoDestination: View {
     let item: OverdueItem
+    let typed: HubTodoTyped?
 
     var body: some View {
         if item.kind != .cardDue {
-            HubTodoDetailPage(item: item)
+            HubTodoDetailPage(item: item, typed: typed)
         } else if item.sourceID.hasPrefix(TodoList.typedCardPrefix) {
             FinanceSnapshotView()
         } else {
@@ -185,8 +222,8 @@ private struct HubTodoDestination: View {
 }
 
 extension View {
-    func overdueSelection(_ selection: Binding<OverdueSelection>) -> some View {
-        modifier(OverdueSelectionSheets(selection: selection))
+    func overdueSelection(_ selection: Binding<OverdueSelection>, typed: HubTodoTyped? = nil) -> some View {
+        modifier(OverdueSelectionSheets(selection: selection, typed: typed))
     }
 }
 
@@ -194,6 +231,8 @@ extension View {
 struct HubDoneTick {
     let title: String
     let area: HubTheme.Area
+    /// The to-do that was ticked, where a list can put it back by another way than this Undo.
+    var item: String?
     let undo: @MainActor () -> Void
 }
 
@@ -260,6 +299,8 @@ struct HubTodoListView: View {
     let section: HubSection?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var typed = HubTodoTyped()
     @State private var opened = OverdueSelection()
     @State private var done: HubDoneTick?
     @State private var choice = HubTodoChoice()
@@ -296,9 +337,16 @@ struct HubTodoListView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: fits) { follow() }
         .onChange(of: presenting) { follow() }
+        .onChange(of: scenePhase) { follow() }
+        // A row ticked here and put back another way ("Back to planned") has nothing left to undo.
+        .onChange(of: items.map(\.id)) { before, now in
+            if let id = done?.item, !before.contains(id), now.contains(id) { done = nil }
+        }
         .onChange(of: first?.id) { choice.open(first: first) }
         .onChange(of: split) { was, now in
-            if was && !now, let item = choice.pushedWhenNarrowed { opened.todo = item }
+            if was && !now, let item = choice.pushedWhenNarrowed(from: items, typedInto: Set(typed.days.keys)) {
+                opened.todo = item
+            }
         }
         .onAppear {
             away = false
@@ -306,11 +354,13 @@ struct HubTodoListView: View {
             choice.open(first: first)
         }
         .onDisappear { away = true }
-        .overdueSelection($opened)
+        .overdueSelection($opened, typed: typed)
     }
 
+    /// Not while in the background, where iPadOS may lay the scene out the other way round to draw
+    /// its snapshot.
     private func follow() {
-        if !away && !presenting { wide = fits }
+        if !away && !presenting && scenePhase == .active { wide = fits }
     }
 
     private var title: String { section.map { "\($0.area.title) to do" } ?? "To do" }
@@ -351,7 +401,7 @@ struct HubTodoListView: View {
             .accessibilitySortPriority(2)
             .accessibilityIdentifier("todoList.column")
             if let shown = choice.shown(in: items) {
-                HubTodoDetail(item: shown.item, inColumn: true, listed: shown.listed, presenting: $presenting)
+                HubTodoDetail(item: shown.item, inColumn: true, listed: shown.listed, presenting: $presenting, typed: typed)
                     // Without it the day typed for one payment carried over to the next item.
                     .id(shown.item.id)
                     .accessibilityElement(children: .contain)
@@ -369,12 +419,14 @@ struct HubTodoListView: View {
     }
 
     private func areas(_ groups: [AreaItems], today: String, split: Bool) -> some View {
-        ForEach(groups, id: \.area) { group in
+        // Only a row the column is really showing: next month's bill has the id of the one just paid.
+        let selected = split ? choice.shown(in: groups.flatMap(\.items)).flatMap { $0.listed ? $0.item.id : nil } : nil
+        return ForEach(groups, id: \.area) { group in
             HubPageSection(group.area.area.title) {
                 HubRowGroup {
                     HubTodoRows(items: group.items, today: today, identifierPrefix: "todoList", selection: $opened,
                                 done: done?.area == group.area.area ? $done : ticking,
-                                selectedID: split ? choice.item?.id : nil,
+                                selectedID: selected,
                                 onOpen: { item in
                                     choice.pick(item, inSplit: split)
                                     if !split { opened.todo = item }

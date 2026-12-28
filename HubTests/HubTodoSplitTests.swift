@@ -23,12 +23,15 @@ import HubCore
     func testOnlyAHandPickedItemIsPushedWhenThePageNarrows() {
         var choice = HubTodoChoice()
         choice.open(first: interest)
-        XCTAssertNil(choice.pushedWhenNarrowed, "the page chose it, not the person")
+        XCTAssertNil(choice.pushedWhenNarrowed(from: [interest, draw]), "the page chose it, not the person")
+        XCTAssertEqual(choice.pushedWhenNarrowed(from: [interest, draw], typedInto: [interest.id]), interest,
+                       "a day was typed on it")
         choice.pick(draw, inSplit: true)
-        XCTAssertEqual(choice.pushedWhenNarrowed, draw)
+        XCTAssertEqual(choice.pushedWhenNarrowed(from: [interest, draw]), draw)
+        XCTAssertNil(choice.pushedWhenNarrowed(from: [interest]), "a finished item is not opened again")
         // A tap on the narrow list already pushes; the split only shows it selected afterwards.
         choice.pick(interest, inSplit: false)
-        XCTAssertNil(choice.pushedWhenNarrowed)
+        XCTAssertNil(choice.pushedWhenNarrowed(from: [interest, draw]))
         XCTAssertEqual(choice.shown(in: [interest, draw])?.item, interest)
     }
 
@@ -51,6 +54,22 @@ import HubCore
         XCTAssertEqual(choice.shown(in: [next])?.listed, false)
         XCTAssertEqual(choice.shown(in: [next])?.item, bill)
         XCTAssertEqual(choice.shown(in: [moved])?.listed, true)
+    }
+
+    /// A date moved past the two months takes a line off the list without paying it.
+    func testAnUnlistedLineIsDrawnWithItsRecordsDate() {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("todo-split-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let store = PlanStore(directory: folder, policy: .blank)
+        var finance = FinanceWorkspace()
+        finance.roadmap = FinanceRoadmap(events: [
+            RoadmapEvent(id: "a", date: "2027-06-15", title: "Premium", direction: .outflow, amount: 25),
+        ])
+        store.data.financeWorkspace = finance
+        let old = OverdueItem(kind: .roadmap, sourceID: "a", title: "Premium", date: "2026-12-15", amount: 10)
+        let now = HubTodo.current(old, store: store, today: "2026-12-28")
+        XCTAssertEqual(now.date, "2027-06-15")
+        XCTAssertEqual(now.amount, 25)
     }
 
     func testASkippedEventSaysSkippedAndADoneOneDone() throws {
