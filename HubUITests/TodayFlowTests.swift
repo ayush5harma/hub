@@ -84,6 +84,7 @@ final class TodayFlowTests: XCTestCase {
     /// land; it must not record the next item. On a narrow page the first tap leaves it.
     @MainActor func testPayingTwiceRecordsOnePayment() {
         let app = launch()
+        if XCUIApplication.isPad { XCUIDevice.shared.orientation = .landscapeLeft }
         openList(app)
         let interest = listRows(app).matching(NSPredicate(format: "label BEGINSWITH 'Loan interest'")).firstMatch
         XCTAssertTrue(app.reveal(interest))
@@ -92,7 +93,15 @@ final class TodayFlowTests: XCTestCase {
         let act = app.buttons["todo.detail.act"]
         XCTAssertTrue(act.waitForExistence(timeout: 10))
         XCTAssertEqual(act.label, "I paid it")
+        let spot = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: act.frame.midX, dy: act.frame.midY))
         act.doubleTap()
+        if XCUIApplication.isPad {
+            // A later tap where the button was: nothing else may have moved under it.
+            sleep(2)
+            XCTAssertTrue(app.staticTexts["todo.detail.closed"].exists, "the column is not the closed item")
+            spot.tap()
+        }
         XCTAssertTrue(interest.waitForNonExistence(timeout: 10), "the interest is still listed")
         XCTAssertEqual(listRows(app).count, before - 1, "one payment, so one row fewer")
     }
