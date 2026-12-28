@@ -13,7 +13,8 @@ final class HubPageColumnsTests: XCTestCase {
     }
 
     func testLandscapeAndTheThirteenInchPortraitTakeTwoColumns() {
-        for width: CGFloat in [929, 1032, 1094, 1210, 1376] {
+        // 970 and 1408 pt: the owner's 11-inch iPad as it draws, portrait and landscape (28 Dec 2026).
+        for width: CGFloat in [929, 970, 1032, 1094, 1210, 1376, 1408] {
             XCTAssertTrue(HubPageColumnsLayout.isWide(width), "\(width) pt")
         }
     }
@@ -22,6 +23,17 @@ final class HubPageColumnsTests: XCTestCase {
         let width = HubPageColumnsLayout.minimumWidth
         let column = (width - 2 * HubTheme.Space.margin - HubPageColumnsLayout.columnGap) / 2
         XCTAssertGreaterThanOrEqual(column, 440 - 2 * HubTheme.Space.margin)
+    }
+
+    func testARunOfGroupsIsSplitWhereTheTallerColumnIsShortest() {
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([]), 0)
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([7]), 1)
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([3, 3]), 1)
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([2, 2, 2, 2]), 2)
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([10, 2, 2, 2]), 1)
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([1, 1, 10]), 2)
+        // Twenty years of a schedule after its summary: about half on each side.
+        XCTAssertEqual(HubPageColumnsLayout.leftCount([10] + Array(repeating: 13, count: 20)), 11)
     }
 
     func testBrowseGridKeepsTwoColumnsWithinTheReadingColumn() {

@@ -17,6 +17,7 @@ struct HubPageColumns<Header: View, Primary: View, Secondary: View>: View {
     private let primary: Primary
     private let secondary: Secondary
     private let split: Bool
+    private var onlyOnPad = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -35,10 +36,20 @@ struct HubPageColumns<Header: View, Primary: View, Secondary: View>: View {
         split = false
     }
 
+    /// For a page that was one column until iPad got two (28 Dec 2026): an iPhone keeps that one
+    /// view at every size, so turning a large one to landscape does not rebuild the page and lose
+    /// what was open in it.
+    func columnsOnPadOnly() -> Self {
+        var copy = self
+        copy.onlyOnPad = true
+        return copy
+    }
+
     /// At accessibility sizes a 580 pt column holds a handful of words a line, so the page stays
     /// one column there, as Health's does.
     private var mayWiden: Bool {
-        sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+        let regular = onlyOnPad ? HubIPad.isWide(sizeClass) : sizeClass == .regular
+        return regular && !dynamicTypeSize.isAccessibilitySize
     }
 
     var body: some View {
@@ -81,7 +92,8 @@ struct HubWidePageColumn<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        HubPageColumns(wide: content)
+        // Search's tiles are its one use, and were a plain column on the iPhone before.
+        HubPageColumns(wide: content).columnsOnPadOnly()
     }
 }
 
@@ -113,6 +125,23 @@ struct HubPageColumnsLayout: Layout {
         width >= minimumWidth
     }
 
+    /// For a page that is a run of like groups (months, years, areas): how many lead the left
+    /// column. It is the split, in reading order, whose taller column is shortest, so the right
+    /// column only ever continues the left one and one column at compact width reads as before.
+    /// `weights` are each group's rough height: its rows, plus one for its heading.
+    static func leftCount(_ weights: [Int]) -> Int {
+        guard weights.count > 1 else { return weights.count }
+        let total = weights.reduce(0, +)
+        var left = 0
+        var best = (count: weights.count, height: total)
+        for (index, weight) in weights.enumerated().dropLast() {
+            left += weight
+            let height = max(left, total - left)
+            if height < best.height { best = (index + 1, height) }
+        }
+        return best.count
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Self.minimumWidth
         return CGSize(width: width, height: arrange(width: width, subviews: subviews).height)
@@ -123,8 +152,11 @@ struct HubPageColumnsLayout: Layout {
         // changes the column's height without changing these three subviews.
         let frames = arrange(width: bounds.width, subviews: subviews).frames
         for (subview, frame) in zip(subviews, frames) {
+            // No height: each column takes its own, as it was measured. Given the measured height, a
+            // column shared it out among its rows, and a row with only a minimum height took the
+            // share and drew over the next one (Home loan and Job switch, 28 Dec 2026).
             subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
+                          proposal: ProposedViewSize(width: frame.width, height: nil))
         }
     }
 
@@ -132,36 +164,43 @@ struct HubPageColumnsLayout: Layout {
         let margin = HubTheme.Space.margin
         let gap = HubTheme.Space.cardGap
         let wide = Self.isWide(width)
-        let content = max(min(width - 2 * margin, wide ? Self.maximumWidth : HubTheme.readableWidth), 0)
-        let left = (width - content) / 2
+        var content = max(min(width - 2 * margin, wide ? Self.maximumWidth : HubTheme.readableWidth), 0)
 
         func size(_ subview: LayoutSubview, _ width: CGFloat) -> CGSize {
             subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
         }
 
-        guard wide && split && subviews.count == 3 else {
-            // One column: the stacks follow each other with the card gap between those that show
-            // anything, as one VStack of all their cards would space them.
-            var frames: [CGRect] = []
-            var y: CGFloat = 0
-            for subview in subviews {
-                let measured = size(subview, content)
-                if measured.height > 0 && y > 0 { y += gap }
-                frames.append(CGRect(x: left, y: y, width: content, height: measured.height))
-                y += measured.height
+        if wide && split && subviews.count == 3 {
+            let column = max((content - Self.columnGap) / 2, 0)
+            let primary = size(subviews[1], column)
+            let secondary = size(subviews[2], column)
+            if primary.height > 0 && secondary.height > 0 {
+                let left = (width - content) / 2
+                let header = size(subviews[0], content)
+                let top = header.height > 0 ? header.height + gap : 0
+                let frames = [
+                    CGRect(x: left, y: 0, width: content, height: header.height),
+                    CGRect(x: left, y: top, width: column, height: primary.height),
+                    CGRect(x: left + column + Self.columnGap, y: top, width: column, height: secondary.height),
+                ]
+                return (frames, top + max(primary.height, secondary.height))
             }
-            return (frames, y)
+            // Nothing for one side (a list with one group, a part that is not there yet): half a
+            // page left blank reads worse than the reading column.
+            content = min(content, HubTheme.readableWidth)
         }
-        let header = size(subviews[0], content)
-        let top = header.height > 0 ? header.height + gap : 0
-        let column = max((content - Self.columnGap) / 2, 0)
-        let primary = size(subviews[1], column)
-        let secondary = size(subviews[2], column)
-        let frames = [
-            CGRect(x: left, y: 0, width: content, height: header.height),
-            CGRect(x: left, y: top, width: column, height: primary.height),
-            CGRect(x: left + column + Self.columnGap, y: top, width: column, height: secondary.height),
-        ]
-        return (frames, top + max(primary.height, secondary.height))
+
+        // One column: the stacks follow each other with the card gap between those that show
+        // anything, as one VStack of all their cards would space them.
+        let left = (width - content) / 2
+        var frames: [CGRect] = []
+        var y: CGFloat = 0
+        for subview in subviews {
+            let measured = size(subview, content)
+            if measured.height > 0 && y > 0 { y += gap }
+            frames.append(CGRect(x: left, y: y, width: content, height: measured.height))
+            y += measured.height
+        }
+        return (frames, y)
     }
 }
