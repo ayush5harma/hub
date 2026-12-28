@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub guide: every tool and how to use it</title>
+<meta name="description" content="What each part of Hub does, how to use it step by step, what it needs from you and what leaves your phone. Current for Hub 3.5.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hub guide: every tool and how to use it">
+<meta property="og:description" content="What each part of Hub does, how to use it step by step, what it needs from you and what leaves your phone. Current for Hub 3.5.">
+<meta property="og:image" content="icon.png">
+<meta property="og:image:alt" content="The Hub app icon">
+<link rel="icon" href="icon.png">
+<style>
+  /* No script, font or file from another site: the page works from file:// and under /hub/. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f2f2f7; --card: #ffffff; --ink: #1c1c1e; --muted: #55555c; --line: #d6d6dc; --code: #ececf1;
+    --blue: #0058b8; --green: #1b6e31; --orange: #9a4a00; --purple: #7335ac; --red: #b4232b; --teal: #00666f;
+    --accent: var(--blue);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #000000; --card: #1c1c1e; --ink: #f2f2f7; --muted: #aeaeb4; --line: #38383a; --code: #2c2c2e;
+      --blue: #6cb4ff; --green: #5fd67a; --orange: #ffab4d; --purple: #cf9ff8; --red: #ff918d; --teal: #5fd0da;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; padding: 0 16px 64px; background: var(--bg); color: var(--ink);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+    overflow-wrap: break-word;
+  }
+  .page { max-width: 58rem; margin: 0 auto; }
+  h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: clamp(2.5rem, 10vw, 3.75rem); margin: .25rem 0 .5rem; letter-spacing: -.02em; }
+  h2 { font-size: clamp(1.6rem, 5vw, 2rem); margin: 0 0 .75rem; color: var(--accent); }
+  h3 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
+  h3:first-child { margin-top: 0; }
+  p, ul, ol, dl { margin: 0 0 .9rem; }
+  p, li, dd { max-width: 68ch; }
+  ul, ol { padding-left: 1.3rem; }
+  li { margin-bottom: .35rem; }
+  a { color: var(--blue); text-underline-offset: 3px; }
+  a:focus-visible, main:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+  .skip { position: absolute; left: -999rem; }
+  .skip:focus { left: 16px; top: 12px; z-index: 2; background: var(--card); padding: .6rem 1rem; }
+
+  header { padding: 40px 0 8px; }
+  header img { display: block; width: 88px; height: 88px; border-radius: 20px; }
+  .lead { font-size: clamp(1.2rem, 4vw, 1.45rem); line-height: 1.4; max-width: 36ch; }
+  .note { color: var(--muted); font-size: .95rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 1.25rem 0; padding: 0; list-style: none; }
+  .actions li { margin: 0; }
+  .button {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.3rem; border-radius: 22px;
+    border: 2px solid var(--blue); text-decoration: none; font-weight: 600;
+  }
+  .button.primary { background: var(--blue); color: var(--bg); }
+
+  nav { margin: 1rem 0 0; }
+  nav ol { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+  nav li { margin: 0; }
+  nav a {
+    display: inline-flex; align-items: center; min-height: 40px; padding: 0 .9rem; border-radius: 20px;
+    background: var(--card); text-decoration: none; font-size: .95rem;
+  }
+
+  section { padding-top: 48px; scroll-margin-top: 12px; }
+  .card { background: var(--card); border-radius: 20px; padding: 20px; margin-bottom: 14px; min-width: 0; }
+  .card > :last-child { margin-bottom: 0; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); margin-bottom: 14px; }
+  .grid > .card { margin: 0; }
+
+  .shots { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 14px; }
+  @media (min-width: 46rem) { .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  figure { margin: 0; background: var(--card); border-radius: 20px; padding: 10px; min-width: 0; }
+  figure a { display: block; border-radius: 14px; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); }
+  figcaption { padding: 10px 4px 2px; font-size: .9rem; line-height: 1.4; color: var(--muted); }
+  figcaption strong { display: block; color: var(--ink); font-size: 1rem; }
+
+  code { font: .9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code); padding: .1em .35em; border-radius: 6px; overflow-wrap: anywhere; }
+  pre { background: var(--code); border-radius: 12px; padding: 14px; margin: 0 0 .9rem; font-size: .85rem; line-height: 1.5; }
+  /* Wrapped, not scrolled: at 360px a scrolling block hid half of each command. A copy keeps the line. */
+  pre code { background: none; padding: 0; font-size: 1em; white-space: pre-wrap; }
+
+  dt { font-weight: 600; font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-top: .7rem; }
+  dd { margin: 0; }
+  .state { display: inline-block; font-size: .85rem; font-weight: 600; border: 1px solid var(--muted); border-radius: 12px; padding: 0 .6rem; margin-bottom: .4rem; }
+
+  footer { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 20px; color: var(--muted); font-size: .9rem; }
+
+  /* Long steps fold away, so a reader finds a tool before reading how it works. */
+  details { background: var(--card); border-radius: 16px; margin-bottom: 10px; min-width: 0; }
+  summary { cursor: pointer; padding: 14px 20px; font-weight: 600; min-height: 44px; }
+  summary:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 16px; }
+  details > :not(summary) { margin-left: 20px; margin-right: 20px; }
+  details > :last-child { padding-bottom: 14px; margin-bottom: 0; }
+  h4 { font-size: 1rem; margin: 1rem 0 .4rem; }
+  /* A two-column list, not a table: at 360px a table's second column was a few letters wide. */
+  .pairs div { border-top: 1px solid var(--line); padding: .5rem 0; }
+  .pairs dt { margin-top: 0; text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--ink); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="page">
+
+<header>
+  <p><a href="index.html">Back to the Hub page</a></p>
+  <h1>Hub guide</h1>
+  <p class="lead">Every tool in Hub: what it does, how to use it, what it needs from you and what leaves your phone.</p>
+  <p class="note">For Hub 3.5. Examples and screenshots use invented data. Inside the app, <strong>Search &gt; How to use Hub</strong> has a shorter version of the same help, and each page has <strong>How to use this page</strong>.</p>
+</header>
+
+<nav aria-label="Contents">
+  <ol>
+    <li><a href="#basics">The basics</a></li>
+    <li><a href="#assist">Asking and updating</a></li>
+    <li><a href="#finance">Finance</a></li>
+    <li><a href="#home">Home</a></li>
+    <li><a href="#health">Health</a></li>
+    <li><a href="#data">Your data</a></li>
+    <li><a href="#connections">Sheet and server</a></li>
+  </ol>
+</nav>
+
+<nav aria-label="Every tool">
+  <ol>
+    <li><a href="#todo">To-do list</a></li>
+    <li><a href="#search">Tabs, search, settings</a></li>
+    <li><a href="#papers">Add a paper</a></li>
+    <li><a href="#ask">Ask Hub</a></li>
+    <li><a href="#update">Update with AI</a></li>
+    <li><a href="#siri">Siri and links</a></li>
+    <li><a href="#ipad">iPad and widget</a></li>
+    <li><a href="#roadmap">Money roadmap</a></li>
+    <li><a href="#balance">Bank balance</a></li>
+    <li><a href="#loan">Home loan</a></li>
+    <li><a href="#cards">Cards</a></li>
+    <li><a href="#investments">Investments</a></li>
+    <li><a href="#tax">Tax</a></li>
+    <li><a href="#held">Held for others</a></li>
+    <li><a href="#jobs">Job switch</a></li>
+    <li><a href="#resume">Résumé</a></li>
+    <li><a href="#status">House status</a></li>
+    <li><a href="#ownership">Documents</a></li>
+    <li><a href="#draws">Loan and draws</a></li>
+    <li><a href="#construction">Construction</a></li>
+    <li><a href="#checks">Land-record checks</a></li>
+    <li><a href="#handover">Handover</a></li>
+    <li><a href="#movein">Move-in</a></li>
+    <li><a href="#walkthrough">Walkthrough</a></li>
+    <li><a href="#history">Purchase record</a></li>
+    <li><a href="#sprint">Health sprint</a></li>
+    <li><a href="#backup">Backup</a></li>
+    <li><a href="#profile">Profile import</a></li>
+    <li><a href="#updates">Updates</a></li>
+    <li><a href="#sheet">Shared sheet</a></li>
+    <li><a href="#snapshot">Snapshot tab</a></li>
+    <li><a href="#server">Hub server</a></li>
+  </ol>
+</nav>
+
+<main id="main" tabindex="-1">
+
+<section id="basics" aria-labelledby="basics-h" style="--accent: var(--blue)">
+  <h2 id="basics-h">The basics</h2>
+
+  <div class="card" id="todo">
+    <h3>Today and the one to-do list</h3>
+    <p>There is one list of to-dos, and every screen that lists or counts them uses it. <strong>Today</strong> shows what is overdue, then what is due today and in the next week, from every area you have switched on.</p>
+    <ul>
+      <li>Tap a circle to mark something done. <strong>Undo</strong> appears under the list. A loan draw asks for the day it was released.</li>
+      <li>Tap a row to open one page that says what it is, why and how.</li>
+      <li><strong>Your areas</strong> says how each area stands and opens its tab. On an empty plan, up to three "Set up" rows show what to add next; you can put them away.</li>
+    </ul>
+    <details>
+      <summary>Where rows come from</summary>
+      <p>Some rows you write yourself. Others Hub works out from your records, so you do not type them twice:</p>
+      <ul>
+        <li>loan draws, a month's unpaid loan interest, and the monthly loan rate check</li>
+        <li>open house questions, the construction target date, house to-dos and repairs</li>
+        <li>money roadmap lines that need an action, and payments that are due</li>
+        <li>advance tax, card bills, money you must return to someone, the next step on a job</li>
+        <li>health checkpoints</li>
+        <li>two chores with no date: holdings to sort and old values to update</li>
+      </ul>
+      <p>A row with no date is never shown as late, and an amount nobody entered is not shown as zero.</p>
+    </details>
+    <details>
+      <summary>When your money plan already has the payment (<code>covers</code>)</summary>
+      <p>Your money roadmap may have its own line for a bill Hub also knows about, on the day you want to pay it. Name the to-do in that line's <code>covers</code> and it is listed once. While the line is open, the derived row is hidden. Once the line is done or skipped, the to-do returns if the record still says money is owed, so record the payment there.</p>
+      <p><code>covers</code> is written in your plan file or a plan update; the app has no screen to edit it. Some matching bills are also folded together without it, such as a card bill with a planned payment of the same amount on the same day.</p>
+      <pre><code>{ "id": "sample-tax-balance", "date": "2027-03-12",
+  "title": "Advance tax: pay the balance",
+  "direction": "outflow", "status": "planned", "action": {},
+  "covers": [ { "kind": "tax", "sourceID": "2026-27" } ] }</code></pre>
+      <p>The kinds you can name are listed in the <a href="https://github.com/ayush5harma/hub/blob/main/template/profile/README.md">profile folder guide</a>.</p>
+    </details>
+  </div>
+
+  <div class="card" id="search">
+    <h3>Tabs, search, settings and the tour</h3>
+    <ul>
+      <li><strong>Home</strong>, <strong>Finance</strong> and <strong>Health</strong> each open an overview with every page of that area on it.</li>
+      <li><strong>Search</strong> finds pages, to-dos, money plan rows, cards, holdings and help topics. Try a word you would use, such as EMI or statement.</li>
+      <li><strong>Settings</strong> is the round avatar at the top right of Today: your name for the avatar, Areas, connections, the guide, the tour, backup, updates and the app version.</li>
+      <li><strong>Areas</strong> switches off Home, Finance or Health, or a part of Finance (home loan, cards, investments, tax, held for others, job switch). A part you switch off leaves the tabs, Today, Search and the widget. Nothing in it is deleted.</li>
+      <li><strong>Take the Tour</strong>, under Help, walks through Hub on your own plan. It only moves between pages and changes nothing.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="papers">
+    <h3>Add a paper: which files Hub reads</h3>
+    <p>Tap <strong>Add a paper</strong> on Search or in the <strong>Update</strong> menu at the top of an area. Hub reads the file on the phone and saves nothing until you confirm. A file it does not recognise is refused. A protected card statement or tax paper asks for its password.</p>
+    <dl class="pairs">
+      <div><dt>Credit card statement</dt><dd>PDF. Needs your own hub server to read the rows. See <a href="#cards">Cards</a>.</dd></div>
+      <div><dt>Bank statement, for money held for others</dt><dd>Excel (.xlsx), an IDFC FIRST savings statement. See <a href="#held">Held for others</a>.</dd></div>
+      <div><dt>Bank statement, for tax</dt><dd>Excel (.xlsx) from SBI, IDFC FIRST or IndusInd.</dd></div>
+      <div><dt>Home loan account statement</dt><dd>Excel (.xlsx) in one Indian lender's layout. You need a loan recorded first.</dd></div>
+      <div><dt>Payslip</dt><dd>PDF, one payslip layout.</dd></div>
+      <div><dt>Employer's tax statement</dt><dd>PDF.</dd></div>
+      <div><dt>Annual Information Statement</dt><dd>PDF.</dd></div>
+      <div><dt>Capital gains reports</dt><dd>Excel (.xlsx) from Groww, or the INDmoney tax report.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="assist" aria-labelledby="assist-h" style="--accent: var(--purple)">
+  <h2 id="assist-h">Asking and updating</h2>
+
+  <div class="card" id="ask">
+    <h3>Ask Hub</h3>
+    <p>Ask about your house, money or health plan. Open it with the speech bubbles at the top right of Today, an area overview or Move-in shopping; it answers about that section.</p>
+    <ol>
+      <li>Tap a question under <strong>Try asking</strong>, or type one.</li>
+      <li>Tap <strong>Send</strong>. The answer names who answered.</li>
+      <li>If you asked for a change, it appears under <strong>Suggested changes</strong> as a card: what it acts on, what it is now and what it will become. Tap <strong>Apply</strong> or <strong>Skip</strong>. Nothing changes until you tap Apply.</li>
+    </ol>
+    <p><strong>Who answers:</strong> your own hub server when it is connected and reachable. Otherwise Apple's on-device model, on an iPhone that has it; it answers from your plan only and cannot check prices or pages. The published build does not use Apple's cloud model.</p>
+    <p><strong>What leaves the phone:</strong> with a hub, your question and a short summary of that section go to your server and from it to Anthropic. With no hub, nothing leaves.</p>
+    <details>
+      <summary>What it can change, and what a summary holds</summary>
+      <ul>
+        <li>Reminders: create one, or move, complete or add a note to one Hub links to.</li>
+        <li>Calendar: create an event, or move one Hub links to. Events go to your iCloud calendar named Calendar, never to Family.</li>
+        <li>Hub's to-dos: add, change the date or complete. Move-in shopping: add an item.</li>
+        <li>Loan: mark a month's interest paid. This records a payment; it does not make one.</li>
+      </ul>
+      <p>A summary can hold dates, to-dos, the note text of linked Reminders, money plan items with amounts, the loan's lender and amounts, money held for others, card dues, the health plan, shopping and walkthrough notes, and the last answer of a land-record check, including the owner share the portal showed. Account and card numbers in it are cut to their last four digits.</p>
+    </details>
+  </div>
+
+  <div class="card" id="update">
+    <h3>Update with AI</h3>
+    <span class="state">Needs your hub</span>
+    <p>On Finance, Money roadmap, Investments and Home loan. Paste a bank message or a line from your broker app, or type what changed.</p>
+    <ol>
+      <li>Tap <strong>Update with AI</strong> and paste. Only the first 8,000 characters are sent.</li>
+      <li>Your hub proposes changes. Each is shown with every value it would write. A change that would overwrite your bank balance starts unticked.</li>
+      <li>Keep the ones you want and save. You can undo, unless your money records have changed since.</li>
+    </ol>
+    <p><strong>It can:</strong> complete, move, re-price or add roadmap items and set your bank balance; set a holding's value or add a holding; add loan prepayments.</p>
+    <p><strong>What leaves the phone:</strong> the text you paste (account and card numbers cut to their last four digits), your bank balance, holdings with their values, the loan's lender and the money plan items it could change.</p>
+  </div>
+
+  <div class="card" id="siri">
+    <h3>Siri, Shortcuts and links</h3>
+    <p>Say these with Siri, or use them as actions under Hub in the Shortcuts app:</p>
+    <ul>
+      <li>"Ask Hub" or "Ask Hub about Health". By voice it answers only; it suggests no changes.</li>
+      <li>"Open Health in Hub", "Open Which card in Hub".</li>
+      <li>"Add a reminder in Hub", "Add a to-do in Hub", "Add an event in Hub", "Add an item to my move-in list in Hub".</li>
+      <li>"Complete a to-do in Hub", "Move a reminder in Hub".</li>
+      <li>"Update health reminders in Hub", which prepares the checkpoint reminders and asks first.</li>
+    </ul>
+    <p>Shortcuts also has actions to move a Hub to-do or calendar event, add a note to a reminder and mark loan interest paid. Neither Siri nor Shortcuts makes a payment or books an appointment through Hub.</p>
+    <details>
+      <summary>Links that open a screen (<code>hub://</code>)</summary>
+      <p>Use these in Shortcuts, reminders or your plan.</p>
+      <dl class="pairs">
+        <div><dt>Tabs</dt><dd><code>hub://today</code>, <code>hub://home</code>, <code>hub://finance</code>, <code>hub://health</code>, <code>hub://search</code></dd></div>
+        <div><dt>Settings and help</dt><dd><code>hub://settings</code>, <code>hub://guide</code></dd></div>
+        <div><dt>Money</dt><dd><code>hub://roadmap</code>, <code>hub://balances</code>, <code>hub://repayment</code>, <code>hub://offset</code>, <code>hub://tax</code></dd></div>
+        <div><dt>Cards</dt><dd><code>hub://cards</code>, <code>hub://cardImport</code>, <code>hub://whichCard</code>, <code>hub://cardRules</code></dd></div>
+        <div><dt>Health</dt><dd><code>hub://milestones</code>, <code>hub://references</code></dd></div>
+        <div><dt>Other</dt><dd><code>hub://evidence</code>, <code>hub://connections</code>, <code>hub://hubConnection</code></dd></div>
+      </dl>
+    </details>
+  </div>
+
+  <div class="card" id="ipad">
+    <h3>iPad and the Home Screen widget</h3>
+    <p>On iPad the tabs sit in a bar at the top in portrait and in a sidebar in landscape. A wide enough page uses two columns. Each iPad keeps its own copy of your plan; Hub does not sync between devices.</p>
+    <p>The widget, <strong>Hub dashboard</strong>, shows a saved, dated summary of home, finance and health in medium, large and extra-large sizes. It exists only in a build you make yourself with an Apple team. It does not move a day or a balance on by itself. To add it, touch and hold the Home Screen, choose <strong>Edit &gt; Add Widget</strong> and search for Hub.</p>
+  </div>
+</section>
+
+<section id="finance" aria-labelledby="finance-h" style="--accent: var(--blue)">
+  <h2 id="finance-h">Finance</h2>
+  <p>The top of the page shows what is in the bank and the lowest it gets ahead. <strong>Do next</strong> lists what is overdue or due today and the next actions. <strong>Your money</strong> opens each part.</p>
+
+  <div class="card" id="roadmap">
+    <h3>Money roadmap</h3>
+    <p>Dated money in and out, month by month, against an amount you want to keep in the bank.</p>
+    <details>
+      <summary>How to use it</summary>
+      <ol>
+        <li>Set the <strong>Starting balance</strong> and its day. Items on or before that day count as already in it.</li>
+        <li>Set the <strong>Amount to keep in the bank</strong>, or leave it empty for no limit. Hub says when the balance ahead would fall below it.</li>
+        <li>Add items: salary, payments, and things you need to do. A to-do can carry a link (<code>https://</code> or a <code>hub://</code> screen).</li>
+        <li>Under <strong>Cash flow</strong>, tap an item to <strong>Mark done</strong>, <strong>Skip</strong> or move it <strong>Back to planned</strong>.</li>
+        <li><strong>Add alerts to Reminders</strong> shows a preview. Nothing is written until you apply it.</li>
+      </ol>
+      <p>If some amounts are not set, the page says so rather than treating them as zero.</p>
+    </details>
+    <p><strong>Leaves the phone:</strong> nothing, unless you apply alerts to a Reminders list that syncs to an account, or use <a href="#update">Update with AI</a> or <a href="#ask">Ask Hub</a> with a hub.</p>
+  </div>
+
+  <div class="card" id="balance">
+    <h3>Bank balance and lowest ahead</h3>
+    <p>Tap the figure at the top of Finance to change your bank balance. It keeps its own date, and the forecast starts from it. <strong>Lowest ahead</strong> is the lowest point the money roadmap reaches. The balances screen also holds card dues with their dates. These are your dated figures: Hub has no bank connection and makes no payment. Leave an unknown balance or due date blank.</p>
+  </div>
+
+  <div class="card" id="loan">
+    <h3>Home loan: payoff and prepayments</h3>
+    <p>Shows the month you are debt-free on your plan, how that compares with paying the EMI alone, and what to pay this month.</p>
+    <details>
+      <summary>What it needs</summary>
+      <p>The loan sanction, the draw schedule, the interest rate, the EMI and the first EMI date. If one is missing, Hub names it and does not guess. Enter them, or upload the lender's statement (<a href="#papers">one layout</a>).</p>
+    </details>
+    <details>
+      <summary>How to use it</summary>
+      <ul>
+        <li><strong>Add a prepayment</strong> puts it on your money roadmap as planned. Tick it when it is paid.</li>
+        <li><strong>Ways to pay it off</strong> compares your plan, the EMI only, a job switch (pick a month and how much of the raise goes to the loan) and an extra amount you try. If you like a trial, <strong>Add to my plan</strong>.</li>
+        <li><strong>Debt-free goal</strong> is the month you want the loan cleared by. It never changes a plan; Hub can say what extra monthly amount would meet it.</li>
+        <li>Open <strong>Bank's repayment schedule</strong> or <strong>Your plan, month by month</strong> for the tables.</li>
+        <li>The <strong>Offset calculator</strong> (find it in Search) compares the interest saved by parking money against what it could earn elsewhere. Parked money does not reduce the loan.</li>
+      </ul>
+      <p>These are estimates. The lender's statement is what counts.</p>
+    </details>
+  </div>
+
+  <div class="card" id="cards">
+    <h3>Cards and rewards</h3>
+    <p>Cards are listed soonest due first. Add a card by hand with its nickname and last four digits; no hub is needed for that, for due dates or for Which card.</p>
+    <ul>
+      <li>Open a card for its payment date and amount, and record a bill as paid. Nothing is sent to the bank.</li>
+      <li>Rewards are what your rules and imported rows say a card <em>should</em> earn, not a bank balance. Hub shows expected against credited, caps and milestones. An amount or rate that is not known is shown as not known.</li>
+      <li><strong>Which card</strong> names the best two cards for each kind of spend.</li>
+      <li><strong>Dates to Reminders</strong> previews due-date reminders before writing them.</li>
+      <li>Built-in reward rules cover a small list of Indian cards. Other cards work; their rules read as not known.</li>
+    </ul>
+    <details>
+      <summary>Import a card statement (needs your hub)</summary>
+      <ol>
+        <li>Choose the statement PDF. If it is locked, type its password; it is used only on the phone.</li>
+        <li>Hub masks the text: card numbers and long runs of digits down to their last four, PAN and e-mail addresses, and the words you list under Hub connection.</li>
+        <li>Read exactly what will be sent, then tap <strong>Send to the hub</strong>.</li>
+        <li>Check the rows and their categories against the printed total, then <strong>Save</strong> or <strong>Discard</strong>.</li>
+      </ol>
+      <p><strong>Leaves the phone:</strong> the masked text and the card's issuer and product. Anything else printed on the statement goes as printed. The PDF, its password and your full card number are never sent.</p>
+    </details>
+    <details>
+      <summary>Refresh card rules (needs your hub)</summary>
+      <p><strong>Card rules</strong> asks your hub to read each issuer's published terms. Tap <strong>Approve</strong> or <strong>Reject</strong> on each proposed change; <strong>Undo</strong> sets a refreshed card back. Cards with no published source are listed as skipped. The hub is sent the issuers, products and their rules.</p>
+    </details>
+  </div>
+
+  <div class="card" id="investments">
+    <h3>Investments</h3>
+    <p>Holdings grouped by how soon each can become cash: can sell any time, locked or long term, or not sorted yet. A value is what its source said on its date, not what a sale would pay. A value older than 45 days is flagged.</p>
+    <ul>
+      <li>Add or change a holding from <strong>Update</strong> at the top right. Say when it can be sold and what it is for.</li>
+      <li>A selling estimate (what a sale would leave after tax and charges) appears when you have recorded the units, price and date of buying.</li>
+      <li>Broker report files update gains and dividends on the Tax page, not the values here.</li>
+    </ul>
+    <details>
+      <summary>Refresh from INDmoney</summary>
+      <p>Tap the INDmoney refresh, sign in on INDmoney's own page, and review what it reports. Hub reads your holdings once, then removes its own access and keeps no token. Nothing about this goes to a hub server.</p>
+    </details>
+  </div>
+
+  <div class="card" id="tax">
+    <h3>Tax this year, from your own files</h3>
+    <p>What is left to pay or due back for India's tax year 2026-27 under the new regime, and when to pay it. No hub is needed: files are read on the phone.</p>
+    <details>
+      <summary>How to use it</summary>
+      <ol>
+        <li>Start the tax year.</li>
+        <li>Tap <strong>Update</strong> and pick payslips, the employer's tax statement, the Annual Information Statement, bank statements and broker reports (<a href="#papers">file kinds</a>). You can type salary figures instead.</li>
+        <li>Hub shows what would change, file by file. If a bank statement shows money paid to the tax department, it asks what the payment was for. Nothing is saved until you tap <strong>Apply</strong>.</li>
+        <li>Open <strong>How it is worked out</strong> for every figure with its source and date. Tap one to change it, or add one no paper carries. Your change stays when you add more papers.</li>
+        <li>If a change moves your advance tax, Hub offers to update the reminder and shows the change first.</li>
+      </ol>
+    </details>
+    <p><strong>Limits:</strong> much of the estimate has not been checked against a real filing. It is not a tax return; check with a tax professional before filing. From 1 April 2027 Hub keeps your papers and figures but estimates nothing until a table for the new year is added.</p>
+  </div>
+
+  <div class="card" id="held">
+    <h3>Money held for others</h3>
+    <p>Money of someone else that sits in your account, and what you owe them today, with interest.</p>
+    <details>
+      <summary>How to use it</summary>
+      <ol>
+        <li>Add the person, the amount and the day it reached your account. Optionally a day to return it by, which puts it on your to-do list, the account's name and last four digits, and a note.</li>
+        <li>Set the tax rate you pay on the account's interest, and the bank's savings interest slabs. When the bank changes its rates, add a new table from the day they apply.</li>
+        <li>Upload an IDFC FIRST savings statement (Excel) to use the real balances. Only the dated balances and interest credits are kept, not payees or the full account number.</li>
+        <li>Record what you pay back. A payment settles their interest first, then the amount held.</li>
+      </ol>
+      <p>Without a statement the working assumes the account held only their money. The figure is marked as an estimate when it is one.</p>
+    </details>
+    <p><strong>Leaves the phone:</strong> nothing by itself. Amounts and names are included if you use Ask Hub with a hub or switch on <a href="#snapshot">headline figures</a>.</p>
+  </div>
+
+  <div class="card" id="jobs">
+    <h3>Job switch</h3>
+    <p>Your current pay, the roles you are chasing and where each stands: new, shortlisted, applied, interviewing, offer, rejected or skipped. Tracking works on the phone alone. Hub applies for nothing and contacts nobody.</p>
+    <details>
+      <summary>Add roles: search, paste or type</summary>
+      <ul>
+        <li><strong>Search through your hub:</strong> keep job titles, skills, lowest pay, work mode, cities and companies to leave out. The hub searches when you tap, and by itself when you open Job switch, at most once in twelve hours. It is not sent your current pay or employer.</li>
+        <li><strong>Paste a recruiter message or listing:</strong> your hub reads it (up to 20,000 characters). Nothing is added until you tap Add.</li>
+        <li><strong>Without a hub:</strong> copy or share the search brief to an assistant of your choice, then paste back its answer. Hub reads lines in this exact shape and refuses a line with a part missing:
+<pre><code>LEAD | company | role | pay | remote or hybrid or office | location | link | where found | one-line note</code></pre></li>
+        <li><strong>By hand:</strong> add a role, then update its status, note and next date. A next date shows on your to-do list.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Fit rating (needs your hub and your résumé)</summary>
+      <p>Tap a button that says <strong>Send my résumé</strong> to rate open jobs as Strong, Good, Stretch or Weak, with what matches and what is missing. Each rating says whether it was made from the posting's page, from text you saved with the job, or from the title only.</p>
+      <p><strong>Leaves the phone:</strong> your whole résumé, your search profile's titles, lowest pay, work mode and cities, and each job's company, role, pay, place, link and note. Only when you tap. Opening Job switch sends no résumé.</p>
+    </details>
+    <details>
+      <summary>Check an offer</summary>
+      <p>Enter the offer's fixed pay, employer PF and NPS, your PF and any joining bonus. Hub estimates taxable salary, income tax, monthly in hand and the change from today, under the 2026-27 new regime, on this salary alone. Nothing is saved.</p>
+    </details>
+  </div>
+
+  <div class="card" id="resume">
+    <h3>Résumé and PDF</h3>
+    <p>Keep your résumé as a PDF and its LaTeX source. Preview it, share either file, and see a check, made on the phone, of whether its text reads cleanly for job sites.</p>
+    <details>
+      <summary>Bring it in, update it, rebuild it</summary>
+      <ul>
+        <li>Bring in both files from the menu at the top. A <code>.tex</code> file on its own is sent to your hub, which builds the PDF if it can.</li>
+        <li>To update: say what to change, or pick a job to tailor it for, and tap Send. Hub shows the differences and the new page before you keep it. A facts file in your profile says what a rewrite may and must not claim.</li>
+        <li>Earlier versions stay, and you can restore one.</li>
+        <li><strong>PDF builds are off by default on a hub server.</strong> Then a rewrite still returns the LaTeX, but no new page preview, and <strong>Rebuild PDF</strong> is not offered. Build the PDF on your computer and bring in both files.</li>
+      </ul>
+      <p><strong>Leaves the phone:</strong> your whole résumé, with your instruction and facts list, only when you send it or rebuild.</p>
+    </details>
+  </div>
+</section>
+
+<section id="home" aria-labelledby="home-h" style="--accent: var(--teal)">
+  <h2 id="home-h">Home</h2>
+  <p>Home follows one house from booking to move-in. To start, give it a name and say which step you are at; earlier steps count as done and you add their dates when you have them. The top card shows the step under way, days to possession and every step.</p>
+
+  <div class="card" id="status">
+    <h3>House status</h3>
+    <p>Phases from purchase to repayment, key dates and open questions. Tap a question's circle once it is answered. A tick is your own record; it changes no document or figure.</p>
+  </div>
+
+  <div class="card" id="ownership">
+    <h3>Ownership and documents</h3>
+    <p>Property facts, your papers and the mutation to-dos. Each fact says what it rests on: <strong>Document verified</strong> (you read it on the registered paper), <strong>Reported</strong> (someone said it) or <strong>Pending</strong>.</p>
+    <ul>
+      <li>Add a paper and, if you have one, attach a PDF copy. Hub keeps its own copy, so it opens here and is in your backup. Deleting the document does not touch your original.</li>
+      <li>A paper with no copy is listed with where the original is kept.</li>
+      <li><strong>Mutation</strong> lists to-dos checked on government portals, each Done or In progress. See <a href="#checks">checks</a>.</li>
+      <li>The app has no screen to edit the ownership facts or open questions themselves; they come from your plan file.</li>
+    </ul>
+  </div>
+
+  <div class="card" id="draws">
+    <h3>Loan, draws, interest and rate checks</h3>
+    <ul>
+      <li>Each release of the loan is drawn, planned or not confirmed. Tap <strong>Mark as Drawn</strong> once the bank's message or statement shows it. Only those count as drawn.</li>
+      <li>Under <strong>Loan account</strong>, add each month's interest when the statement shows it and mark it paid when you pay it, or upload the lender's <code>.xlsx</code> statement and review what it changes.</li>
+      <li>Monthly interest shows the bank's schedule figure first and Hub's estimate on the drawn amount under it.</li>
+    </ul>
+    <details>
+      <summary>Check the rate once a month</summary>
+      <p>Tap <strong>Check the rate</strong>. A connected hub reads the central bank and lender pages your plan lists and reports what it found, or use <strong>Enter it yourself</strong>. A change is recorded from its date. The EMI stays as sanctioned, so a higher rate lengthens the loan and a lower one shortens it. When a check is due it appears under To do.</p>
+      <p><strong>Leaves the phone:</strong> your lender's name, the benchmark and the pages to read. This also happens by itself, at most once a day, when a check is due and you open the loan page.</p>
+    </details>
+  </div>
+
+  <div class="card" id="construction">
+    <h3>Construction and payments</h3>
+    <p>Each stage with its amount, condition and status, and each payment. Tap a stage's status as the site moves on; tap a payment to edit it. <strong>Paid</strong> adds up only payments marked paid; planned ones are drawn lighter. A target date shows on your to-do list while stages are open.</p>
+  </div>
+
+  <div class="card" id="checks">
+    <h3>To-dos, mutation and land-record checks</h3>
+    <p>Home to-dos are listed by due date; done ones fold away. A to-do can carry a website with a note to copy into its search box.</p>
+    <p>A to-do can also check a public record. This is a regional feature for <strong>Madhya Pradesh, India</strong>:</p>
+    <ul>
+      <li><strong>Land records (MP Bhulekh):</strong> who is recorded as owner of your survey number, and whether your name is on it yet. Hub reads the portal's code on the phone; if it cannot, you type it.</li>
+      <li><strong>Revenue case status (RCMS):</strong> where an application stands, by its number.</li>
+    </ul>
+    <details>
+      <summary>How it behaves and what is kept</summary>
+      <p>Open the to-do and look under <strong>Live status</strong>. Hub looks again when you open it if the last answer is a day old, or tap <strong>Check now</strong>. It says when the record changed since the last check. Other owners' names show for that visit only and are not saved; your own share is.</p>
+      <p><strong>Leaves the phone:</strong> the district, village and survey numbers, or the case reference, to the portal.</p>
+      <p>Checks are set up in your plan file; see <a href="https://github.com/ayush5harma/hub/blob/main/docs/PLAN-FORMAT.md">PLAN-FORMAT.md</a>.</p>
+    </details>
+  </div>
+
+  <div class="card" id="handover">
+    <h3>Handover</h3>
+    <p>Possession to-dos, repairs and furniture. Tap <strong>Add</strong> under Repairs to record a fault, with photos kept on the device. A repair stays open until you mark it reinspected and accepted. Tap a furniture item to mark it confirmed or still to confirm.</p>
+  </div>
+
+  <div class="card" id="movein">
+    <h3>Move-in shopping</h3>
+    <p>What to buy for the possession month, by category, with the budget against what you chose.</p>
+    <details>
+      <summary>Add, research and refresh</summary>
+      <ol>
+        <li>Tap <strong>Add item</strong>. Give a name, a category, and if you know them a budget and what it must fit.</li>
+        <li>Save. Research starts. With a hub, it reads shop pages the server allows and adds options with prices. Without one, Apple's on-device model suggests options marked as having no live price; they are researched again when a hub connects.</li>
+        <li>Tap an item's circle to mark it bought. Tap the item for options, the seller's page and <strong>Research Again</strong>.</li>
+        <li><strong>Refresh prices</strong> asks your hub to check the whole list. Each new price, sale note or option waits for your approval. Without a hub, copy the prompt and ask an assistant yourself.</li>
+      </ol>
+      <p><strong>Leaves the phone:</strong> item names, categories, budgets, what they must fit and their notes, with your city and the month. With a hub connected, waiting items are also sent by themselves when the app comes forward.</p>
+    </details>
+  </div>
+
+  <div class="card" id="walkthrough">
+    <h3>House walkthrough video</h3>
+    <p>At the top of Move-in shopping. Choose a video of the house from Photos; it is copied into Hub and stays on the phone.</p>
+    <p>If your plan marks rooms in the video, you can jump to a room, see what is <strong>In the house</strong> and what was <strong>Not seen</strong>, and open an item. An item marked <strong>Already in the house</strong> leaves the totals and the list of what is left to buy. Rooms and their times come from the plan file; the app has no screen to mark them.</p>
+  </div>
+
+  <div class="card" id="history">
+    <h3>Purchase record and evidence</h3>
+    <p><strong>Purchase record</strong> is what was agreed and paid: price, payments, tax withheld, the property and your notes. It is read-only. <strong>Sources and documents</strong> opens the papers behind the figures, and <strong>Before you bought</strong> keeps what you weighed at the time. The <strong>Evidence</strong> page lists sources, holds general notes and can prepare a text report to share; the report holds personal financial information and notes, not photos.</p>
+  </div>
+</section>
+
+<section id="health" aria-labelledby="health-h" style="--accent: var(--red)">
+  <h2 id="health-h">Health</h2>
+  <div class="card" id="sprint">
+    <h3>The sprint</h3>
+    <p>A stretch of days with blocks that repeat and checkpoints along the way. The top card shows the sprint day and how many are left.</p>
+    <details>
+      <summary>Set it up and use it</summary>
+      <ul>
+        <li><strong>Edit sprint:</strong> the length, repeating blocks (weekdays, time, duration) and checkpoints.</li>
+        <li><strong>Today</strong> lists the next blocks from your week plan. There is nothing to tick: your Watch and Apple's apps record what you did. Blocks about medicines, sleep, meals or standing breaks are kept but not listed, because other apps remind you of them.</li>
+        <li><strong>Checkpoints:</strong> tick one when it is done. It is a planning marker, not an appointment.</li>
+        <li><strong>Sprint start:</strong> restart on a new day. Sprint checkpoints move with it; fixed dates, including medication and clinical entries, never move, and the old cycle's checkpoints are kept.</li>
+        <li><strong>Plan &amp; apps:</strong> the meal, training and care notes from an imported plan, and buttons to Fitness, Health, your nutrition app and Reminders.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Calendar and Reminders</summary>
+      <p>In Settings &gt; Connections, allow access, choose a destination and preview. Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family. Checkpoints go to Reminders. Nothing changes until you tap <strong>Apply</strong>, a local backup is saved first, and events you made yourself are not changed. Clinical checkpoints are included only after you confirm the instructions with your clinician.</p>
+      <p>Entries in an iCloud or other account list sync there.</p>
+    </details>
+    <p>Hub does not read or write Apple Health and logs no weight, sleep or steps. Nothing here is medical advice.</p>
+  </div>
+</section>
+
+<section id="data" aria-labelledby="data-h" style="--accent: var(--orange)">
+  <h2 id="data-h">Your data</h2>
+
+  <div class="card" id="backup">
+    <h3>Backup and restore</h3>
+    <ol>
+      <li><strong>Settings &gt; Backup &amp; restore &gt; Back up now.</strong> Turn on <strong>Protect with a password</strong> to encrypt the file.</li>
+      <li>Save the <code>.hubbackup</code> file somewhere safe, such as iCloud Drive. It holds everything in Hub. Reminders and calendar events stay in Apple's apps.</li>
+      <li>To restore, choose <strong>Restore from a backup</strong> (on a new phone, the first screen offers it). It replaces what is in Hub; you can undo it once.</li>
+    </ol>
+    <p>With a password the file is encrypted and can carry saved tokens and passwords. Without one they are left out, and anyone who gets the file can read the rest. If a backup holds a different hub or sheet address, Hub asks before using it.</p>
+    <p>Under <strong>Plan file and reset</strong> you can share the plan alone as JSON, import one, or reset. Import and reset keep a copy of the current plan first. The plan file holds personal information.</p>
+  </div>
+
+  <div class="card" id="profile">
+    <h3>Profile folder import and plan updates</h3>
+    <p>A profile folder is plain files of your own: plan, cards, documents, videos, résumé and connection addresses. See <a href="index.html#yours">Make it yours</a> for the layout.</p>
+    <ul>
+      <li><strong>Import a profile folder:</strong> Hub shows what it found and what would change and waits for <strong>Import</strong>. The plan replaces the phone's (a copy of the old one is kept); cards, documents and media are added; addresses only fill in the connection screens.</li>
+      <li><strong>Apply a plan update:</strong> one file from <code>plan/updates/</code> changes part of the plan. Its checks must match what is on the phone, or nothing changes. A phone applies an update once.</li>
+    </ul>
+    <p>Nothing in the app writes a profile folder back out.</p>
+  </div>
+
+  <div class="card" id="updates">
+    <h3>The update check</h3>
+    <p>The published app asks GitHub for new releases when it opens or comes forward, once a day (again an hour after a failed try). A newer one shows a banner on Today: <strong>What's New</strong>, <strong>Update</strong> (opens Eider, or the release page) and <strong>Later</strong> (hides it until Hub is next started). The notes screen has <strong>Skip This Version</strong>. A failed automatic check shows nothing.</p>
+    <p>Switch it off, or tap <strong>Check for Updates</strong>, under <strong>Settings &gt; Updates</strong>. A build you make yourself checks nothing unless you name a repository.</p>
+  </div>
+</section>
+
+<section id="connections" aria-labelledby="connections-h" style="--accent: var(--purple)">
+  <h2 id="connections-h">Sheet and server</h2>
+
+  <div class="card" id="sheet">
+    <h3>The shared sheet for assistants</h3>
+    <span class="state">Off until you set it up</span>
+    <p>A Google Sheet, "Hub ledger", that you and any assistant can edit with your own Google access. Hub reads and writes it through a small script you deploy in the sheet.</p>
+    <dl class="pairs">
+      <div><dt>Leads tab</dt><dd>Job roles, both ways. On the phone you change status, note and next date; every other field follows the sheet.</dd></div>
+      <div><dt>Inbox tab</dt><dd>An assistant adds a task, bill, date or note. It shows on Today under <strong>From your assistants</strong>. Accept makes a new to-do; decline drops it. It never touches money or another item.</dd></div>
+      <div><dt>Agenda tab</dt><dd>Your to-dos and dates for the next 60 days, written only if you switch on <strong>Share upcoming items with assistants</strong>. Amounts need a second switch, <strong>Include amounts</strong>. Some titles contain amounts.</dd></div>
+      <div><dt>Snapshot tab</dt><dd>Your headline figures, under its own switch. See below.</dd></div>
+    </dl>
+    <details>
+      <summary>Set it up, once</summary>
+      <ol>
+        <li>Make a Google Sheet with tabs <code>Leads</code>, <code>Agenda</code> and <code>Inbox</code>, and paste each tab's header line from the <a href="https://github.com/ayush5harma/hub/tree/main/tools/hub-ledger">setup steps</a>.</li>
+        <li>In Extensions &gt; Apps Script, paste <code>Code.gs</code> and deploy it as a web app that runs as you, with access "Anyone". Treat its address as private.</li>
+        <li>In the sheet, choose <strong>Hub ledger &gt; Allow a phone to connect</strong>.</li>
+        <li>Within 10 minutes, paste the address ending in <code>/exec</code> into <strong>Finance &gt; Job switch &gt; Shared sheet</strong> and tap <strong>Connect</strong>.</li>
+      </ol>
+      <p>One phone holds the key. Choose <strong>Reset connection</strong> in the sheet before connecting another. After changing <code>Code.gs</code>, deploy a new version so the address stays the same.</p>
+    </details>
+    <p><strong>When it syncs:</strong> when Hub opens or comes to the front (at most once a minute), after changes in Job switch, and on <strong>Sync now</strong> or pull to refresh. The sample data is never synced.</p>
+  </div>
+
+  <div class="card" id="snapshot">
+    <h3>The Snapshot tab (new in 3.5)</h3>
+    <p>For an assistant to answer "where do I stand" from your own sheet. Turn on <strong>Share headline figures</strong> under Job switch &gt; Shared sheet. It is off by default and only you, on the phone, can turn it on: no backup, imported plan or profile, built-in plan, plan update, reset, undo or AI update does.</p>
+    <p>Columns: Area, Section, Item, Value, As of, Note. At most 200 rows; past that the longest lists are cut and the last line says by how many. A figure Hub does not know has no row. Parts you switched off are left out.</p>
+    <dl class="pairs">
+      <div><dt>Written</dt><dd>Bank and account balances, the lowest ahead and your floor; investments by name and value; tax; card bills; money held for others, with those people's names; job-search counts and target pay; house, move-in, mutation and loan lines and payoff months; the sprint day, training and movement blocks by kind, and the next checkpoint's date.</dd></div>
+      <div><dt>Never written</dt><dd>Documents, file names, the résumé, account or card numbers, references, addresses, body measurements and medication names. Four or more digits together in a typed name or title are masked.</dd></div>
+      <div><dt>Turning it off</dt><dd>Clears the tab on the next sync. <strong>Disconnect</strong> empties it first; if it cannot, Hub says so, and deleting the tab removes the figures.</dd></div>
+    </dl>
+    <p>A sheet set up before 3.5 needs the new <code>Code.gs</code>. The script creates the tab itself. Anyone, or any assistant, who can open the sheet can read all of it.</p>
+  </div>
+
+  <div class="card" id="server">
+    <h3>Your own hub server</h3>
+    <span class="state">Off until you set it up</span>
+    <p>A server you run, from the <a href="https://github.com/ayush5harma/claude-for-safari">claude-for-safari</a> project, folder <code>bridge/</code>. It asks an Anthropic model to read text and web pages for the app. There is no shared or hosted one. Running it costs money in two places: somewhere to run it, and your own Anthropic access. <strong>Hub works without it.</strong></p>
+    <dl class="pairs">
+      <div><dt>Ask Hub and Update with AI</dt><dd><code>assistant</code></dd></div>
+      <div><dt>Card statements and card terms</dt><dd><code>statement-extract</code>, <code>terms-extract</code></dd></div>
+      <div><dt>Shopping research and prices</dt><dd><code>shopping-refresh</code></dd></div>
+      <div><dt>Loan rate check</dt><dd><code>rate-check</code></dd></div>
+      <div><dt>Job search and reading a pasted message</dt><dd><code>job-search</code>, <code>job-parse</code></dd></div>
+      <div><dt>Fit rating</dt><dd><code>resume-fit</code></dd></div>
+      <div><dt>Résumé rewrite and PDF</dt><dd><code>resume-update</code>, and <code>resume-compile</code> only where PDF builds are on. They are off by default.</dd></div>
+    </dl>
+    <details>
+      <summary>Set it up</summary>
+      <ol>
+        <li>Follow <a href="https://github.com/ayush5harma/hub/blob/main/docs/hub-server.md">the setup guide</a> for an app-only hub (it describes Heroku; a server of your own with a domain also works). It was not run while writing that page.</li>
+        <li>List the hosts each job may read: card and loan terms, rate pages, job sites and shops. A job with no hosts is refused, or for shopping answers with prices marked unverified.</li>
+        <li>In Hub, open <strong>Settings &gt; Hub connection</strong>, enter the <code>https://</code> address and the app token, tap <strong>Save</strong>, then <strong>Test connection</strong>.</li>
+      </ol>
+      <p>The token opens only the app's routes. Address and token are kept in the phone's Keychain. To change the token, change it on the server and then in Hub. To stop, delete the server and remove the settings in Hub.</p>
+    </details>
+    <details>
+      <summary>Keeping costs in bounds (the credit guard)</summary>
+      <p>The setup guide's figures, as of 27 December 2026: a Heroku Basic dyno is about 7 US dollars a month, and the hub caps itself at 60 model runs an hour and 200 a day unless you change that. Heroku has no spending limit of its own. A script in the server project, <code>hosting/credit-guard.mjs</code>, stops the dynos before a prepaid credit runs out, if you schedule it.</p>
+    </details>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>iPhone, iPad, Mac, Siri and App Store are trademarks of Apple Inc. Hub is an independent project, not affiliated with or endorsed by Apple, Anthropic, any bank or broker named here, or any government.</p>
+</footer>
+
+</div>
+</body>
+</html>
