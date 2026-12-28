@@ -42,6 +42,8 @@ final class FinanceEditFlowTests: XCTestCase {
         let field = element(app, identifier)
         XCTAssertTrue(field.waitForExistence(timeout: 10), "No field \(identifier)", file: file, line: line)
         XCTAssertTrue(app.reveal(field), "\(identifier) cannot be reached", file: file, line: line)
+        // A field under the navigation bar still counts as hittable, and the tap lands on the bar.
+        app.bringClear(field)
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30), "No keyboard for \(identifier)", file: file, line: line)
         if let old = field.value as? String, old != field.placeholderValue {
@@ -55,6 +57,13 @@ final class FinanceEditFlowTests: XCTestCase {
         XCTAssertTrue(app.reveal(row), "No switch \(identifier)", file: file, line: line)
         let control = row.switches.firstMatch
         (control.exists ? control : row).tap()
+    }
+
+    /// What a field or switch holds, scrolled to first.
+    @MainActor private func value(_ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath,
+                                  line: UInt = #line) -> String? {
+        XCTAssertTrue(app.reveal(target), "\(target) is not in the form", file: file, line: line)
+        return target.value as? String
     }
 
     @MainActor private func rows(_ app: XCUIApplication, containing text: String) -> XCUIElementQuery {
@@ -128,15 +137,14 @@ final class FinanceEditFlowTests: XCTestCase {
         toggle(app, "roadmap.editor.remind")
         saveEditorAndClose(app)
         edit(app, dues.element(boundBy: 0))
-        XCTAssertTrue(app.reveal(app.switches["roadmap.editor.remind"].firstMatch))
-        XCTAssertEqual(app.switches["roadmap.editor.remind"].firstMatch.value as? String, "1")
-        XCTAssertEqual(element(app, "roadmap.editor.note").value as? String, "Sample note")
-        XCTAssertEqual(app.switches["roadmap.editor.time.on"].firstMatch.value as? String, "1")
+        // In the order they sit, since the form builds a row only once it is near the screen.
+        XCTAssertEqual(value(app, app.switches["roadmap.editor.time.on"].firstMatch), "1")
+        XCTAssertEqual(value(app, app.switches["roadmap.editor.remind"].firstMatch), "1")
+        XCTAssertEqual(value(app, element(app, "roadmap.editor.note")), "Sample note")
         toggle(app, "roadmap.editor.remind")
         saveEditorAndClose(app)
         edit(app, dues.element(boundBy: 0))
-        XCTAssertTrue(app.reveal(app.switches["roadmap.editor.remind"].firstMatch))
-        XCTAssertEqual(app.switches["roadmap.editor.remind"].firstMatch.value as? String, "0")
+        XCTAssertEqual(value(app, app.switches["roadmap.editor.remind"].firstMatch), "0")
 
         // Deleted from the editor: asked first, then gone along with its page.
         open(app, "roadmap.editor.delete")
