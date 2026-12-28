@@ -38,8 +38,12 @@ server itself, which has its own repository.
 
 ## How Hub treats what it gets
 
-- Files, hub answers, sheet rows and web pages are untrusted input. A proposed
-  change is checked, shown to you and applied only when you confirm it.
+- Files, hub answers, sheet rows and web pages are untrusted input and are
+  checked. Changes that your hub or a web page proposes to your plan's money,
+  dates and to-dos wait for you to confirm. Some answers are saved by themselves:
+  found jobs, rows in the sheet's Leads tab (with their status and next date,
+  which can show on your to-do list), first shopping options, job fit ratings,
+  the last answer of a record check, and a loan rate check that found no change.
 - The app talks to your hub over https only and follows no redirect from it.
 - Secrets are Keychain items on this device, not synced.
 - A backup with a password is encrypted with AES-256-GCM, with the key derived

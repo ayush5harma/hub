@@ -218,7 +218,7 @@
     <p>Tap <strong>Add a paper</strong> on Search or in the <strong>Update</strong> menu at the top of an area. Hub reads the file on the phone and saves nothing until you confirm. A file it does not recognise is refused. A protected card statement or tax paper asks for its password.</p>
     <dl class="pairs">
       <div><dt>Credit card statement</dt><dd>PDF. Needs your own hub server to read the rows. See <a href="#cards">Cards</a>.</dd></div>
-      <div><dt>Bank statement, for money held for others</dt><dd>Excel (.xlsx), an IDFC FIRST savings statement. See <a href="#held">Held for others</a>.</dd></div>
+      <div><dt>Bank statement, for money held for others</dt><dd>Excel (.xlsx), an IDFC FIRST savings statement, shown once you have added someone under Held for others. See <a href="#held">Held for others</a>.</dd></div>
       <div><dt>Bank statement, for tax</dt><dd>Excel (.xlsx) from SBI, IDFC FIRST or IndusInd.</dd></div>
       <div><dt>Home loan account statement</dt><dd>Excel (.xlsx) in one Indian lender's layout. You need a loan recorded first.</dd></div>
       <div><dt>Payslip</dt><dd>PDF, one payslip layout.</dd></div>
@@ -259,9 +259,9 @@
     <span class="state">Needs your hub</span>
     <p>On Finance, Money roadmap, Investments and Home loan. Paste a bank message or a line from your broker app, or type what changed.</p>
     <ol>
-      <li>Tap <strong>Update with AI</strong> and paste. Only the first 8,000 characters are sent.</li>
+      <li>Tap <strong>Update with AI</strong>, paste, and tap <strong>Send</strong>. Only the first 8,000 characters are sent.</li>
       <li>Your hub proposes changes. Each is shown with every value it would write. A change that would overwrite your bank balance starts unticked.</li>
-      <li>Keep the ones you want and save. You can undo, unless your money records have changed since.</li>
+      <li>Tick the ones you want and tap <strong>Apply</strong>; the button says how many changes. You can undo, unless your money records have changed since.</li>
     </ol>
     <p><strong>It can:</strong> complete, move, re-price or add roadmap items and set your bank balance; set a holding's value or add a holding; add loan prepayments.</p>
     <p><strong>What leaves the phone:</strong> the text you paste (account and card numbers cut to their last four digits), your bank balance, holdings with their values, the loan's lender and the money plan items it could change.</p>
@@ -317,7 +317,7 @@
       </ol>
       <p>If some amounts are not set, the page says so rather than treating them as zero.</p>
     </details>
-    <p><strong>Leaves the phone:</strong> nothing, unless you apply alerts to a Reminders list that syncs to an account, or use <a href="#update">Update with AI</a> or <a href="#ask">Ask Hub</a> with a hub.</p>
+    <p><strong>Leaves the phone:</strong> nothing, unless you apply alerts to a Reminders list that syncs to an account, use <a href="#update">Update with AI</a> or <a href="#ask">Ask Hub</a> with a hub, or switch on sharing to the <a href="#sheet">shared sheet</a>.</p>
   </div>
 
   <div class="card" id="balance">
@@ -363,7 +363,7 @@
         <li>Read exactly what will be sent, then tap <strong>Send to the hub</strong>.</li>
         <li>Check the rows and their categories against the printed total, then <strong>Save</strong> or <strong>Discard</strong>.</li>
       </ol>
-      <p><strong>Leaves the phone:</strong> the masked text and the card's issuer and product. Anything else printed on the statement goes as printed. The PDF, its password and your full card number are never sent.</p>
+      <p><strong>Leaves the phone:</strong> the masked text, the card's issuer, its product (or your nickname for it) and its last four digits. Anything else printed on the statement goes as printed. The PDF, its password and your full card number are never sent.</p>
     </details>
     <details>
       <summary>Refresh card rules (needs your hub)</summary>
@@ -381,7 +381,8 @@
     </ul>
     <details>
       <summary>Refresh from INDmoney</summary>
-      <p>Tap the INDmoney refresh, sign in on INDmoney's own page, and review what it reports. Hub reads your holdings once, then removes its own access and keeps no token. Nothing about this goes to a hub server.</p>
+      <p>Choose <strong>Update &gt; Refresh from INDmoney</strong>, sign in on INDmoney's own page, and review what it reports. Hub reads your holdings once, then removes its own access and keeps no token.</p>
+      <p><strong>Leaves the phone:</strong> Needs your hub connected. Your INDmoney sign-in never goes to the hub, but saving the figures does: Hub puts them in Update with AI, and tapping Send sends them to your hub, then Anthropic.</p>
     </details>
   </div>
 
@@ -423,7 +424,7 @@
     <details>
       <summary>Add roles: search, paste or type</summary>
       <ul>
-        <li><strong>Search through your hub:</strong> keep job titles, skills, lowest pay, work mode, cities and companies to leave out. The hub searches when you tap, and by itself when you open Job switch, at most once in twelve hours. It is not sent your current pay or employer.</li>
+        <li><strong>Search through your hub:</strong> keep job titles, skills, lowest pay, work mode, cities and companies to leave out. The hub searches when you tap, and by itself when you open Job switch, at most once in twelve hours. What it finds is added to your list by itself. The search is not sent your current pay or employer. It is sent the web links of jobs you already have, so they are not repeated.</li>
         <li><strong>Paste a recruiter message or listing:</strong> your hub reads it (up to 20,000 characters). Nothing is added until you tap Add.</li>
         <li><strong>Without a hub:</strong> copy or share the search brief to an assistant of your choice, then paste back its answer. Hub reads lines in this exact shape, all nine parts, and refuses a line without a company, a role or a full web link:
 <pre><code>LEAD | company | role | pay | remote or hybrid or office | location | link | where found | one-line note</code></pre></li>
@@ -452,7 +453,7 @@
         <li>Earlier versions stay, and you can restore one.</li>
         <li><strong>PDF builds are off by default on a hub server.</strong> Then a rewrite still returns the LaTeX, but no new page preview, and <strong>Rebuild PDF</strong> is not offered. Build the PDF on your computer and bring in both files.</li>
       </ul>
-      <p><strong>Leaves the phone:</strong> your whole résumé, with your instruction and facts list, only when you send it or rebuild.</p>
+      <p><strong>Leaves the phone:</strong> your whole résumé, with your instruction and facts list, when you send it, rebuild the PDF, or bring in a <code>.tex</code> file that has no PDF.</p>
     </details>
   </div>
 </section>
@@ -486,7 +487,7 @@
     </ul>
     <details>
       <summary>Check the rate once a month</summary>
-      <p>Tap <strong>Check the rate</strong>. A connected hub reads the central bank and lender pages your plan lists and reports what it found, or use <strong>Enter it yourself</strong>. A change is recorded from its date. The EMI stays as sanctioned, so a higher rate lengthens the loan and a lower one shortens it. When a check is due it appears under To do.</p>
+      <p>Tap <strong>Check the rate</strong>. A connected hub reads the central bank and lender pages your plan lists and reports what it found, or use <strong>Enter it yourself</strong>. A new rate is recorded from its date only when you tap <strong>Update rate</strong> or enter it; a check that finds no change is noted by itself. The EMI stays as sanctioned, so a higher rate lengthens the loan and a lower one shortens it. When a check is due it appears under To do.</p>
       <p><strong>Leaves the phone:</strong> your lender's name, the benchmark and the pages to read. This also happens by itself, at most once a day, when a check is due and you open the loan page.</p>
     </details>
   </div>
@@ -524,7 +525,7 @@
       <summary>Add, research and refresh</summary>
       <ol>
         <li>Tap <strong>Add item</strong>. Give a name, a category, and if you know them a budget and what it must fit.</li>
-        <li>Save. Research starts. With a hub, it reads shop pages the server allows and adds options with prices. Without one, Apple's on-device model suggests options marked as having no live price; they are researched again when a hub connects.</li>
+        <li>Save. Research starts, and its first options are added by themselves. With a hub, it reads shop pages the server allows and adds options with prices. Without one, Apple's on-device model suggests options marked as having no live price; they are researched again when a hub connects.</li>
         <li>Tap an item's circle to mark it bought. Tap the item for options, the seller's page and <strong>Research Again</strong>.</li>
         <li><strong>Refresh prices</strong> asks your hub to check the whole list. Each new price, sale note or option waits for your approval. Without a hub, copy the prompt and ask an assistant yourself.</li>
       </ol>
@@ -609,15 +610,15 @@
     <dl class="pairs">
       <div><dt>Leads tab</dt><dd>Job roles, both ways. On the phone you change status, note and next date; every other field follows the sheet.</dd></div>
       <div><dt>Inbox tab</dt><dd>An assistant adds a task, bill, date or note. It shows on Today under <strong>From your assistants</strong>. Accept makes a new to-do; decline drops it. It never touches money or another item.</dd></div>
-      <div><dt>Agenda tab</dt><dd>Your to-dos and dates for the next 60 days, written only if you switch on <strong>Share upcoming items with assistants</strong>. Amounts need a second switch, <strong>Include amounts</strong>. Some titles contain amounts.</dd></div>
+      <div><dt>Agenda tab</dt><dd>Your to-dos and dates for the next 60 days, written only if you switch on <strong>Share upcoming items with assistants</strong>. It carries titles such as health checkpoints as you typed them, card nicknames, and the company and role of jobs. Amounts need a second switch, <strong>Include amounts</strong>. Some titles contain amounts.</dd></div>
       <div><dt>Snapshot tab</dt><dd>Your headline figures, under its own switch. See below.</dd></div>
     </dl>
     <details>
       <summary>Set it up, once</summary>
       <ol>
         <li>Make a Google Sheet with tabs <code>Leads</code>, <code>Agenda</code> and <code>Inbox</code>, and paste each tab's header line from the <a href="https://github.com/ayush5harma/hub/tree/main/tools/hub-ledger">setup steps</a>.</li>
-        <li>In Extensions &gt; Apps Script, paste <code>Code.gs</code> and deploy it as a web app that runs as you, with access "Anyone". Treat its address as private.</li>
-        <li>In the sheet, choose <strong>Hub ledger &gt; Allow a phone to connect</strong>.</li>
+        <li>In Extensions &gt; Apps Script, paste <code>Code.gs</code> and deploy it as a web app that runs as you, with access "Anyone". Google asks you to authorise your own script the first time. Treat its address as private.</li>
+        <li>In the sheet, choose <strong>Hub ledger &gt; Allow a phone to connect</strong>. Reload the sheet if the menu is missing.</li>
         <li>Within 10 minutes, paste the address ending in <code>/exec</code> into <strong>Finance &gt; Job switch &gt; Shared sheet</strong> and tap <strong>Connect</strong>.</li>
       </ol>
       <p>One phone holds the key. Choose <strong>Reset connection</strong> in the sheet before connecting another. After changing <code>Code.gs</code>, deploy a new version so the address stays the same.</p>
@@ -631,7 +632,7 @@
     <p>Columns: Area, Section, Item, Value, As of, Note. At most 200 rows; past that the longest lists are cut and the last line says by how many. A figure Hub does not know has no row. Parts you switched off are left out.</p>
     <dl class="pairs">
       <div><dt>Written</dt><dd>Bank and account balances, the lowest ahead and your floor; investments by name and value; tax; card bills; money held for others, with those people's names; job-search counts and target pay; house, move-in, mutation and loan lines and payoff months; the sprint day, training and movement blocks by kind, and the next checkpoint's date.</dd></div>
-      <div><dt>Never written</dt><dd>Documents, file names, the résumé, account or card numbers, references, addresses, body measurements and medication names. Four or more digits together in a typed name or title are masked.</dd></div>
+      <div><dt>Never written to this tab</dt><dd>Documents, file names, the résumé, account or card numbers, references, addresses, body measurements and medication names. Four or more digits together in a typed name or title are masked.</dd></div>
       <div><dt>Turning it off</dt><dd>Clears the tab on the next sync. <strong>Disconnect</strong> empties it first; if it cannot, Hub says so, and deleting the tab removes the figures.</dd></div>
     </dl>
     <p>A sheet set up before 3.5 needs the new <code>Code.gs</code>. The script creates the tab itself. Anyone, or any assistant, who can open the sheet can read all of it.</p>

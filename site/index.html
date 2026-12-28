@@ -316,12 +316,21 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
 
   <div class="card">
     <h3>A short example, with invented numbers</h3>
-    <p>Say you have ₹2,50,000 in the bank, you never want to go below ₹1,50,000, and your salary is ₹90,000. Open <code>plan/PersonalPlan.json</code> and find <code>"roadmap"</code>. Change these three values: the opening balance, the floor, and the amount of the event called <code>Salary</code>.</p>
-    <pre><code>"openingBalance": { "amount": 250000, "asOf": "2027-01-04",
-                    "source": "Typed in from the bank app" }
-"reserveFloor": 150000
+    <p>Say you have ₹2,50,000 in the bank, you never want to go below ₹1,50,000, and your salary is ₹90,000. Open <code>plan/PersonalPlan.json</code> and find <code>"financeWorkspace"</code>. There, change <code>bankCash</code> (and its date, <code>asOf</code>). Inside it, under <code>"roadmap"</code>, change <code>reserveFloor</code> and the <code>amount</code> of the event called <code>Salary</code>.</p>
+    <p>These are the lines after the change. Other lines sit between them; leave those as they are.</p>
+    <pre><code>"financeWorkspace": {
+  "bankCash": 250000,
+  "asOf": "2027-01-04",
+  "balanceSource": "Typed in from the bank app",
 
-"title": "Salary", "amount": 90000, "date": "2027-01-31"</code></pre>
+  "roadmap": {
+    "reserveFloor": 150000,
+
+        "date": "2027-01-31",
+        "title": "Salary",
+        "kind": "salary",
+        "direction": "inflow",
+        "amount": 90000,</code></pre>
     <p>Run the <code>check</code> command again; it ends with <code>ok</code> when it finds no fault. Then, on the phone, open <strong>Settings &gt; Backup &amp; restore &gt; Import a profile folder</strong> and choose the folder. Hub shows what it found and what it would change, and waits for you to tap <strong>Import</strong>. The imported plan replaces the one on the phone; a copy of the old one is kept first.</p>
     <p>To change part of a plan without replacing it, use <strong>Apply a plan update</strong> and pick one file from <code>plan/updates/</code>. Its checks must match what is on the phone, or nothing changes.</p>
   </div>
@@ -369,11 +378,11 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
 
     <div class="card">
       <h3>INDmoney</h3>
-      <span class="state">Only when you tap</span>
+      <span class="state">Only when you tap, with a hub connected</span>
       <p>Brings in your investment holdings.</p>
       <dl>
         <dt>What goes where</dt>
-        <dd>You sign in on INDmoney's own page, and Hub asks <code>mcp.indmoney.com</code> for your holdings. Hub removes its access afterwards and keeps no token.</dd>
+        <dd>You sign in on INDmoney's own page, and Hub asks <code>mcp.indmoney.com</code> for your holdings. Hub removes its access afterwards and keeps no token. Needs your hub connected. Your INDmoney sign-in never goes to the hub, but saving the figures does: Hub puts them in Update with AI, and tapping Send sends them to your hub, then Anthropic.</dd>
       </dl>
     </div>
 
@@ -454,7 +463,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
   <div class="card">
     <h3>Where your data lives</h3>
     <ul>
-      <li>On the phone, as files in the app's own storage, protected by iOS file encryption. Tokens and statement passwords are in the Keychain, on this device only.</li>
+      <li>On the phone, as files in the app's own storage, protected by iOS file encryption. Tokens and statement passwords are in this device's Keychain and are not synced. A backup you protect with a password carries them too.</li>
       <li>In your iPhone or computer backups, which include the app's files.</li>
       <li>In backups you save from Hub. With a password a backup is encrypted. Without one, anyone who gets the file can read your data.</li>
     </ul>
@@ -462,7 +471,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
 
     <h3>What protects you</h3>
     <ul>
-      <li>Files, hub answers, sheet rows and web pages are treated as untrusted. A proposed change is checked, shown to you and applied only when you confirm it.</li>
+      <li>Files, hub answers, sheet rows and web pages are treated as untrusted and checked. Changes that your hub or a web page proposes to your plan's money, dates and to-dos wait for you to confirm. Some answers are saved by themselves: found jobs, rows in the sheet's Leads tab (with their status and next date, which can show on your to-do list), first shopping options, job fit ratings, the last answer of a record check, and a loan rate check that found no change.</li>
       <li>Hub talks to your hub over https only and follows no redirect from it.</li>
       <li>Restoring a backup never changes where Hub sends data without asking you.</li>
       <li>Impossible or huge amounts in a file, a backup or a hub answer are refused.</li>
@@ -492,7 +501,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <li><strong>Share headline figures</strong>: a new switch under Job switch &gt; Shared sheet writes a Snapshot tab to your own Google Sheet on each sync: bank balances, investments, tax, the home loan and house, and the sprint.</li>
       <li>Off until you turn it on. Turning it off clears the tab, and disconnecting empties it first or says that it could not.</li>
       <li>Nothing but you can switch sharing on: not a restored backup, an imported plan or profile, a plan built into the app, a plan update or an AI update.</li>
-      <li>Account and card numbers, documents, the résumé, body measurements and medication names are never written.</li>
+      <li>Account and card numbers, documents, the résumé, body measurements and medication names are never written to that tab.</li>
       <li>If your sheet was set up before, paste the new <code>Code.gs</code> into its script and deploy a new version. Until then Hub says the script is too old to take the figures; leads, the agenda and the inbox keep working.</li>
     </ul>
     <p>Not checked before this release, as its notes say: the full screen-test suite, dark mode, iPad, VoiceOver and large text. <a href="https://github.com/ayush5harma/hub/releases/tag/v3.5">Release page</a>.</p>
