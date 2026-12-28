@@ -80,6 +80,29 @@ Install Hub on it first. Then either:
 Use the backup for a move. Use the folder when you want your data in plain files, or to start a build of your
 own.
 
+## Moving from a build of your own to the public app
+
+A build made with `--profile` keeps your papers, videos and pictures inside the app. Its backup takes them
+along only if it was made by a build that has **Export profile folder** on the Backup & restore page, so
+first rebuild yours from the current source and install it over the old one. Then:
+
+1. In your build: **Backup & restore**, type a password twice, **Back up now**, save the file to iCloud Drive.
+2. Install the public app ([ways to install](../README.md#install)). Keep your own build until step 4.
+3. On the first screen: **Restore a backup or a profile > Restore a backup**, pick the file, type the
+   password and confirm. It asks before it takes a hub or sheet address. A profile folder also works here
+   (**Import a profile**), without tokens, passwords or app settings.
+4. Check: open a document and the walkthrough video, the résumé, your cards and loan, and the hub and sheet
+   connections in Settings. Then delete your own build.
+
+What does not come along:
+
+- The Home Screen widget: the published app has none. Delete the old one from the Home Screen.
+- Permissions: allow Reminders, Calendar and the camera or photos again when asked. The reminders and events
+  themselves stay in Apple's apps; open a linked to-do to see that its link still holds.
+- Shortcuts and automations you made with your build's actions belong to it: make them again.
+- Updates of your plan that you write as files in your folder: import them
+  (**Import a profile folder**) instead of building them in.
+
 ## What stays on the phone
 
 Your data goes only to what you connect, or where you send a file yourself. Tokens, the hub and sheet keys and

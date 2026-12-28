@@ -123,10 +123,7 @@ final class ResumeStore {
 
     /// The first line of a name file that says something.
     private static func name(in file: URL?) -> String? {
-        file.flatMap { try? String(contentsOf: $0, encoding: .utf8) }?
-            .split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty }
+        file.flatMap(ResumeFileName.firstLine)
     }
 
     private static var shareFolder: URL {

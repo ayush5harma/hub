@@ -56,9 +56,7 @@ import HubCore
             let url = resume.directory.appendingPathComponent(name)
             if exists(url) { export.resume[name] = url }
         }
-        if export.resume["name.txt"] == nil, export.resume["resume.tex"] != nil || export.resume["resume.pdf"] != nil {
-            export.resume["name.txt"] = seed.name
-        }
+        export.builtInResumeName = seed.name
         export.resumeFolder = resume.directory
 
         var chosen = ProfileSettings()

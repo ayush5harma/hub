@@ -13,6 +13,11 @@ import HubCore
         if HouseWalkthrough.isValidFile(name) { return HouseMedia.url(for: name, mediaFolder: mediaFolder) }
         let attached = documentsFolder(beside: mediaFolder).appendingPathComponent(name)
         if FileManager.default.fileExists(atPath: attached.path) { return attached }
+        return bundled(name)
+    }
+
+    /// A file this build keeps inside the app, which a backup has to take along.
+    static func bundled(_ name: String) -> URL? {
         if let url = Bundle.main.url(forResource: name, withExtension: nil) { return url }
         #if DEBUG
         if let url = testDocument, url.lastPathComponent == name { return url }

@@ -20,6 +20,8 @@ public struct ProfileExport: Sendable {
     public var resume: [String: URL] = [:]
     /// Where index.json and versions/ are kept, when the résumé has kept copies.
     public var resumeFolder: URL?
+    /// The name file a build made from a profile carries inside the app.
+    public var builtInResumeName: URL?
     /// YYYY-MM-DD.
     public var today: String
 
@@ -103,7 +105,13 @@ public struct ProfileExport: Sendable {
         for name in ProfileFolder.resumeNames {
             if let source = resume[name] { try copy(source, "resume/\(name)") }
         }
-        try writeResumeHistory(copy: copy, write: write, notes: &notes)
+        // A name built into the app names only copies without their own. A name.txt names every copy, so
+        // it is written only when no copy would lose its name to it.
+        let builtIn = resume["name.txt"] == nil ? builtInResumeName.flatMap(ResumeFileName.firstLine) : nil
+        let ownNames = try writeResumeHistory(unnamed: builtIn, copy: copy, write: write, notes: &notes)
+        if builtIn != nil, !ownNames, resume["resume.tex"] != nil || resume["resume.pdf"] != nil, let file = builtInResumeName {
+            try copy(file, "resume/name.txt")
+        }
 
         var addresses: [String: String] = [:]
         addresses["address"] = connection?.address?.absoluteString
@@ -119,11 +127,19 @@ public struct ProfileExport: Sendable {
     }
 
     /// The kept copies, without any whose files are gone: an import takes the list whole or not at all.
-    private func writeResumeHistory(copy: (URL, String) throws -> Void, write: (Data, String) throws -> Void,
-                                    notes: inout [ProfileNote]) throws {
+    /// Says whether any copy is called something other than `unnamed`, the name built into this app.
+    private func writeResumeHistory(unnamed: String?, copy: (URL, String) throws -> Void,
+                                    write: (Data, String) throws -> Void, notes: inout [ProfileNote]) throws -> Bool {
         guard let folder = resumeFolder,
               let data = try? Data(contentsOf: folder.appendingPathComponent("index.json")),
-              var library = try? JSONDecoder().decode(ResumeLibrary.self, from: data) else { return }
+              var library = try? JSONDecoder().decode(ResumeLibrary.self, from: data) else { return false }
+        var ownNames = false
+        if let unnamed {
+            library.name(unnamedCopies: unnamed)
+            var called = library
+            called.name(every: unnamed)
+            ownNames = called != library
+        }
         func versions(_ kept: ResumeCopy) -> [URL] {
             [kept.hasTex ? "tex" : nil, kept.hasPDF ? "pdf" : nil].compactMap { $0 }
                 .map { folder.appendingPathComponent("versions/\(kept.id).\($0)") }
@@ -132,7 +148,7 @@ public struct ProfileExport: Sendable {
         guard let main = library.main, whole(main) else {
             notes.append(ProfileNote(path: ProfileFolder.resumeIndexPath,
                                      reason: "Earlier résumé copies are left out: the main copy's files are missing."))
-            return
+            return ownNames
         }
         let broken = library.copies.filter { !whole($0) }
         for kept in broken { _ = library.delete(kept.id) }
@@ -147,6 +163,7 @@ public struct ProfileExport: Sendable {
         for file in library.copies.flatMap(versions) {
             try copy(file, "\(ProfileFolder.resumeVersionsFolder)/\(file.lastPathComponent)")
         }
+        return ownNames
     }
 
     /// Files the plan names that there was no copy of to write.

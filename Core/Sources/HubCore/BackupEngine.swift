@@ -88,6 +88,8 @@ public struct BackupEngine: Sendable {
     let settings: any BackupSettings
     public let secrets: any BackupSecrets
     var iterations: Int
+    /// This build's data folder; a test stands in for a build that uses another.
+    var dataFolder = BackupInventory.dataFolderName
     /// Tests make a restore fail part way here.
     var interrupt: (@Sendable (String) throws -> Void)?
 
@@ -142,12 +144,15 @@ public struct BackupEngine: Sendable {
     // MARK: making a backup
 
     /// Call on the thread that writes the data: it is quick, since APFS clones the files.
-    public func capture() throws -> BackupCapture {
+    /// `bundled` finds a file a build keeps inside itself (BundledFiles); the capture takes those along.
+    public func capture(bundled: (String) -> URL? = { _ in nil }) throws -> BackupCapture {
         let target = work.appendingPathComponent("capture-\(UUID().uuidString)", isDirectory: true)
         try folder(target)
         for (name, url) in locations.container where files.fileExists(atPath: url.path) {
             try files.copyItem(at: url, to: target.appendingPathComponent(name, isDirectory: true))
         }
+        let data = target.appendingPathComponent("ApplicationSupport/" + dataFolder, isDirectory: true)
+        if files.fileExists(atPath: data.path) { try BundledFiles.add(to: data, bundled: bundled) }
         return BackupCapture(folder: target, settings: try Self.plist(backedUpSettings()), secrets: try secrets.items())
     }
 

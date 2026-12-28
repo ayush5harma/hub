@@ -190,7 +190,7 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
     static func makeBackup(password: String?) async throws -> URL {
         PlanStore.shared.saveBeforeBackup()
         let engine = engine
-        let capture = try engine.capture()
+        let capture = try engine.capture(bundled: BundledDocuments.bundled)
         let now = Date()
         let url = testFile ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("Hub backup \(HealthEngine.dateString(now)).hubbackup")

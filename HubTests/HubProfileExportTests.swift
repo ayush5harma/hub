@@ -61,7 +61,7 @@ import HubCore
         let directory = try temporaryDirectory()
         let start = importer(directory, settings: settings)
         try start.apply(try read(template))
-        try write("own paper %PDF-", directory, "Documents/Own paper.pdf")
+        try write("%PDF- own paper", directory, "Documents/Own paper.pdf")
         try write("video", directory, "Media/walkthrough-1a2b3c4d.mp4")
         try write("picture", directory, "Photos/snag.jpg")
         var snag = SnagItem()

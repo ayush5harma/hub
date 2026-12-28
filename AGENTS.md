@@ -167,6 +167,10 @@ taught it, so read the code it points at before altering that behaviour.
   updates what is already on the phone.
 - `build.json` in the template leaves every derivable field empty: example
   values that pass the check and then fail to sign are refused.
+- A build made from a profile keeps files inside the app, and a backup made there
+  takes them along (`BundledFiles`, 29 Dec 2026), since the person may move to the
+  published build, which has none of them. A new bundled file the app reads is
+  added there.
 
 ## Known limits, on purpose
 

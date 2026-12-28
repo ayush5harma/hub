@@ -64,9 +64,9 @@ private struct Phone {
         secrets.values = [:]
     }
 
-    func backUp(password: String?) throws -> URL {
+    func backUp(password: String?, bundled: (String) -> URL? = { _ in nil }) throws -> URL {
         let url = root.appendingPathComponent("\(UUID().uuidString).hubbackup")
-        try engine.pack(engine.capture(), to: url, password: password, createdAt: Date(timeIntervalSince1970: 1_800_000_000),
+        try engine.pack(engine.capture(bundled: bundled), to: url, password: password, createdAt: Date(timeIntervalSince1970: 1_800_000_000),
                         appVersion: "3.2", appBuild: "43")
         return url
     }
@@ -657,6 +657,84 @@ final class BackupTests: XCTestCase {
                         [BackupInventory.ledgerService, "key"]: "key b"])
         try phone.engine.undoRestore()
         assertSame(phone.state, before)
+    }
+
+    /// A build made from a profile keeps papers, videos and pictures inside the app. Its backup must carry
+    /// them, or they are gone the day the person moves to the published build.
+    func testABuildThatKeepsFilesInsideItRestoresWholeIntoABuildWithout() throws {
+        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../..").standardizedFileURL
+        var plan = try PlanData.read(Data(contentsOf: repository.appendingPathComponent("Hub/Resources/DemoRichPlan.json"))).plan
+        plan.appliedPatches = [AppliedPatch(id: "invented-group", result: .applied, date: "2027-01-02")]
+        let bytes = try JSONEncoder().encode(plan)
+        let named = ProfileExport.namedFiles(in: plan)
+        XCTAssertTrue(named.contains { HouseWalkthrough.isValidFile($0) } && named.contains { $0.hasSuffix(".pdf") })
+
+        var inside: [String: URL] = [:]
+        func keep(_ name: String, _ text: String) throws {
+            let url = phone.root.appendingPathComponent("App.bundle/" + name)
+            try phone.write("App.bundle/" + name, Data(text.utf8))
+            inside[name] = url
+        }
+        for name in named + [BundledFiles.sitePlan] { try keep(name, "inside \(name)") }
+        try keep("PersonalResumeName.txt", "Meera Rao\n")
+        try keep("PersonalResumeFacts.json", #"{"mayClaim":["Swift"]}"#)
+        try keep("CardsPersonal.json", #"{"profiles":[{"id":"sample-a","productKey":"kiwi-neon"}]}"#)
+
+        var library = ResumeLibrary()
+        _ = library.keepAsMain(ResumeCopy(id: "a", createdAt: "", label: "First", fileName: ResumeFileName.standard,
+                                          hasTex: false), openLeadIDs: [])
+        _ = library.keepAsMain(ResumeCopy(id: "b", createdAt: "", label: "Second", fileName: "Own-name.pdf",
+                                          hasTex: false), openLeadIDs: [])
+        let theirs = "Library/Application Support/OtherName"
+        let mine = "Library/Application Support/\(BackupInventory.dataFolderName)"
+
+        for password in [nil, "correct horse"] {
+            phone.wipe()
+            try phone.write("\(theirs)/plan.json", bytes)
+            try phone.write("\(theirs)/Resume/index.json", JSONEncoder().encode(library))
+            try phone.write("\(theirs)/Resume/resume.pdf", Data("main".utf8))
+            for id in ["a", "b"] { try phone.write("\(theirs)/Resume/versions/\(id).pdf", Data("copy \(id)".utf8)) }
+            // The old build looks for its own folder; the one restored into is called something else.
+            phone.engine.dataFolder = "OtherName"
+            let url = try phone.backUp(password: password, bundled: { inside[$0] })
+            phone.engine.dataFolder = BackupInventory.dataFolderName
+            XCTAssertNil(phone.files["\(theirs)/Documents/\(named[0])"], "the phone's own folder is left as it was")
+            phone.wipe()
+
+            try phone.restore(url, password: password)
+            let restored = try PlanData.read(try XCTUnwrap(phone.files["\(mine)/plan.json"])).plan
+            XCTAssertEqual(phone.files["\(mine)/plan.json"], bytes, "no reference is rewritten")
+            XCTAssertEqual(restored.appliedPatches?.map(\.id), ["invented-group"])
+            for name in ProfileExport.namedFiles(in: restored) {
+                let place = HouseWalkthrough.isValidFile(name) ? "Media" : "Documents"
+                XCTAssertEqual(phone.files["\(mine)/\(place)/\(name)"], Data("inside \(name)".utf8), name)
+            }
+            XCTAssertEqual(phone.files["\(mine)/Media/PropertyPlan.jpg"], Data("inside PropertyPlan.jpg".utf8))
+            XCTAssertEqual(phone.files["\(mine)/Resume/facts.json"], Data(#"{"mayClaim":["Swift"]}"#.utf8))
+            XCTAssertEqual(phone.files["\(mine)/Resume/resume.pdf"], Data("main".utf8))
+            XCTAssertEqual(phone.files["\(mine)/Resume/versions/a.pdf"], Data("copy a".utf8))
+            let cards = try JSONDecoder().decode(CardsWorkspace.self, from: XCTUnwrap(phone.files["\(mine)/cards.json"]))
+            XCTAssertEqual(cards.profiles.map(\.id), ["sample-a"])
+            let kept = try JSONDecoder().decode(ResumeLibrary.self, from: XCTUnwrap(phone.files["\(mine)/Resume/index.json"]))
+            XCTAssertEqual(kept.copies.map(\.fileName).sorted(), ["Meera Rao.pdf", "Own-name.pdf"])
+            XCTAssertNil(phone.files["\(mine)/Resume/name.txt"], "it would rename the copy with a name of its own")
+        }
+    }
+
+    func testAFileOnThePhoneOutranksTheOneInsideTheApp() throws {
+        var plan = PlanData.blank(today: "2027-01-01")
+        plan.homeStatus = try PlanData.read(Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../Hub/Resources/DemoRichPlan.json").standardizedFileURL)).plan.homeStatus
+        let name = try XCTUnwrap(ProfileExport.namedFiles(in: plan).first { $0.hasSuffix(".pdf") })
+        let data = "Library/Application Support/\(BackupInventory.dataFolderName)"
+        try phone.write("\(data)/plan.json", JSONEncoder().encode(plan))
+        try phone.write("\(data)/Documents/\(name)", Data("attached on the phone".utf8))
+        try phone.write("App.bundle/\(name)", Data("inside the app".utf8))
+        let url = try phone.backUp(password: nil, bundled: { $0 == name ? self.phone.root.appendingPathComponent("App.bundle/" + name) : nil })
+        phone.wipe()
+        try phone.restore(url)
+        XCTAssertEqual(phone.files["\(data)/Documents/\(name)"], Data("attached on the phone".utf8))
     }
 
     func testAPlainFileFromAnotherBuildCannotSendTheSavedTokenElsewhere() throws {
