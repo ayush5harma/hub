@@ -104,7 +104,10 @@ struct HubTodoDetail: View {
         }
         .navigationDestination(isPresented: $pushing) { destination }
         .sheet(item: $paying) { HeldMoneyPaymentSheet(entry: $0, today: today) }
-        .sheet(item: $editing) { RoadmapEventEditor(event: $0) }
+        // Deleted from its editor: the to-do is gone, so its page goes too.
+        .sheet(item: $editing, onDismiss: { if item.kind == .roadmap && event == nil { leave() } }) {
+            RoadmapEventEditor(event: $0)
+        }
         .sheet(isPresented: $reminding) { RoadmapRemindersSheet() }
         .sheet(item: $repairing) { repair in
             NavigationStack {

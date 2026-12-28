@@ -672,9 +672,10 @@ extension HubScheduleService {
         var completions: [EKReminder] = []
         for reminder in owned where !reminder.isCompleted {
             guard let id = roadmapEventID(reminder.url), !wanted.contains(id),
-                  let event = roadmap.events.first(where: { $0.id == id }), !event.status.isOpen else { continue }
+                  let gone = roadmap.retiredReminder(eventID: id) else { continue }
             completions.append(reminder)
-            rows.append(row("roadmap-\(id)", event.title, "Complete", "Marked \(event.status == .done ? "done" : "skipped") in Hub; its reminder is completed.", revision: stamp(reminder)))
+            let title = roadmap.events.first { $0.id == id }?.title ?? reminder.title ?? "Deleted item"
+            rows.append(row("roadmap-\(id)", title, "Complete", gone.explanation, revision: stamp(reminder)))
         }
         let preview = HubSchedulePreview(kind: "Roadmap reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: now)
         preparedRoadmap = RoadmapPlan(preview: preview, roadmap: roadmap, selectedID: store.connections.reminderListID,
