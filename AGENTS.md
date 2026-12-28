@@ -44,6 +44,12 @@ taught it, so read the code it points at before altering that behaviour.
   `test` on that object's `id`.
 - The plan saved on the phone wins over a rebuilt profile. Never ship code that
   overwrites a saved plan from a bundle.
+- Update groups are written against a phone's saved plan, which also holds
+  edits made in the app, so a bundled base plan drifts: on a fresh install
+  groups whose `test` no longer matches are skipped and the old figures show
+  (28 Dec 2026: 35 of 39 skipped on a second device). Refresh the base from the
+  phone's own `plan.json` now and then (drop `ledger`, keep `appliedPatches`,
+  carry `pendingPatches` over); `hub_profile.py check` skips recorded groups.
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows

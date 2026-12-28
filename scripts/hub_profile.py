@@ -224,6 +224,11 @@ def try_update(report: Report, path: str, ops: list, plan: dict) -> None:
 def check_updates(report: Report, plan: dict | None) -> None:
     files = report.folder("plan/updates", "update", lambda n: n.endswith(".json"), "not a .json file", "updates")
     seen: set[str] = set()
+    # A plan read back from a phone lists the groups it took, and a phone decides an id once
+    # (PlanUpdate.swift): trying such a group on the plan again says nothing about what a phone would do.
+    # Found 28 Dec 2026, when a base plan refreshed from a phone made three applied updates look like faults.
+    recorded = plan.get("appliedPatches") if isinstance(plan, dict) else None
+    decided = {row.get("id") for row in recorded if isinstance(row, dict)} if isinstance(recorded, list) else set()
     for file in files:
         path = f"plan/updates/{file.name}"
         group = read_json(report, path, file)
@@ -246,7 +251,9 @@ def check_updates(report: Report, plan: dict | None) -> None:
         else:
             if not any(op.get("op") == "test" for op in ops):
                 report.notes.append(f"note: {path} checks nothing, so it would overwrite edits made on the phone")
-            if plan is not None:
+            if group["id"] in decided:
+                report.notes.append(f"note: {path} is already recorded in {PLAN}: a phone skips it, so it was not tried")
+            elif plan is not None:
                 try_update(report, path, ops, plan)
     report.lines.append(f"plan updates: {names(files)}")
 
