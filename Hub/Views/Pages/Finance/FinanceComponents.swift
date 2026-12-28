@@ -30,7 +30,7 @@ struct FinanceToolPage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        Form { content }.navigationTitle(title)
+        Form { content }.hubReadableList().navigationTitle(title)
     }
 }
 

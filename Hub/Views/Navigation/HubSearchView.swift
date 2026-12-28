@@ -167,24 +167,21 @@ struct HubSearchView: View {
     @State private var opened = OverdueSelection()
 
     @State private var query = ""
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var onWidePad: Bool { HubIPad.isWide(sizeClass) }
 
     var body: some View {
         ScrollView {
-            HubPageColumn {
-                if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                    HubRowGroup {
-                        HubListRow("Add a paper", subtitle: "A statement, a payslip or a tax paper",
-                                   symbol: "doc.badge.plus", area: .finance, identifier: "search.addPaper",
-                                   tap: .action { HubRouter.shared.addingPaper = true })
-                            .hubTourAnchor(HubTourAnchorID.searchAddPaper)
-                        HubListRow(HubGuide.title, subtitle: "Short help for every page", symbol: "questionmark.circle",
-                                   identifier: "search.guide", tap: .value(HubRoute.guide))
-                    }
-                    .padding(.top, HubTheme.Space.inner)
+            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                // A grid of pages, so it takes the whole width: three or four tiles across, under
+                // the system's title and search field.
+                HubWidePageColumn {
+                    starts
+                        .padding(.top, HubTheme.Space.inner)
                     pages
-                } else {
-                    results
                 }
+            } else {
+                results
             }
         }
         .background(Color(uiColor: .systemGroupedBackground))
@@ -216,21 +213,46 @@ struct HubSearchView: View {
         }
     }
 
-    @ViewBuilder private var results: some View {
-        let found = HubSearchIndex.results(query, in: HubSearchIndex.entries(store: store, cards: cards))
-        if found.isEmpty {
-            ContentUnavailableView.search(text: query)
+    /// The two things that are not looked up by name: one card in a column, side by side on an iPad,
+    /// where one card across the wide page put each chevron a screen from its title.
+    @ViewBuilder private var starts: some View {
+        let addPaper = HubListRow("Add a paper", subtitle: "A statement, a payslip or a tax paper",
+                                  symbol: "doc.badge.plus", area: .finance, identifier: "search.addPaper",
+                                  tap: .action { HubRouter.shared.addingPaper = true })
+            .hubTourAnchor(HubTourAnchorID.searchAddPaper)
+        let guide = HubListRow(HubGuide.title, subtitle: "Short help for every page", symbol: "questionmark.circle",
+                               identifier: "search.guide", tap: .value(HubRoute.guide))
+        if onWidePad {
+            HubColumnsLayout(columns: 1, spacing: HubTheme.Space.cardGap, maximumColumns: 2) {
+                HubRowGroup { addPaper }
+                HubRowGroup { guide }
+            }
         } else {
-            let help = found.filter(\.isHelp)
-            let rest = found.filter { !$0.isHelp }
-            if !rest.isEmpty {
+            HubRowGroup {
+                addPaper
+                guide
+            }
+        }
+    }
+
+    /// Pages and records, then help topics under their own heading (mixed in, they read as pages);
+    /// beside each other on a wide iPad.
+    private var results: some View {
+        let found = HubSearchIndex.results(query, in: HubSearchIndex.entries(store: store, cards: cards))
+        let help = found.filter(\.isHelp)
+        let rest = found.filter { !$0.isHelp }
+        return HubPageColumns {
+            if found.isEmpty {
+                ContentUnavailableView.search(text: query)
+            } else if !rest.isEmpty {
                 rows(rest).padding(.top, HubTheme.Space.inner)
             }
-            // Help topics last, under their own heading: mixed in, they read as pages.
+        } secondary: {
             if !help.isEmpty {
                 HubPageSection("Help") { rows(help) }
             }
         }
+        .columnsOnPadOnly()
     }
 
     private func rows(_ entries: [HubSearchEntry]) -> some View {

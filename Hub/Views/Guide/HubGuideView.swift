@@ -94,6 +94,8 @@ private struct HubGuidePage<Content: View>: View {
     private let title: String
     private let area: HubTheme.Area?
     private let content: Content
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var titleInColumn: Bool { HubIPad.isWide(sizeClass) }
 
     init(_ title: String, area: HubTheme.Area?, @ViewBuilder content: () -> Content) {
         self.title = title
@@ -103,7 +105,11 @@ private struct HubGuidePage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            HubPageColumn { content }
+            // Read down one column at every width: a wider line of prose is harder to follow.
+            HubPageColumn {
+                if titleInColumn { HubColumnTitle(title) }
+                content
+            }
                 .background(alignment: .top) {
                     if let area {
                         area.wash
@@ -115,8 +121,7 @@ private struct HubGuidePage<Content: View>: View {
                 }
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        .hubColumnTitle(title, inColumn: titleInColumn, otherwise: .large)
     }
 }
 

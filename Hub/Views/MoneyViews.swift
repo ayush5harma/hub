@@ -5,6 +5,7 @@ import HubCore
 struct OffsetCalculatorPage: View {
     var body: some View {
         Form { Section("Offset illustration") { OffsetCalculatorView() } }
+            .hubReadableList()
             .navigationTitle("Offset calculator")
     }
 }

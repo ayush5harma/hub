@@ -34,6 +34,7 @@ struct JobPayPage: View {
                     .foregroundStyle(HubTheme.secondaryText)
                     .padding(.horizontal, HubTheme.Space.cardPadding)
             }
+        } secondary: {
             HubRowGroup {
                 HubListRow("Check an offer", subtitle: "Pay in hand and any payback", symbol: "indianrupeesign.circle",
                            area: .finance, identifier: "finance.jobSwitch.offer", tap: .action { sheet = .offer })
@@ -41,6 +42,7 @@ struct JobPayPage: View {
                            area: .finance, identifier: "finance.jobSwitch.editPackage", tap: .action { sheet = .package })
             }
         }
+        .columnsOnPadOnly()
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .offer: JobOfferSheet()
@@ -98,6 +100,7 @@ struct JobAssistantsPage: View {
                                area: .finance, identifier: "finance.jobSwitch.openDuet", tap: .action { openURL(Self.duet) })
                 }
             }
+        } secondary: {
             if ledger.isConnected {
                 HubPageSection("Daily check") {
                     HubRowGroup {
@@ -111,6 +114,7 @@ struct JobAssistantsPage: View {
                 }
             }
         }
+        .columnsOnPadOnly()
     }
 
     /// With a ledger the assistant writes into the sheet; without one it answers with lines to paste back.

@@ -10,7 +10,8 @@ struct CardAdvisorView: View {
     var body: some View {
         let today = HealthEngine.dateString(Date())
         let advice = CardAdvisor.adviseAll(workspace: store.workspace, catalog: store.catalog, today: today)
-        HubScreen {
+        let left = (advice.count + 1) / 2
+        HubColumnScreen {
             HubCard(category: "Right now", symbol: "questionmark.circle", tint: tint) {
                 HubHeadline(text: "The card that earns most on ₹100 today, after caps already used this cycle")
                 // Partner-wallet and Amazon Pay balance credits count: Axis's Zomato/Blinkit value back
@@ -18,7 +19,10 @@ struct CardAdvisorView: View {
                 HubProvenance("Your rules and rows as of \(HubFormat.date(today))", "wallet and Amazon Pay credits count",
                               "chased milestones count pro rata", "fees subtracted")
             }
-            ForEach(advice) { item in adviceCard(item) }
+        } primary: {
+            ForEach(advice.prefix(left)) { item in adviceCard(item) }
+        } secondary: {
+            ForEach(advice.dropFirst(left)) { item in adviceCard(item) }
         }
         .navigationTitle("Which card")
         .accessibilityIdentifier("cards.advisorView")

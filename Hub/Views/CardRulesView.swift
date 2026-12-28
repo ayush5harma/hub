@@ -13,7 +13,8 @@ struct CardRulesView: View {
         let ws = store.workspace
         let products = heldProducts(ws)
         let plan = CardRulesRefresh.termsInput(ws, catalog: store.catalog)
-        HubScreen {
+        let left = (products.count + 1) / 2
+        HubColumnScreen {
             // Only a hub can read an issuer's terms again, so without one there is nothing here to press.
             if HubConnectionState.shared.isConnected || refresh.running || refresh.waitingJob != nil {
                 HubCard(category: "Refresh", symbol: "arrow.clockwise", tint: tint) {
@@ -52,7 +53,10 @@ struct CardRulesView: View {
                 ForEach(proposed, id: \.cardKey) { proposal in proposalCard(proposal, ws: ws) }
             }
             HubLegacySectionHeader(title: "Your cards' rules")
-            ForEach(products, id: \.self) { key in statusCard(key, ws: ws) }
+        } primary: {
+            ForEach(products.prefix(left), id: \.self) { key in statusCard(key, ws: ws) }
+        } secondary: {
+            ForEach(products.dropFirst(left), id: \.self) { key in statusCard(key, ws: ws) }
         }
         .navigationTitle("Card rules")
         .accessibilityIdentifier("cards.rulesView")

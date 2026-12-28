@@ -40,6 +40,16 @@ struct HomeMoveInPage: View {
                     }
                 }
                 buying(plan)
+            } else {
+                HubHeroCard("Move-in shopping", value: HubMetricValue(value: nil),
+                            verdict: "List what you need to buy when you move in, with budgets and prices.",
+                            addTitle: "Start list", add: .action { starting = true })
+                    .addButtonIdentifier("movein.start")
+                    .padding(.top, HubTheme.Space.inner)
+            }
+        } secondary: {
+            // What is already there, and the page's help, beside what is still to buy.
+            if let plan = store.data.moveIn {
                 inHouseSection(plan)
                 if plan.walkthrough == nil {
                     HubPageSection("House walkthrough") {
@@ -56,15 +66,10 @@ struct HomeMoveInPage: View {
                         }
                     }
                 }
-            } else {
-                HubHeroCard("Move-in shopping", value: HubMetricValue(value: nil),
-                            verdict: "List what you need to buy when you move in, with budgets and prices.",
-                            addTitle: "Start list", add: .action { starting = true })
-                    .addButtonIdentifier("movein.start")
-                    .padding(.top, HubTheme.Space.inner)
             }
             HubAboutSection(howTo: HubPageHelp.lines(for: HubCategory.moveIn), paragraphs: about)
         }
+        .columnsOnPadOnly()
         .accessibilityIdentifier("home.moveIn")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { AskHubButton(section: .moveIn) } }
         .sheet(isPresented: $adding) { HomeMoveInAddItemSheet(editing: nil) }
@@ -232,7 +237,8 @@ struct HomeMoveInItemPage: View {
     var body: some View {
         let item = store.data.moveIn?.item(itemID)
         ScrollView {
-            HubPageColumn {
+            // A wide iPad sets the options found beside the item.
+            HubPageColumns {
                 if let item {
                     header(item)
                         .padding(.top, HubTheme.Space.inner)
@@ -249,6 +255,11 @@ struct HomeMoveInItemPage: View {
                     if item.status.isStillToBuy { researchSection(item) }
                     walkthroughSection(item)
                     statusSection(item)
+                } else {
+                    HomeEmptyRow(text: "This item is no longer in the list.")
+                }
+            } secondary: {
+                if let item {
                     HubPageSection("Options") {
                         if item.options.isEmpty {
                             HomeEmptyRow(text: "No options recorded yet. Research the item or refresh prices to look for some.")
@@ -256,10 +267,9 @@ struct HomeMoveInItemPage: View {
                         }
                         ForEach(item.options) { option in optionCard(option, item: item) }
                     }
-                } else {
-                    HomeEmptyRow(text: "This item is no longer in the list.")
                 }
             }
+            .columnsOnPadOnly()
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(item?.title ?? "Item")

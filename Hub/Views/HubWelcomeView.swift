@@ -114,6 +114,7 @@ private struct HubFirstAreasView: View {
                     .accessibilityIdentifier("firstRun.continue")
             }
         }
+        .hubReadableList()
         .navigationTitle("What do you want to keep here?")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()

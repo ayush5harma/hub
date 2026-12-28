@@ -32,11 +32,10 @@ struct HubCategoryPage<Content: View, Secondary: View>: View {
     private let level: HubPageLevel
     private let content: Content
     private let secondary: Secondary
+    private var onlyOnPad = false
 
     @Environment(\.hubCategory) private var category
     @Environment(\.horizontalSizeClass) private var sizeClass
-    /// On iPad: the in-page title has scrolled under the bar, so the bar shows the small title.
-    @State private var titleScrolledAway = false
 
     init(_ title: String, area: HubTheme.Area, level: HubPageLevel = .landing, @ViewBuilder content: () -> Content,
          @ViewBuilder secondary: () -> Secondary) {
@@ -47,11 +46,14 @@ struct HubCategoryPage<Content: View, Secondary: View>: View {
         self.secondary = secondary()
     }
 
-    /// iPad (regular width): the system puts a large title at the screen's leading edge while the
-    /// page sits in a centred readable column, so the two did not line up (seen on the owner's iPad,
-    /// 29 Nov 2026). There the title is the column's first line instead, and the bar's small title
-    /// fades in once it scrolls away, as a large title would. The iPhone keeps the system title.
     private var titleInColumn: Bool { sizeClass == .regular && level == .landing }
+
+    /// HubPageColumns.columnsOnPadOnly, for a page built on this one.
+    func columnsOnPadOnly() -> Self {
+        var copy = self
+        copy.onlyOnPad = true
+        return copy
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -68,23 +70,9 @@ struct HubCategoryPage<Content: View, Secondary: View>: View {
             // A tour step that rings something on this page (such as "How this works" at its
             // end) brings it on screen first.
             .hubTourScrollTarget(proxy)
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 48 } action: { _, away in
-                titleScrolledAway = away
-            }
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(titleInColumn || level == .inner ? .inline : .large)
-        .toolbar {
-            if titleInColumn {
-                ToolbarItem(placement: .principal) {
-                    Text(title)
-                        .font(.headline)
-                        .opacity(titleScrolledAway ? 1 : 0)
-                        .accessibilityHidden(!titleScrolledAway)
-                }
-            }
-        }
+        .hubColumnTitle(title, inColumn: titleInColumn, otherwise: level == .inner ? .inline : .large)
     }
 
     @ViewBuilder private var columns: some View {
@@ -93,24 +81,93 @@ struct HubCategoryPage<Content: View, Secondary: View>: View {
                 pageTitle
                 content
             }
+        } else if onlyOnPad {
+            twoColumns.columnsOnPadOnly()
         } else {
-            HubPageColumns {
-                pageTitle
-            } primary: {
-                content
-            } secondary: {
-                secondary
-            }
+            twoColumns
+        }
+    }
+
+    private var twoColumns: HubPageColumns<some View, Content, Secondary> {
+        HubPageColumns {
+            pageTitle
+        } primary: {
+            content
+        } secondary: {
+            secondary
         }
     }
 
     @ViewBuilder private var pageTitle: some View {
-        if titleInColumn {
-            Text(title)
-                .font(.largeTitle.bold())
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, HubTheme.Space.inner)
-        }
+        if titleInColumn { HubColumnTitle(title) }
+    }
+}
+
+/// iPad (regular width): the system puts a large title at the screen's leading edge while the page
+/// sits in a centred column, so the two did not line up (seen on the owner's iPad, 29 Nov 2026, and
+/// again on Today, 28 Dec 2026). There the title is the column's first line instead
+/// (HubColumnTitle), and the bar's small title fades in once it scrolls away, as a large title
+/// would. Elsewhere the system title stays.
+struct HubColumnTitle: View {
+    private let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Text(title)
+            .font(.largeTitle.bold())
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, HubTheme.Space.inner)
+    }
+}
+
+/// The bar that goes with HubColumnTitle; applied to the page's scroll view.
+private struct HubColumnTitleBar: ViewModifier {
+    let title: String
+    let inColumn: Bool
+    let otherwise: NavigationBarItem.TitleDisplayMode
+    /// The in-page title has scrolled under the bar, so the bar shows the small title.
+    @State private var scrolledAway = false
+
+    /// On iPad the tab bar has the middle of the bar, so anything set there, even the system title
+    /// unseen, takes a second row under it and put the large title 57 pt lower than on a tab without
+    /// one (measured 28 Dec 2026). There the system title is taken out until the in-page one has
+    /// scrolled away. The iPhone's bar is one row either way and keeps its own item in place.
+    private var onPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 48 } action: { _, away in
+                scrolledAway = away
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(inColumn ? .inline : otherwise)
+            .toolbar(removing: inColumn && onPad && !scrolledAway ? .title : nil)
+            .toolbar {
+                if inColumn && !onPad {
+                    ToolbarItem(placement: .principal) {
+                        Text(title)
+                            .font(.headline)
+                            .opacity(scrolledAway ? 1 : 0)
+                            .accessibilityHidden(!scrolledAway)
+                    }
+                }
+            }
+    }
+}
+
+extension View {
+    func hubColumnTitle(_ title: String, inColumn: Bool,
+                        otherwise: NavigationBarItem.TitleDisplayMode = .automatic) -> some View {
+        modifier(HubColumnTitleBar(title: title, inColumn: inColumn, otherwise: otherwise))
+    }
+}
+
+/// The iPad's own arrangements. Regular width alone is not enough for the ones added on 28 Dec
+/// 2026: the largest iPhones are regular in landscape, and their pages were to stay as they were.
+@MainActor enum HubIPad {
+    static func isWide(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
     }
 }
 
@@ -660,4 +717,51 @@ extension View {
             .onTapGesture(perform: action)
             .accessibilityElement(children: .combine)
     }
+}
+
+/// HubScreen for a tool page that is a run of like cards: a wide iPad sets them on the shared page
+/// grid, in two columns. Elsewhere it is HubScreen, the three parts in that order.
+struct HubColumnScreen<Header: View, Primary: View, Secondary: View>: View {
+    @ViewBuilder let header: Header
+    @ViewBuilder let primary: Primary
+    @ViewBuilder let secondary: Secondary
+
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    var body: some View {
+        if HubIPad.isWide(sizeClass) {
+            ScrollView {
+                HubPageColumns { header } primary: { primary } secondary: { secondary }
+                    .padding(.top, HubTheme.Space.inner)
+            }
+            .background(Color(uiColor: .systemGroupedBackground))
+        } else {
+            HubScreen {
+                header
+                primary
+                secondary
+            }
+        }
+    }
+}
+
+/// A List or Form pushed as a page. Across a wide iPad its rows ran the whole width, the label a
+/// screen from its value, so there it keeps the reading column, its background still to the edges.
+/// The room is added to the safe area: `contentMargins` measures from the screen's edge, under the
+/// landscape sidebar, and set the column off centre (28 Dec 2026).
+private struct HubReadableList: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var inset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            // Nothing added in a sheet, a narrow split or on an iPhone.
+            .safeAreaPadding(.horizontal, HubIPad.isWide(sizeClass) && inset > HubTheme.Space.margin ? inset : 0)
+            // Measured outside the padding, so the padding cannot feed back into it.
+            .onGeometryChange(for: CGFloat.self) { max(($0.size.width - HubTheme.readableWidth) / 2, 0) } action: { inset = $0 }
+    }
+}
+
+extension View {
+    func hubReadableList() -> some View { modifier(HubReadableList()) }
 }

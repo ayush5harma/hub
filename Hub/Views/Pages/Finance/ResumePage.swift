@@ -162,9 +162,11 @@ struct ResumePage: View {
         HubCategoryPage("Résumé", area: .finance) {
             if let main = store.main { current(main) } else { empty }
             if let problem = store.problem { ResumeProblemCard(problem: problem, prefix: "resume") }
+        } secondary: {
             jobCopies
             earlier
         }
+        .columnsOnPadOnly()
         .toolbar {
             // With no résumé the page's one button already brings it in.
             if store.main != nil { ToolbarItem(placement: .topBarTrailing) { files } }

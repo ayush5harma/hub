@@ -103,6 +103,17 @@ taught it, so read the code it points at before altering that behaviour.
 - Report a vulnerability privately (`SECURITY.md`); private reporting is on for
   the repository.
 
+## iPad layout (28 Dec 2026)
+
+- Every page goes through `HubPageColumns` / `HubPageColumn` (`Hub/Views/Design`):
+  one reading column on iPhone and narrow iPad widths, two columns when the
+  width allows. A new page uses them; it never sets its own margins or widths.
+- The large title sits on the column's grid at the same height on every tab.
+  Nothing goes in the middle of the navigation bar on iPad (it adds a row and
+  pushes the title down 57 pt).
+- The iPhone must draw exactly as before: compare screenshots when layout code
+  changes. `HubUITests/HubIPadLayoutTour` walks every page in both orientations.
+
 ## The update check
 
 - On open, at most once a day, a failed automatic check shows nothing, "Later"

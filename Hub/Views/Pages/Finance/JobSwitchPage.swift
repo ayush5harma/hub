@@ -115,8 +115,10 @@ struct JobSwitchPage: View {
                            })
                 sheetRow
             }
+        } secondary: {
             ResumeSection()
         }
+        .columnsOnPadOnly()
     }
 
     private func content(_ record: JobSwitchWorkspace) -> some View {

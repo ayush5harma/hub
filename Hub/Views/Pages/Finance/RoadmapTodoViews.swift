@@ -44,8 +44,10 @@ struct RoadmapActionPage: View {
     var body: some View {
         let today = HealthEngine.dateString(Date())
         ScrollView {
-            HubPageColumn {
-                if let event = store.financeWorkspace.roadmap?.events.first(where: { $0.id == eventID }) {
+            // A wide iPad puts what can be done with the item beside what it says.
+            let event = store.financeWorkspace.roadmap?.events.first { $0.id == eventID }
+            HubPageColumns {
+                if let event {
                     summary(event, today: today)
                     if event.status.isOpen {
                         Button { store.setRoadmapStatus(event.id, .done) } label: {
@@ -57,11 +59,13 @@ struct RoadmapActionPage: View {
                     if let why = event.action?.why, !why.isEmpty { text("Why", why, identifier: "roadmap.detail.why") }
                     if let steps = event.action?.steps, !steps.isEmpty { stepList(steps) }
                     if let note = event.note, !note.isEmpty { text("Note", note, identifier: "roadmap.detail.note") }
-                    actions(event, today: today)
                 } else {
                     Text("This item is no longer on the roadmap.").font(.body).padding(.top, HubTheme.Space.section)
                 }
+            } secondary: {
+                if let event { actions(event, today: today) }
             }
+            .columnsOnPadOnly()
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle(store.financeWorkspace.roadmap?.events.first { $0.id == eventID }?.action == nil ? "Roadmap item" : "To do")

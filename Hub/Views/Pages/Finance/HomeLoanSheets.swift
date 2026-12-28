@@ -200,6 +200,7 @@ struct LoanMonthsPage: View {
             }
             .padding(.vertical, 4)
         }
+        .hubReadableList()
         .navigationTitle("Month by month")
     }
 }

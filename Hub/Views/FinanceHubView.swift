@@ -152,6 +152,7 @@ struct FinanceSnapshotView: View {
                 NoteBox(text: "Leave unknown balances and due dates blank. No bank connection or payment is made.")
             }
         }
+        .hubReadableList()
         .navigationTitle("Bank balance")
     }
 

@@ -443,15 +443,19 @@ struct RoadmapMonthPage: View {
                                        trailing: FinanceFigure.compact(data.endBalance), trailingSpoken: FinanceFigure.full(data.endBalance))
                     }
                 }
+            } else {
+                HubAboutSection("Nothing dated", paragraphs: ["No item is dated in this month."])
+            }
+        } secondary: {
+            if let data {
                 HubPageSection("Items") {
                     FinanceRowCard {
                         ForEach(data.events) { event in RoadmapEventRow(event: event) { editing = $0 } }
                     }
                 }
-            } else {
-                HubAboutSection("Nothing dated", paragraphs: ["No item is dated in this month."])
             }
         }
+        .columnsOnPadOnly()
         .roadmapEventActions(editing: $editing)
     }
 }
@@ -462,18 +466,23 @@ struct RoadmapAllEventsPage: View {
     @State private var editing: RoadmapEvent?
 
     var body: some View {
+        let months = store.financeWorkspace.roadmap.map { RoadmapEngine.months($0) } ?? []
+        let left = HubPageColumnsLayout.leftCount(months.map { $0.events.count + 1 })
         HubCategoryPage("All items", area: .finance) {
-            if let roadmap = store.financeWorkspace.roadmap {
-                ForEach(RoadmapEngine.months(roadmap)) { month in
-                    HubPageSection(HubFormat.monthYear(month.month)) {
-                        FinanceRowCard {
-                            ForEach(month.events) { event in RoadmapEventRow(event: event) { editing = $0 } }
-                        }
-                    }
-                }
+            ForEach(months.prefix(left)) { section($0) }
+        } secondary: {
+            ForEach(months.dropFirst(left)) { section($0) }
+        }
+        .columnsOnPadOnly()
+        .roadmapEventActions(editing: $editing)
+    }
+
+    private func section(_ month: RoadmapMonth) -> some View {
+        HubPageSection(HubFormat.monthYear(month.month)) {
+            FinanceRowCard {
+                ForEach(month.events) { event in RoadmapEventRow(event: event) { editing = $0 } }
             }
         }
-        .roadmapEventActions(editing: $editing)
     }
 }
 

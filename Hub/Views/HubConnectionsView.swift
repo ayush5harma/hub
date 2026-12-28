@@ -114,6 +114,7 @@ struct HubConnectionsView: View {
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
         }
+        .hubReadableList()
         .navigationTitle("Connections")
         // As large, the title was drawn over the rows (iOS 27.0 simulator, 27 Dec 2026).
         .navigationBarTitleDisplayMode(.inline)

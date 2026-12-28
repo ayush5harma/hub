@@ -58,8 +58,13 @@ struct HomeLoanSchedulePage: View {
     let loan: HomeLoanStatus
 
     var body: some View {
+        let made = HomeLoanSchedule.make(loan)
+        let years = (try? made.get())?.rowsByYear ?? []
+        // The summary card is about ten rows tall, so it counts as a group when the years are split
+        // between the columns.
+        let left = max(HubPageColumnsLayout.leftCount([10] + years.map { $0.rows.count + 1 }) - 1, 0)
         HubCategoryPage("Repayment schedule", area: .home, level: .inner) {
-            switch HomeLoanSchedule.make(loan) {
+            switch made {
             case .success(let schedule):
                 summary(schedule)
                     .padding(.top, HubTheme.Space.inner)
@@ -72,21 +77,28 @@ struct HomeLoanSchedulePage: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("home.loan.schedule.rateNote")
                 }
-                ForEach(schedule.rowsByYear, id: \.year) { group in
-                    HubPageSection(group.year) {
-                        HubRowGroup {
-                            ForEach(group.rows) { row in HomeLoanScheduleRowView(row: row, moratoriumMonths: schedule.moratoriumMonths) }
-                        }
-                    }
-                }
-                about(schedule)
+                ForEach(years.prefix(left), id: \.year) { year($0.year, $0.rows, schedule) }
             case .failure(let error):
                 HubRowGroup { HomeEmptyRow(text: "Hub cannot rebuild the bank's table from these terms. \(error.explanation)") }
                     .padding(.top, HubTheme.Space.inner)
                     .accessibilityIdentifier("home.schedule.unavailable")
             }
+        } secondary: {
+            if case .success(let schedule) = made {
+                ForEach(years.dropFirst(left), id: \.year) { year($0.year, $0.rows, schedule) }
+                about(schedule)
+            }
         }
+        .columnsOnPadOnly()
         .accessibilityIdentifier("home.schedule")
+    }
+
+    private func year(_ year: String, _ rows: [HomeLoanScheduleRow], _ schedule: HomeLoanSchedule) -> some View {
+        HubPageSection(year) {
+            HubRowGroup {
+                ForEach(rows) { row in HomeLoanScheduleRowView(row: row, moratoriumMonths: schedule.moratoriumMonths) }
+            }
+        }
     }
 
     private func summary(_ schedule: HomeLoanSchedule) -> some View {

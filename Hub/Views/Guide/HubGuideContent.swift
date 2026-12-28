@@ -401,7 +401,7 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.5-50"
+    static let edition = "3.6-51"
     static let seenKey = "hub.whatsNew.seenVersion"
 
     struct Item: Identifiable {
@@ -412,6 +412,8 @@ enum HubWhatsNew {
     }
 
     static let items: [Item] = [
+        Item(symbol: "ipad.landscape", title: "Made for iPad",
+             detail: "Every page now sits on one grid on iPad. Today, Search, Job switch, the roadmap and the other pages use a second column on a wide screen instead of one narrow strip."),
         Item(symbol: "square.and.arrow.up.on.square.fill", title: "Share figures with assistants",
              detail: "A new switch under Job switch > Shared sheet writes your balances, investments, tax, loan, house and sprint figures to a Snapshot tab in your own sheet, so an assistant with your Google access can read them. It is off until you turn it on, and turning it off clears the tab."),
         Item(symbol: "calendar.badge.checkmark", title: "Your plan wins",
@@ -428,8 +430,6 @@ enum HubWhatsNew {
              detail: "Tap the figure at the top of Finance to change it. It keeps its own date, and the forecast starts from it."),
         Item(symbol: "house.fill", title: "Home loan at a glance",
              detail: "The page opens on the month you are debt-free and how much sooner than the EMI alone, then what to pay this month. Cards show each bill's amount and can be recorded as paid."),
-        Item(symbol: "sparkles", title: "Update with AI",
-             detail: "On Finance, Money roadmap, Investments and Home loan: paste a bank message or type what changed. Your hub proposes the changes and Hub saves only the ones you confirm."),
     ]
 
     /// Under UI tests the sheet would cover the screens they drive, so a DEBUG launch can skip it

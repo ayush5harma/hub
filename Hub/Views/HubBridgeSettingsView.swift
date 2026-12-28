@@ -81,6 +81,7 @@ struct HubBridgeSettingsView: View {
                     }
             }
         }
+        .hubReadableList()
         .navigationTitle("Hub connection")
         .accessibilityIdentifier("bridge.settings")
         .onAppear {
