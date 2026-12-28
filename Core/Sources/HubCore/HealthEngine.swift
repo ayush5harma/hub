@@ -186,6 +186,15 @@ public struct HealthRestartUndo: Equatable, Sendable {
             // stays linked, to be moved back or removed, and the old one is a past block or the same one.
             if (result.milestones[index].calendarEventID ?? "").isEmpty { result.milestones[index].calendarEventID = old.calendarEventID }
         }
+        // The archive dropped above held the only copy of the old ticks, so what was removed since comes back.
+        // Without links: Apply may have deleted its reminder or block, and a kept one is found by its Hub link.
+        for (position, old) in before.milestones.enumerated() where !result.milestones.contains(where: { $0.id == old.id }) {
+            var restored = old
+            restored.reminderID = nil
+            restored.calendarEventID = nil
+            result.milestones.insert(restored, at: min(position, result.milestones.count))
+            result.removedCheckpointIDs?.removeAll { $0 == old.id }
+        }
         if let cycle = after.cycleID { result.retiredCycleIDs = (result.retiredCycleIDs ?? []) + [cycle] }
         try HealthEngine.validate(result)
         return result

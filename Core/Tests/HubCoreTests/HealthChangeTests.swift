@@ -114,6 +114,21 @@ final class HealthChangeTests: XCTestCase {
         XCTAssertFalse(undone.milestones[2].completed, "a fixed date's tick is not the restart's to undo")
     }
 
+    /// The restart's archive holds the only copy of the old ticks and the undo drops it, so a checkpoint
+    /// removed in between has to come back or its tick is gone.
+    func testUndoBringsBackACheckpointRemovedSinceTheRestartWithItsTick() throws {
+        let before = sprint()
+        let after = try HealthEngine.restart(before, startDate: "2030-03-01")
+        let undo = HealthRestartUndo(before: before, after: after)
+        let undone = try undo.undone(try after.removingMilestone(id: "relative"))
+        XCTAssertEqual(undone.milestones.map(\.id), ["relative", "ahead", "fixed"], "where it was")
+        XCTAssertTrue(undone.milestones[0].completed)
+        XCTAssertNil(undone.milestones[0].reminderID, "Apply may have deleted it since; its Hub link finds it again")
+        XCTAssertNil(undone.milestones[0].calendarEventID)
+        XCTAssertEqual(undone.removedCheckpointIDs ?? [], [], "it is no longer a removed one")
+        XCTAssertEqual(undone.archivedCycles, before.archivedCycles)
+    }
+
     func testUndoIsRefusedAfterAnotherRestartAndForAFirstStart() throws {
         let before = sprint()
         let after = try HealthEngine.restart(before, startDate: "2030-03-01")
