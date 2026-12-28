@@ -10,7 +10,7 @@ import Foundation
 /// The most of each thing a profile may hold. Past a limit a file is left out and said so, except the total,
 /// which refuses the folder.
 public struct ProfileLimits: Sendable, Equatable {
-    /// profile.json, hub/connection.json, resume/name.txt.
+    /// profile.json, settings.json, hub/connection.json, resume/name.txt.
     public var textBytes = 100_000
     /// As `PlanStore.importPlan` refuses a plan.
     public var planBytes = 9_999_999
@@ -19,10 +19,15 @@ public struct ProfileLimits: Sendable, Equatable {
     public var documentBytes = 50_000_000
     public var mediaBytes = 1_000_000_000
     public var resumeBytes = 10_000_000
+    /// As `PlanStore.addPhoto` refuses a picture.
+    public var photoBytes = 24_000_000
     public var totalBytes = 2_000_000_000
     public var updates = 50
     public var documents = 100
     public var media = 20
+    public var photos = 500
+    /// Kept résumé copies; each may have a .tex and a .pdf in resume/versions.
+    public var resumeCopies = 200
     public init() {}
     public static let standard = ProfileLimits()
 }
@@ -74,6 +79,18 @@ public struct ProfileConnection: Equatable, Sendable {
     }
 }
 
+/// The choices kept in the app's settings rather than in the plan (settings.json). A part a file leaves
+/// out is left as it is on the phone.
+public struct ProfileSettings: Codable, Equatable, Sendable {
+    /// The name behind the avatar.
+    public var name: String?
+    /// The areas switched off, by `HubArea`'s words.
+    public var hiddenAreas: [String]?
+    public init(name: String? = nil, hiddenAreas: [String]? = nil) { self.name = name; self.hiddenAreas = hiddenAreas }
+    public var isEmpty: Bool { name == nil && hiddenAreas == nil }
+    public static let nameLimit = 100
+}
+
 /// What the preview shows: counts and names, no contents.
 public struct ProfileSummary: Equatable, Sendable {
     public var hasPlan = false
@@ -84,6 +101,9 @@ public struct ProfileSummary: Equatable, Sendable {
     public var media: [String] = []
     public var resume: [String] = []
     public var updates: [String] = []
+    public var photos: [String] = []
+    public var resumeCopies = 0
+    public var hasSettings = false
     public var hubHost: String?
     public var hasSheetAddress = false
     public init() {}
@@ -107,12 +127,21 @@ public struct ProfileFolder: Sendable {
     public private(set) var documents: [ProfileFile] = []
     public private(set) var media: [ProfileFile] = []
     public private(set) var resume: [ProfileFile] = []
+    /// Repair photos, by the names the plan's repairs hold.
+    public private(set) var photos: [ProfileFile] = []
+    /// resume/index.json and the files of resume/versions it names; empty when there is no usable list.
+    public private(set) var resumeHistory: [ProfileFile] = []
+    public private(set) var resumeLibrary: ResumeLibrary?
+    public private(set) var settings: ProfileSettings?
     public private(set) var connection: ProfileConnection?
     public private(set) var notes: [ProfileNote] = []
 
     public static let planPath = "plan/PersonalPlan.json"
     public static let cardsPath = "cards/CardsPersonal.json"
     public static let resumeNames = ["facts.json", "name.txt", "resume.pdf", "resume.tex"]
+    public static let resumeIndexPath = "resume/index.json"
+    public static let resumeVersionsFolder = "resume/versions"
+    public static let settingsPath = "settings.json"
     public static let imageExtensions = ["jpg", "jpeg", "png"]
 
     /// True for a name Hub may store a document or a video under: one plain component with no control or
@@ -212,6 +241,15 @@ public struct ProfileFolder: Sendable {
         for name in resumeNames {
             single("resume", name, limit: name == "name.txt" ? limits.textBytes : limits.resumeBytes)
         }
+        single("resume", "index.json", limit: limits.resumeBytes)
+        many(resumeVersionsFolder, limit: limits.resumeBytes, count: 2 * limits.resumeCopies, wrongKind: "Not a .tex or .pdf file.") {
+            ["tex", "pdf"].contains(($0 as NSString).pathExtension)
+        }
+        many("photos", limit: limits.photoBytes, count: limits.photos, wrongKind: "Not a .jpg picture.") {
+            // The app opens a repair photo only under a lower-case .jpg name.
+            $0.hasSuffix(".jpg")
+        }
+        single("", "settings.json", limit: limits.textBytes)
         single("hub", "connection.json", limit: limits.textBytes)
         // A linked folder is noted once however many names are looked for in it.
         var seen = Set<String>()
@@ -244,9 +282,11 @@ public struct ProfileFolder: Sendable {
                 profile.notes.append(ProfileNote(path: file.path, reason: error.localizedDescription))
             }
         }
+        profile.checkResumeHistory()
         // A folder whose only files were refused should say why, not that it is empty.
-        let nothing = profile.plan == nil && profile.cards == nil && profile.connection == nil
-            && (profile.updates + profile.documents + profile.media + profile.resume).isEmpty
+        let nothing = profile.plan == nil && profile.cards == nil && profile.connection == nil && profile.settings == nil
+            && (profile.updates + profile.documents + profile.media + profile.resume + profile.photos
+                + profile.resumeHistory).isEmpty
         if nothing && profile.notes.isEmpty { throw ProfileError.nothingToImport }
         return profile
     }
@@ -276,12 +316,17 @@ public struct ProfileFolder: Sendable {
             try PlanValidation.validate(decoded)
             plan = decoded
         case Self.cardsPath:
-            let seed = try JSONDecoder().decode(CardsSeed.self, from: bytes())
-            try CardsValidation.validate(CardsWorkspace().seeded(with: seed))
-            guard !seed.profiles.isEmpty || !seed.maskTerms.isEmpty else { throw Unfit(reason: "Holds no cards.") }
-            cards = seed
+            cards = try Self.cardsSeed(bytes())
         case "hub/connection.json":
             try addConnection(bytes(), path: file.path)
+        case Self.settingsPath:
+            try addSettings(bytes(), path: file.path)
+        case Self.resumeIndexPath:
+            guard let library = try? JSONDecoder().decode(ResumeLibrary.self, from: bytes()) else {
+                throw Unfit(reason: "Not a list of résumé copies.")
+            }
+            resumeLibrary = library
+            resumeHistory.append(file)
         default:
             if file.path.hasPrefix("plan/updates/") {
                 let ops = try PlanUpdate.read(bytes()).group.ops
@@ -295,6 +340,16 @@ public struct ProfileFolder: Sendable {
             } else if file.path.hasPrefix("media/") {
                 guard file.size > 0 else { throw Unfit(reason: "Empty.") }
                 media.append(file)
+            } else if file.path.hasPrefix("photos/") {
+                guard file.size > 0 else { throw Unfit(reason: "Empty.") }
+                photos.append(file)
+            } else if file.path.hasPrefix(Self.resumeVersionsFolder + "/") {
+                if file.name.hasSuffix(".pdf") {
+                    guard try isPDF() else { throw Unfit(reason: "Not a PDF.") }
+                } else {
+                    guard String(data: try bytes(), encoding: .utf8) != nil else { throw Unfit(reason: "Not UTF-8 text.") }
+                }
+                resumeHistory.append(file)
             } else {
                 switch file.name {
                 case "resume.pdf": guard try isPDF() else { throw Unfit(reason: "Not a PDF.") }
@@ -308,6 +363,75 @@ public struct ProfileFolder: Sendable {
                 resume.append(file)
             }
         }
+    }
+
+    private static func cardsSeed(_ data: Data) throws -> CardsSeed {
+        let seed = try JSONDecoder().decode(CardsSeed.self, from: data)
+        // As a restore refuses a figure past AmountLimit: statement totals are checked by nothing else.
+        guard BackupEngine.onlyUsableNumbers(try JSONDecoder().decode(JSONValue.self, from: data)) else {
+            throw Unfit(reason: "Has an amount too large to be real.")
+        }
+        let ids = Set(seed.profiles.map(\.id))
+        guard seed.transactions.allSatisfy({ ids.contains($0.cardId) }),
+              (seed.statements ?? []).allSatisfy({ ids.contains($0.cardId) }) else {
+            throw Unfit(reason: "Has a charge or a statement for a card it does not hold.")
+        }
+        try CardsValidation.validate(CardsWorkspace().importing(seed))
+        guard !seed.profiles.isEmpty || !seed.maskTerms.isEmpty || !(seed.ruleOverrides ?? []).isEmpty
+                || !(seed.quarantinedOverrides ?? []).isEmpty else { throw Unfit(reason: "Holds no cards.") }
+        return seed
+    }
+
+    private mutating func addSettings(_ data: Data, path: String) throws {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw Unfit(reason: "Not a JSON object.")
+        }
+        var found = ProfileSettings()
+        if let value = object["name"] {
+            guard let name = value as? String, name.count <= ProfileSettings.nameLimit,
+                  !name.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+                throw Unfit(reason: "name must be a short line of text.")
+            }
+            found.name = name.isEmpty ? nil : name
+        }
+        if let value = object["hiddenAreas"] {
+            guard let words = value as? [String] else { throw Unfit(reason: "hiddenAreas must be a list of words.") }
+            let known = words.filter { HubArea(rawValue: $0) != nil }
+            if known.count != words.count {
+                notes.append(ProfileNote(path: path, reason: "hiddenAreas has a word Hub does not know; it is ignored."))
+            }
+            found.hiddenAreas = known
+        }
+        if !found.isEmpty { settings = found }
+    }
+
+    /// The résumé copies are taken whole or not at all: an id becomes a file name on the phone, and the
+    /// page reads every file the list names.
+    private mutating func checkResumeHistory() {
+        defer { if resumeLibrary == nil { resumeHistory = [] } }
+        guard let library = resumeLibrary else {
+            if resumeHistory.contains(where: { $0.path != Self.resumeIndexPath }) {
+                notes.append(ProfileNote(path: Self.resumeVersionsFolder, reason: "Left out: there is no resume/index.json naming them."))
+            }
+            return
+        }
+        func refuse(_ reason: String) {
+            notes.append(ProfileNote(path: Self.resumeIndexPath, reason: reason))
+            resumeLibrary = nil
+        }
+        let ids = library.copies.map(\.id)
+        let safe = ids.allSatisfy { id in
+            !id.isEmpty && id.count <= 64 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }
+        }
+        guard safe, Set(ids).count == ids.count, library.main != nil else {
+            return refuse("The copies need their own plain ids, and mainID must name one of them.")
+        }
+        let wanted = Set(library.copies.flatMap { copy in
+            [copy.hasTex ? "\(copy.id).tex" : nil, copy.hasPDF ? "\(copy.id).pdf" : nil].compactMap { $0 }
+        })
+        let held = Set(resumeHistory.filter { $0.path != Self.resumeIndexPath }.map(\.name))
+        guard wanted.isSubset(of: held) else { return refuse("It names a copy whose file is missing.") }
+        resumeHistory = resumeHistory.filter { $0.path == Self.resumeIndexPath || wanted.contains($0.name) }
     }
 
     private mutating func addConnection(_ data: Data, path: String) throws {
@@ -373,6 +497,9 @@ public struct ProfileFolder: Sendable {
         summary.media = media.map(\.name)
         summary.resume = resume.map(\.name)
         summary.updates = updates.map(\.name)
+        summary.photos = photos.map(\.name)
+        summary.resumeCopies = resumeLibrary?.copies.count ?? 0
+        summary.hasSettings = settings != nil
         summary.hubHost = connection?.address?.host()
         summary.hasSheetAddress = connection?.sheetAddress != nil
         return summary

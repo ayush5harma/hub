@@ -560,13 +560,32 @@ public struct CardsWorkspace: Codable, Equatable, Sendable {
         var copy = self
         let record = seededIds ?? migratedRecord(for: seed)
         let ids = Set(profiles.map(\.id)).union(record.profiles)
-        copy.profiles += seed.profiles.filter { !ids.contains($0.id) }
+        let arriving = seed.profiles.filter { !ids.contains($0.id) }
+        copy.profiles += arriving
         let terms = Set(maskTerms.map { $0.lowercased() }).union(record.maskTerms)
         copy.maskTerms += seed.maskTerms.filter { !terms.contains($0.lowercased()) }
+        // An exported cards file carries history: a card's statements, their rows and its approved rules
+        // arrive with the card and only then, so no later launch brings back what was removed or undone.
+        let history = Set((seed.statements ?? []).map(\.id))
+        let cards = Set(arriving.map(\.id))
+        let products = Set(arriving.map(\.productKey))
+        let statements = (seed.statements ?? []).filter { statement in
+            cards.contains(statement.cardId) && !copy.statements.contains { $0.id == statement.id }
+        }
+        copy.statements += statements
+        let brought = Set(statements.map(\.id))
         let txnIds = Set(transactions.map(\.id)).union(record.transactions)
-        copy.transactions += seed.transactions.filter { !txnIds.contains($0.id) }.map { t in
+        copy.transactions += seed.transactions.filter { !txnIds.contains($0.id) }.compactMap { t in
+            if let statement = t.statementId, history.contains(statement) { return brought.contains(statement) ? t : nil }
             var m = t; m.provenance = .manual; m.statementId = nil; return m
         }
+        copy.ruleOverrides += (seed.ruleOverrides ?? []).filter { rule in
+            products.contains(rule.productKey) && !copy.ruleOverrides.contains { $0.productKey == rule.productKey }
+        }
+        copy.quarantinedOverrides += (seed.quarantinedOverrides ?? []).filter {
+            products.contains($0.productKey) && !copy.quarantinedOverrides.contains($0)
+        }
+        if copy.lastRulesRefresh == nil && !arriving.isEmpty { copy.lastRulesRefresh = seed.lastRulesRefresh }
         copy.seededIds = record.adding(seed)
         return copy
     }
@@ -587,20 +606,37 @@ public struct CardsSeed: Codable, Equatable, Sendable {
     public var schemaVersion: Int
     public var profiles: [CardProfile]
     public var maskTerms: [String]
-    /// Provisional rows known before their statement arrives; always seeded as `manual`.
+    /// Provisional rows known before their statement arrives, seeded as `manual`. A row whose
+    /// `statementId` names one of `statements` is that statement's and stays one.
     public var transactions: [CardTransaction]
+    // What an exported profile carries besides, each absent from a file that has none (ProfileExport).
+    public var statements: [CardStatement]?
+    public var ruleOverrides: [CardRuleOverride]?
+    public var quarantinedOverrides: [CardRuleOverride]?
+    public var lastRulesRefresh: String?
 
-    public init(profiles: [CardProfile] = [], maskTerms: [String] = [], transactions: [CardTransaction] = []) {
+    public init(profiles: [CardProfile] = [], maskTerms: [String] = [], transactions: [CardTransaction] = [],
+                statements: [CardStatement]? = nil, ruleOverrides: [CardRuleOverride]? = nil,
+                quarantinedOverrides: [CardRuleOverride]? = nil, lastRulesRefresh: String? = nil) {
         self.schemaVersion = CardsWorkspace.currentSchemaVersion
         self.profiles = profiles; self.maskTerms = maskTerms; self.transactions = transactions
+        self.statements = statements; self.ruleOverrides = ruleOverrides
+        self.quarantinedOverrides = quarantinedOverrides; self.lastRulesRefresh = lastRulesRefresh
     }
 
-    private enum CodingKeys: String, CodingKey { case schemaVersion, profiles, maskTerms, transactions }
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, profiles, maskTerms, transactions, statements, ruleOverrides, quarantinedOverrides,
+             lastRulesRefresh
+    }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         schemaVersion = try c.value(.schemaVersion, or: CardsWorkspace.currentSchemaVersion)
         profiles = try c.value(.profiles, or: [])
         maskTerms = try c.value(.maskTerms, or: [])
         transactions = try c.value(.transactions, or: [])
+        statements = try c.decodeIfPresent([CardStatement].self, forKey: .statements)
+        ruleOverrides = try c.decodeIfPresent([CardRuleOverride].self, forKey: .ruleOverrides)
+        quarantinedOverrides = try c.decodeIfPresent([CardRuleOverride].self, forKey: .quarantinedOverrides)
+        lastRulesRefresh = try c.decodeIfPresent(String.self, forKey: .lastRulesRefresh)
     }
 }

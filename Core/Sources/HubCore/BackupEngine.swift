@@ -315,7 +315,7 @@ public struct BackupEngine: Sendable {
 
     /// A figure past `AmountLimit` is refused before anything changes. Only the numbers are judged, so a
     /// backup taken while a record failed some other rule still restores (2026-12-27).
-    private static func onlyUsableNumbers(_ value: JSONValue) -> Bool {
+    static func onlyUsableNumbers(_ value: JSONValue) -> Bool {
         switch value {
         case .number(let number): AmountLimit.holds(number)
         case .array(let list): list.allSatisfy(onlyUsableNumbers)
