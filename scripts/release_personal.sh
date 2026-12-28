@@ -47,9 +47,9 @@ signing = build.get("signing") or {}
 # As scripts/generate_project.py decides it: on by default when there is a team.
 widget = build.get("widget", bool(build.get("team"))) is True
 
-def need(value, name):
+def need(value, name, hint=""):
     if not isinstance(value, str) or not value or "\n" in value:
-        sys.exit(f"release_personal: build.json needs {name}")
+        sys.exit(f"release_personal: build.json needs {name}{hint}")
     return value
 
 def path(name):
@@ -59,9 +59,10 @@ def path(name):
         sys.exit(f"release_personal: signing.{name} names a file that is not there")
     return full
 
-print(need(signing.get("identity"), "signing.identity"))
+bundle = need(build.get("bundleId"), "bundleId", ", an id of your own such as com.yourname.hub")
+print(need(signing.get("identity"), "signing.identity", " (security find-identity -v -p codesigning lists yours)"))
 print("yes" if widget else "no")
-print(need(build.get("bundleId"), "bundleId"))
+print(bundle)
 print((build.get("device") or {}).get("udid") or "")
 print(path("appProfile"))
 print(path("appEntitlements"))

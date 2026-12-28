@@ -375,7 +375,7 @@ def main() -> None:
     chosen = next((path for path in candidates if path.is_file()), None)
     public = identity({"updateRepository": PUBLIC_UPDATE_REPOSITORY}, "defaults")
     # A local project never inherits the published update repository, with or without a build.json.
-    who = identity(read_json(chosen), chosen.name) if chosen else identity({}, "defaults")
+    who = identity(read_json(chosen), chosen.name, own=bool(profile)) if chosen else identity({}, "defaults")
     if args.personal and not chosen:
         raise SystemExit("--personal needs your names: put your build.json at the repository root as Hub.local.json, "
                          "or use --profile <folder with build.json>. Under the public names it would install a "

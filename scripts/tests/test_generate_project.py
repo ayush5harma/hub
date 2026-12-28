@@ -118,19 +118,23 @@ class GenerateProjectTests(unittest.TestCase):
         self.assertFalse(self.tree.exists("Hub-local.xcodeproj"))
         self.assertIn(PUBLIC_ID, output)
 
-    def test_template_profile_gives_its_team_both_groups_and_the_widget(self):
-        template = json.loads((REPO / "template/profile/build.json").read_text())
-        shutil.copy(REPO / "template/profile/build.json", self.profile / "build.json")
+    def template_build(self, **filled):
+        """The template's build.json as a newcomer leaves it: only what they wrote is changed."""
+        build = json.loads((REPO / "template/profile/build.json").read_text())
+        build.update(filled)
+        self.put("build.json", json.dumps(build))
+        return build
+
+    def test_the_template_needs_only_a_bundle_id_and_a_team(self):
+        self.template_build(bundleId="org.example.hub", team="ZZZZZ99999")
         self.ok("--profile", str(self.profile))
         local = self.tree.project("Hub-local")
-        self.assertEqual(settings(local, "DEVELOPMENT_TEAM"), {template["team"]})
-        self.assertEqual(settings(local, "HUB_APP_KEYCHAIN_ACCESS_GROUP"), {template["appKeychainGroup"]})
-        self.assertEqual(settings(local, "HUB_SHARED_KEYCHAIN_ACCESS_GROUP"), {template["sharedKeychainGroup"]})
-        self.assertTrue(template["appKeychainGroup"].startswith(template["team"] + "."))
-        self.assertTrue(template["sharedKeychainGroup"].startswith(template["team"] + "."))
+        self.assertEqual(settings(local, "DEVELOPMENT_TEAM"), {"ZZZZZ99999"})
+        self.assertEqual(settings(local, "HUB_APP_KEYCHAIN_ACCESS_GROUP"), {"ZZZZZ99999.org.example.hub"})
+        self.assertEqual(settings(local, "HUB_SHARED_KEYCHAIN_ACCESS_GROUP"), {"ZZZZZ99999.org.example.hub.shared"})
         self.assertIn("name = HubWidgets;", local)
         self.assertIn("Embed App Extensions", local)
-        self.assertIn(template["widgetBundleId"], settings(local, "PRODUCT_BUNDLE_IDENTIFIER"))
+        self.assertIn("org.example.hub.HubWidgets", settings(local, "PRODUCT_BUNDLE_IDENTIFIER"))
         self.assertEqual(settings(local, "CODE_SIGN_ENTITLEMENTS"),
                          {"Hub/Hub.entitlements", "HubWidgets/HubWidgets.entitlements"})
         scheme = (self.tree.root / "Hub-local.xcodeproj/xcshareddata/xcschemes/Hub.xcscheme").read_text()
@@ -253,6 +257,26 @@ class GenerateProjectTests(unittest.TestCase):
                 self.put("build.json", json.dumps(dict(PROFILE, **changed)))
                 self.assertIn(word, self.refused("--profile", str(self.profile)))
         self.assertIn("nowhere", self.refused("--profile", str(self.profile / "nowhere")))
+
+    def test_placeholders_and_ids_outside_the_app_are_refused_with_what_to_write(self):
+        for changed, word in (
+            ({"team": "ABCDE12345"}, "your own 10-character"),
+            ({"bundleId": "com.example.hub"}, "com.yourname.hub"),
+            ({"appKeychainGroup": "ZZZZZ99999.com.example.hub"}, "appKeychainGroup still holds"),
+            ({"sharedKeychainGroup": "LOCAL00000.org.example.Shared"}, "must start with your team, ZZZZZ99999."),
+            ({"widgetBundleId": "org.example.elsewhere.widgets"}, "org.example.myhub.HubWidgets"),
+        ):
+            with self.subTest(changed):
+                self.put("build.json", json.dumps(dict(PROFILE, **changed)))
+                self.assertIn(word, self.refused("--profile", str(self.profile)))
+
+    def test_a_profile_with_a_team_and_no_bundle_id_does_not_borrow_the_published_one(self):
+        self.put("build.json", json.dumps({"team": "ZZZZZ99999"}))
+        self.assertIn("write bundleId", self.refused("--profile", str(self.profile)))
+        # Without a team nothing is signed, so the public names are still fine.
+        self.put("build.json", json.dumps({"team": ""}))
+        self.ok("--profile", str(self.profile))
+        self.assertIn(PUBLIC_ID, settings(self.tree.project("Hub-local"), "PRODUCT_BUNDLE_IDENTIFIER"))
 
     def test_a_broken_seed_or_a_clashing_name_is_refused(self):
         self.put("build.json", json.dumps(PROFILE))

@@ -27,23 +27,28 @@ from urllib.parse import urlsplit
 # Isolated mode (python3 -I) leaves this script's own folder off the path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import plan_schema
-from hub_identity import identity
+from hub_identity import EXAMPLE_ID, EXAMPLE_TEAMS, identity
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "template" / "profile"
 
 MB = 1_000_000
 LIMITS = {"text": 100_000, "plan": 10 * MB - 1, "cards": 5 * MB, "update": MB, "document": 50 * MB,
-          "media": 1000 * MB, "resume": 10 * MB, "total": 2000 * MB}
-MOST = {"updates": 50, "documents": 100, "media": 20}
+          "media": 1000 * MB, "resume": 10 * MB, "photo": 24 * MB, "total": 2000 * MB}
+MOST = {"updates": 50, "documents": 100, "media": 20, "photos": 500, "versions": 400}
 VIDEOS = (".mp4", ".mov", ".m4v")
 PICTURES = (".jpg", ".jpeg", ".png")
 RESUME = ("facts.json", "name.txt", "resume.pdf", "resume.tex")
+RESUME_INDEX = "resume/index.json"
+# HubArea's words (Core/Sources/HubCore/HubAreas.swift), and the largest amount Hub stores (AmountLimit).
+AREAS = ("home", "money", "health", "homeLoan", "cards", "investments", "tax", "heldMoney", "jobSwitch")
+AMOUNT = 1e12
+CARD_LISTS = ("profiles", "maskTerms", "transactions", "statements", "ruleOverrides", "quarantinedOverrides")
 OPERATIONS = ("test", "replace", "add", "remove")
 SHEET = re.compile(r"https://script\.google\.com/macros/s/[A-Za-z0-9_\-]+/exec")
 PLAN = "plan/PersonalPlan.json"
 # Folders where a file under another name is read by nothing, so a misspelt one would pass unnoticed.
 NAMED = {"plan": ("PersonalPlan.json",), "cards": ("CardsPersonal.json",), "hub": ("connection.json",),
-         "resume": RESUME}
+         "resume": RESUME + ("index.json",)}
 # A profile carries addresses and settings. A private key never belongs in it.
 KEY_FILES = (".p12", ".pfx", ".pem", ".key", ".p8")
 SIGNING_FILES = ("appProfile", "widgetProfile", "appEntitlements", "widgetEntitlements")
@@ -258,21 +263,114 @@ def check_updates(report: Report, plan: dict | None) -> None:
     report.lines.append(f"plan updates: {names(files)}")
 
 
+def usable_numbers(value: object) -> bool:
+    """No number past what Hub stores, as the app judges a cards file; a set-aside rule set is not read."""
+    if isinstance(value, bool):
+        return True
+    if isinstance(value, (int, float)):
+        return -AMOUNT <= value <= AMOUNT  # False for NaN and the infinities
+    if isinstance(value, list):
+        return all(usable_numbers(v) for v in value)
+    if isinstance(value, dict):
+        return all(k == "quarantinedOverrides" or usable_numbers(v) for k, v in value.items())
+    return True
+
+
 def check_cards(report: Report) -> None:
-    file = report.file("cards/CardsPersonal.json", "cards")
-    seed = read_json(report, "cards/CardsPersonal.json", file) if file else None
-    profiles = seed.get("profiles", []) if isinstance(seed, dict) else []
+    path = "cards/CardsPersonal.json"
+    file = report.file(path, "cards")
+    seed = read_json(report, path, file) if file else None
+    cards = isinstance(seed, dict) and isinstance(seed.get("profiles", []), list)
+    profiles = seed.get("profiles", []) if cards else []
     if seed is not None:
-        ids = [p.get("id") for p in profiles if isinstance(p, dict)] if isinstance(profiles, list) else []
-        if not isinstance(seed, dict) or not isinstance(profiles, list) or len(ids) != len(profiles):
-            report.error("cards/CardsPersonal.json", "not a cards file")
+        if not cards or any(seed.get(k) is not None and not isinstance(seed[k], list) for k in CARD_LISTS):
+            report.error(path, "not a cards file")
         else:
-            if any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
-                report.error("cards/CardsPersonal.json", "every card needs its own id")
-            if any(p.get("last4") is not None and not re.fullmatch(r"\d{4}", str(p["last4"])) for p in profiles):
-                report.error("cards/CardsPersonal.json", "last4 must be four digits")
-    count = len(profiles) if isinstance(profiles, list) else 0
-    report.lines.append(f"cards: {report.absent('cards/CardsPersonal.json', count)}")
+            check_card_rows(report, path, seed, profiles)
+    report.lines.append(f"cards: {report.absent(path, len(profiles))}")
+
+
+def check_card_rows(report: Report, path: str, seed: dict, profiles: list) -> None:
+    ids = [p.get("id") for p in profiles if isinstance(p, dict)]
+    if len(ids) != len(profiles) or any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
+        report.error(path, "every card needs its own id")
+        return
+    if any(p.get("last4") is not None and not re.fullmatch(r"\d{4}", str(p["last4"])) for p in profiles):
+        report.error(path, "last4 must be four digits")
+    for key, needs in (("transactions", ("id", "cardId", "date")), ("statements", ("id", "cardId"))):
+        for row in seed.get(key) or []:
+            if not (isinstance(row, dict) and all(isinstance(row.get(n), str) for n in needs)):
+                report.error(path, f"every one of {key} needs {', '.join(needs)}")
+                break
+            if row["cardId"] not in ids:
+                report.error(path, f"{key} has a row for a card the file does not hold")
+                break
+    for key in ("ruleOverrides", "quarantinedOverrides"):
+        if any(not (isinstance(r, dict) and isinstance(r.get("productKey"), str) and isinstance(r.get("current"), dict))
+               for r in seed.get(key) or []):
+            report.error(path, f"every one of {key} needs a productKey and a current rule set")
+    if not usable_numbers(seed):
+        report.error(path, "has an amount too large to be real")
+
+
+def check_settings(report: Report) -> None:
+    path = "settings.json"
+    file = report.file(path, "text")
+    found = read_json(report, path, file) if file else None
+    if found is not None:
+        if not isinstance(found, dict):
+            report.error(path, "not a JSON object")
+        else:
+            if set(found) - {"name", "hiddenAreas"}:
+                report.notes.append(f"note: {path}: Hub reads only name and hiddenAreas")
+            name = found.get("name")
+            if name is not None and not (isinstance(name, str) and len(name) <= 100
+                                         and not any(unicodedata.category(c) == "Cc" for c in name)):
+                report.error(path, "name must be a short line of text")
+            areas = found.get("hiddenAreas")
+            if areas is not None and not (isinstance(areas, list) and all(a in AREAS for a in areas)):
+                report.error(path, f"hiddenAreas must be a list from: {', '.join(AREAS)}")
+    report.lines.append(f"settings: {report.absent(path, 'yes' if file else 'none')}")
+
+
+def check_photos(report: Report, plan: dict | None) -> None:
+    photos = report.folder("photos", "photo", lambda n: n.endswith(".jpg"), "not a .jpg picture", "photos")
+    for file in photos:
+        if not file.name.endswith(".jpg"):
+            report.error(f"photos/{file.name}", "the app opens a repair photo only under a lower-case .jpg name")
+    report.lines.append(f"repair photos: {len(photos)}")
+    held = {f.name for f in photos} | {Path(p).name for p in report.waiting}
+    snags = plan.get("snags") if isinstance(plan, dict) else None
+    named = [n for s in snags or [] if isinstance(s, dict) for n in s.get("photoNames") or []]
+    missing = [n for n in named if n not in held]
+    if missing:
+        report.notes.append(f"note: the plan names {len(missing)} repair photos the folder does not hold")
+
+
+def check_resume_history(report: Report) -> None:
+    files = report.folder("resume/versions", "resume", lambda n: n.endswith((".tex", ".pdf")),
+                          "not a .tex or .pdf file", "versions")
+    for file in files:
+        if file.name.lower().endswith(".pdf"):
+            check_pdf(report, f"resume/versions/{file.name}", file)
+    file = report.file(RESUME_INDEX, "resume")
+    found = read_json(report, RESUME_INDEX, file) if file else None
+    if found is None:
+        if files and not (report.root / RESUME_INDEX).exists():
+            report.notes.append(f"note: resume/versions: not imported without {RESUME_INDEX}")
+        return
+    copies = found.get("copies") if isinstance(found, dict) else None
+    ids = [c.get("id") for c in copies if isinstance(c, dict)] if isinstance(copies, list) else []
+    if (not isinstance(copies, list) or len(ids) != len(copies) or len(set(map(str, ids))) != len(ids)
+            or not all(isinstance(i, str) and re.fullmatch(r"[A-Za-z0-9-]{1,64}", i) for i in ids)
+            or found.get("mainID") not in ids):
+        report.error(RESUME_INDEX, "the copies need their own plain ids, and mainID must name one of them")
+        return
+    held = {f.name for f in files} | {Path(p).name for p in report.waiting}
+    wanted = [f"{c['id']}.{ext}" for c in copies for ext, key in (("tex", "hasTex"), ("pdf", "hasPDF")) if c.get(key)]
+    if any(name not in held for name in wanted):
+        report.error(RESUME_INDEX, "names a copy whose file is missing from resume/versions")
+    report.lines.append(f"résumé copies: {len(copies)}")
 
 
 def check_files(report: Report, named: list[str]) -> None:
@@ -348,14 +446,42 @@ def check_build(report: Report) -> None:
         report.error("build.json", "signing must be an object")
         return
     try:
-        identity(build, "build.json")
+        identity(build, "build.json", own=True)
     except SystemExit as problem:
         report.error("build.json", str(problem).removeprefix("build.json: "))
+    check_signing(report, build, signing)
+    report.lines.append("build settings: yes")
+
+
+def check_signing(report: Report, build: dict, signing: dict) -> None:
+    """signing and device are what release_personal.sh signs with. Naming a certificate says they are meant to
+    be used; until then an untouched sample file is only pointed out, as Xcode signs without them."""
+    name = str(signing.get("identity") or "")
+    if "Example Person" in name or any(team in name for team in EXAMPLE_TEAMS):
+        report.error("build.json", "signing.identity is the example: write your certificate's name "
+                                   "(security find-identity -v -p codesigning lists them), or leave it empty")
     for key in SIGNING_FILES:
         value = signing.get(key)
-        if value and not signing_path(report.root, str(value)).is_file():
+        if not value:
+            continue
+        file = signing_path(report.root, str(value))
+        if not file.is_file():
             report.notes.append(f"note: build.json: signing.{key} names a file that is not there; a Mac build needs it")
-    report.lines.append("build settings: yes")
+            continue
+        if not (key.endswith("Entitlements") and build.get("team")):
+            continue
+        data = report.read(f"build.json: signing.{key}", file) or b""
+        if EXAMPLE_ID.encode() in data or any(team.encode() in data for team in EXAMPLE_TEAMS):
+            why = (f"signing.{key} still holds the example team or ids: write your team, bundleId and Keychain "
+                   "groups into that file")
+            if name:
+                report.error("build.json", why)
+            else:
+                report.notes.append(f"note: build.json: {why} before release_personal.sh")
+    device = build.get("device")
+    udid = str((device if isinstance(device, dict) else {}).get("udid") or "")
+    if udid and set(udid) <= {"0", "-"}:
+        report.notes.append("note: build.json: device.udid is the example; only the printed install command uses it")
 
 
 def signing_path(root: Path, value: str) -> Path:
@@ -397,6 +523,9 @@ def check(root: Path) -> int:
     check_updates(report, plan)
     check_cards(report)
     check_files(report, named)
+    check_resume_history(report)
+    check_photos(report, plan)
+    check_settings(report)
     check_connection(report)
     check_build(report)
     check_strays(report)
@@ -404,8 +533,8 @@ def check(root: Path) -> int:
     if report.total > LIMITS["total"]:
         report.error(".", "the folder is larger than the app imports")
     holds = any(report.root.joinpath(p).exists() for p in (
-        "plan/PersonalPlan.json", "plan/updates", "cards/CardsPersonal.json", "documents", "media", "resume",
-        "hub/connection.json"))
+        "plan/PersonalPlan.json", "plan/updates", "cards/CardsPersonal.json", "documents", "media", "photos",
+        "resume", "settings.json", "hub/connection.json"))
     if not holds and not report.waiting:
         report.error(".", "nothing here that Hub reads")
     print("\n".join(report.lines + report.notes + report.errors))
