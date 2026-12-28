@@ -16,6 +16,16 @@
       "category": "lifestyle",
       "versions": [
         {
+          "version": "3.7",
+          "buildVersion": "52",
+          "date": "2026-12-28",
+          "localizedDescription": "Made for iPad: every page on one grid, wide screens use a second column. What's New is headed with the right version.",
+          "downloadURL": "https://github.com/ayush5harma/hub/releases/download/v3.7/Hub-3.7.ipa",
+          "size": 12471016,
+          "sha256": "ce06fabeb4303514e753bfdc646a435968dd9ce98193099864cb870f606c5dd6",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "3.5",
           "buildVersion": "50",
           "date": "2026-12-28",
