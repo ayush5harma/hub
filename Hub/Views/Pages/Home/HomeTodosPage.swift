@@ -9,6 +9,8 @@ struct HomeTodosPage: View {
     @State private var showsDone = false
     @State private var showsDropped = false
     @State private var adding = false
+    /// The last tick on an open group: the row is folded away under Done, so its way back stays.
+    @State private var last: (group: String, id: String, tick: HubDoneTick)?
 
     var body: some View {
         let model = HomeAreaModel(store: store)
@@ -18,12 +20,12 @@ struct HomeTodosPage: View {
                            hint: "Opens a new to-do", identifier: "todos.add", tap: .action { adding = true })
             }
             .padding(.top, HubTheme.Space.inner)
-            if !model.overdueTasks.isEmpty {
+            if !model.overdueTasks.isEmpty || undo(in: "Overdue", model) != nil {
                 group("Overdue", tasks: model.overdueTasks, model: model)
             }
             group("Upcoming", tasks: model.datedOpenTasks, model: model, empty: "Nothing dated ahead.")
         } secondary: {
-            if !model.undatedOpenTasks.isEmpty {
+            if !model.undatedOpenTasks.isEmpty || undo(in: "No date", model) != nil {
                 group("No date", tasks: model.undatedOpenTasks, model: model)
             }
             done(model)
@@ -36,12 +38,27 @@ struct HomeTodosPage: View {
     }
 
     private func group(_ title: String, tasks: [JourneyTask], model: HomeAreaModel, empty: String? = nil) -> some View {
-        HubPageSection(title) {
+        let back = undo(in: title, model)
+        return HubPageSection(title) {
             HubRowGroup {
-                if tasks.isEmpty, let empty { HomeEmptyRow(text: empty) }
-                ForEach(tasks) { task in HomeTaskRow(task: task, model: model) }
+                if tasks.isEmpty, back == nil, let empty { HomeEmptyRow(text: empty) }
+                ForEach(tasks) { task in
+                    HomeTaskRow(task: task, model: model) { last = (title, task.id, $0) }
+                }
+                if let back {
+                    HubUndoRow(back.title, identifier: "home.todos.undo") {
+                        back.undo()
+                        last = nil
+                    }
+                }
             }
         }
+    }
+
+    /// Gone once the to-do is open again, however that happened.
+    private func undo(in group: String, _ model: HomeAreaModel) -> HubDoneTick? {
+        guard let last, last.group == group, model.doneTasks.contains(where: { $0.id == last.id }) else { return nil }
+        return last.tick
     }
 
     @ViewBuilder private func done(_ model: HomeAreaModel) -> some View {
