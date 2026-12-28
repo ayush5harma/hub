@@ -29,7 +29,12 @@ public struct ProfileExport: Sendable {
         self.plan = plan; self.cards = cards; self.today = today
     }
 
-    public static func folderName(today: String) -> String { "Hub profile \(today)" }
+    /// The time is in the name so a second export the same day does not meet the first: choosing "Replace"
+    /// in Files left the mover open and the folder was never reported saved (simulator, 29 Dec 2026).
+    public static func folderName(today: String, at time: Date = Date()) -> String {
+        let clock = Calendar.current.dateComponents([.hour, .minute, .second], from: time)
+        return "Hub profile \(today) " + String(format: "%02d%02d%02d", clock.hour ?? 0, clock.minute ?? 0, clock.second ?? 0)
+    }
 
     /// The papers, and the walkthrough video, a plan names. Some may be only inside the app's build.
     public static func namedFiles(in plan: PlanData) -> [String] {

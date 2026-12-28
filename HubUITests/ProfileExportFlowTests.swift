@@ -60,7 +60,10 @@ final class ProfileExportFlowTests: XCTestCase {
         let place = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("export-" + UUID().uuidString)
         addTeardownBlock { try? FileManager.default.removeItem(at: place) }
 
-        var app = launch(["-HubDemoRich"], environment: ["HubTestExportFolder": place.path])
+        // The demo plan names one paper; the stand-in for a build that holds it makes the export whole.
+        var app = launch(["-HubDemoRich"], environment: [
+            "HubTestExportFolder": place.path, "HubTestDocumentName": HomeDocumentsFlowTests.documentName,
+            "HubTestDocumentBase64": HomeDocumentsFlowTests.fictionalPDF().base64EncodedString()])
         let before = figures(app)
         openSettings(app)
         let name = app.textFields["settings.name"]
@@ -93,8 +96,10 @@ final class ProfileExportFlowTests: XCTestCase {
         let confirm = app.buttons["profile.confirm"]
         XCTAssertTrue(app.reveal(confirm))
         confirm.tap()
-        XCTAssertTrue(element("profile.done", in: app).waitForExistence(timeout: 30))
+        // The report is taller than the screen and a Form builds only what is near it, so Continue, at its
+        // foot, is what says the import ran.
         let proceed = app.buttons["profile.continue"]
+        XCTAssertTrue(proceed.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertTrue(app.reveal(proceed))
         proceed.tap()
 
@@ -153,13 +158,14 @@ final class ProfileExportFlowTests: XCTestCase {
         openSettings(app)
         openExport(app)
         app.buttons["export.now"].tap()
-        let save = app.buttons["Save"].firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 60), app.debugDescription)
+        let move = app.buttons["Move"].firstMatch, save = app.buttons["Save"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 30) || save.waitForExistence(timeout: 30), app.debugDescription)
         shot("export-5-picker")
-        save.tap()
-        // A second run finds the first one's folder there and is asked about it.
-        let replace = app.buttons["Replace"].firstMatch
-        if replace.waitForExistence(timeout: 3) { replace.tap() }
-        XCTAssertTrue(element("export.done", in: app).waitForExistence(timeout: 30), app.debugDescription)
+        (move.exists ? move : save).tap()
+        // Each export carries its time, so a folder an earlier run left is not asked about. Files' own
+        // "Replace" question is outside what this test can query (29 Dec 2026).
+        let saved = element("export.done", in: app)
+        if !saved.waitForExistence(timeout: 30) { shot("export-fail-picker") }
+        XCTAssertTrue(saved.exists, app.debugDescription)
     }
 }

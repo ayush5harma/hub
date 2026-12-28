@@ -87,7 +87,7 @@ import HubCore
         XCTAssertNil(source.refusal)
         let (folder, notes) = try HubProfileExport.write(source.gather(), into: try temporaryDirectory())
         XCTAssertEqual(notes, [])
-        XCTAssertEqual(folder.lastPathComponent, "Hub profile \(today)")
+        XCTAssertTrue(folder.lastPathComponent.hasPrefix("Hub profile \(today) "), folder.lastPathComponent)
 
         let profile = try read(folder)
         XCTAssertEqual(profile.notes, [])

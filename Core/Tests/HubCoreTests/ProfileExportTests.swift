@@ -492,6 +492,14 @@ struct ProfileExportInventoryTests {
         #expect(Set(listed) == Set(ProfileExportInventory.settingsKeys.keys))
     }
 
+    @Test("two exports on one day do not share a folder name")
+    func folderNames() {
+        let first = Date(timeIntervalSince1970: 1_000_000)
+        let name = ProfileExport.folderName(today: "2027-01-05", at: first)
+        #expect(name.hasPrefix("Hub profile 2027-01-05 "))
+        #expect(name != ProfileExport.folderName(today: "2027-01-05", at: first.addingTimeInterval(1)))
+    }
+
     /// Names the code builds paths from that are not files of the person's data.
     private static let notData: Set<String> = [
         // Temporary files, shares and test stand-ins.

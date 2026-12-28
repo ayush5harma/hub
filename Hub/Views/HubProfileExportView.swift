@@ -1,19 +1,18 @@
 import SwiftUI
-import UIKit
 import HubCore
 
 /// Settings > Backup & restore > Export profile folder: the person's data as plain files they can keep,
 /// edit, build from, or import into Hub on another phone.
 struct HubProfileExportView: View {
-    private struct Written: Identifiable {
+    private struct Written {
         let folder: URL
         let notes: [ProfileNote]
-        var id: String { folder.path }
     }
 
     @State private var working = false
     /// Written and waiting for the person to say where it goes.
     @State private var written: Written?
+    @State private var choosingPlace = false
     @State private var saved: Written?
     @State private var problem: String?
 
@@ -79,10 +78,12 @@ struct HubProfileExportView: View {
         .hubReadableList()
         .navigationTitle("Export a profile")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $written) { made in
-            HubFolderExporter(folder: made.folder) { kept in
-                if kept { saved = made }
-                written = nil
+        // The system's own mover, not a picker wrapped in a sheet: the wrapped one dismissed itself and then
+        // the sheet, which closed Settings with it, so the saved notes were never seen (29 Dec 2026).
+        .fileMover(isPresented: $choosingPlace, file: written?.folder) { result in
+            switch result {
+            case .success: saved = written
+            case .failure(let error): problem = "The folder could not be saved. \(error.localizedDescription)"
             }
         }
     }
@@ -114,33 +115,11 @@ struct HubProfileExportView: View {
                 // Off the main thread: a video can be a gigabyte.
                 let (folder, notes) = try await Task.detached { try HubProfileExport.write(export, into: parent) }.value
                 let made = Written(folder: folder, notes: notes)
-                if Self.testFolder != nil { saved = made } else { written = made }
+                written = made
+                if Self.testFolder != nil { saved = made } else { choosingPlace = true }
             } catch {
                 problem = "The folder could not be written. \(error.localizedDescription)"
             }
         }
-    }
-}
-
-/// The system's "Save to Files" for a folder. The copy is the picker's own, so the folder in tmp is not moved.
-private struct HubFolderExporter: UIViewControllerRepresentable {
-    let folder: URL
-    let finished: (Bool) -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(finished: finished) }
-
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forExporting: [folder], asCopy: true)
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
-
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        private let finished: (Bool) -> Void
-        init(finished: @escaping (Bool) -> Void) { self.finished = finished }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finished(true) }
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finished(false) }
     }
 }
