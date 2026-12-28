@@ -244,7 +244,8 @@ final class LedgerModel {
         let shown = {
             var plan = self.store.data
             plan.tasks = self.store.linkedTasks.map(\.task)
-            plan.financeWorkspace?.jobSwitch?.leads = LedgerMerge.apply(answer, to: self.store.jobLeads, state: prepared.state, at: today).leads
+            plan.financeWorkspace?.jobSwitch?.leads = LedgerMerge.apply(answer, to: self.store.jobLeads, state: prepared.state,
+                                                                       at: today, removed: self.store.removedJobLinks).leads
             return plan
         }
         let agenda = prepared.state.agenda {

@@ -3,7 +3,7 @@ import HubCore
 
 /// What one of the job pages' sheets is for.
 enum JobSheet: Identifiable {
-    case profile, offer, package
+    case profile, offer, package, add
     /// The text the paste box opens with.
     case paste(String)
     case lead(JobLead)
@@ -13,6 +13,7 @@ enum JobSheet: Identifiable {
         case .profile: "profile"
         case .offer: "offer"
         case .package: "package"
+        case .add: "add"
         case .paste: "paste"
         case .lead(let lead): "lead.\(lead.id)"
         }
@@ -91,6 +92,7 @@ struct JobSwitchPage: View {
             case .profile: JobProfileSheet(profile: record?.profile ?? JobSearchProfile(), today: today)
             case .offer: JobOfferSheet()
             case .package: JobPackageSheet(package: record?.current, today: today)
+            case .add: JobAddSheet(today: today)
             case .paste(let text): JobPasteSheet(text: text)
             case .lead(let lead): JobLeadSheet(lead: lead, today: today)
             }
@@ -238,6 +240,8 @@ struct JobSwitchPage: View {
     private func setup(_ record: JobSwitchWorkspace) -> some View {
         HubPageSection("Setup") {
             HubRowGroup {
+                HubListRow("Add a role", subtitle: "Type one you found yourself", symbol: "plus.circle", area: .finance,
+                           identifier: "finance.jobSwitch.add", tap: .action { sheet = .add })
                 HubListRow("What to search for",
                            subtitle: record.profile.roles.isEmpty ? "No job titles yet" : record.profile.roles.joined(separator: ", "),
                            symbol: "slider.horizontal.3", area: .finance, identifier: "finance.jobSwitch.editProfile",

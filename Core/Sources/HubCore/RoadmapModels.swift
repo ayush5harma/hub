@@ -12,17 +12,21 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
     public var reserveNote: String?
     public var assumptions: [RoadmapAssumption]
     public var events: [RoadmapEvent]
+    /// Ids of lines deleted on a phone, so their reminders can be completed (`retiredReminder`). Kept
+    /// because the Reminders app would otherwise keep a deleted line's alert going, and "no such line here"
+    /// cannot tell it from a line only another device on the same list has.
+    public var deletedEventIDs: [String]?
 
     public init(asOf: String = "", title: String = "Money roadmap", openingBalance: RoadmapBalance? = nil,
                 reserveFloor: Double? = nil, reserveNote: String? = nil,
-                assumptions: [RoadmapAssumption] = [], events: [RoadmapEvent] = []) {
+                assumptions: [RoadmapAssumption] = [], events: [RoadmapEvent] = [], deletedEventIDs: [String]? = nil) {
         self.asOf = asOf; self.title = title; self.openingBalance = openingBalance
         self.reserveFloor = reserveFloor; self.reserveNote = reserveNote
-        self.assumptions = assumptions; self.events = events
+        self.assumptions = assumptions; self.events = events; self.deletedEventIDs = deletedEventIDs
     }
 
     private enum CodingKeys: String, CodingKey {
-        case asOf, title, openingBalance, reserveFloor, reserveNote, assumptions, events
+        case asOf, title, openingBalance, reserveFloor, reserveNote, assumptions, events, deletedEventIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -34,6 +38,7 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
         reserveNote = try c.decodeIfPresent(String.self, forKey: .reserveNote)
         assumptions = try c.decodeIfPresent([RoadmapAssumption].self, forKey: .assumptions) ?? []
         events = try c.decodeIfPresent([RoadmapEvent].self, forKey: .events) ?? []
+        deletedEventIDs = try c.decodeIfPresent([String].self, forKey: .deletedEventIDs)
     }
 }
 

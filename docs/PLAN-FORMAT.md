@@ -506,6 +506,7 @@ Money expected in and out.
 | `reserveNote` | text |  |  | `""` |
 | `assumptions` | list of [`RoadmapAssumption`](#roadmapassumption) |  |  |  |
 | `events` | list of [`RoadmapEvent`](#roadmapevent) |  |  |  |
+| `deletedEventIDs` | list; each is text |  | written by the app: lines deleted here, so their reminders can be completed | `["example-deleted-line"]` |
 
 ## RoadmapBalance
 
@@ -771,6 +772,7 @@ The search for a new job.
 | `leads` | list of [`JobLead`](#joblead) |  |  |  |
 | `updatedOn` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `lastSearch` | object: [`JobSearchRun`](#jobsearchrun) |  | written by the app |  |
+| `removedLinks` | list; each is text |  | written by the app: postings deleted here, so a sync or search does not bring them back | `["https://example.com/jobs/9"]` |
 
 ## JobSearchProfile
 
@@ -822,6 +824,7 @@ One opening.
 | `note` | text |  |  | `""` |
 | `nextDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `fit` | object: [`JobFit`](#jobfit) |  | written by the app; dropped if any required key is missing |  |
+| `ownFields` | list; each is text |  | written by the app: which of company, role and pay were changed here and a sync keeps | `["pay"]` |
 
 ## JobFit
 

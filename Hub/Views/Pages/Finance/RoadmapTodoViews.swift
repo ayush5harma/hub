@@ -30,6 +30,26 @@ extension PlanStore {
         finance.roadmap = roadmap
         financeWorkspace = finance
     }
+
+    /// One write for any change to the roadmap as a whole. Does nothing without one, or when nothing changes.
+    func updateRoadmap(_ edit: (FinanceRoadmap) -> FinanceRoadmap) {
+        var finance = financeWorkspace
+        guard let roadmap = finance.roadmap else { return }
+        let next = edit(roadmap)
+        guard next != roadmap else { return }
+        finance.roadmap = next
+        financeWorkspace = finance
+    }
+}
+
+/// What deleting a line says first, wherever it is asked.
+enum RoadmapDeletion {
+    static let title = "Delete this item?"
+
+    static func message(_ event: RoadmapEvent) -> String {
+        "\(event.title), \(HubFormat.date(event.date)), comes off the roadmap."
+            + (event.remind ? " Its reminder is completed when you next apply alerts." : "")
+    }
 }
 
 /// One roadmap item: why it matters, how to do it, and what can be done about it from here.
@@ -38,6 +58,7 @@ struct RoadmapActionPage: View {
 
     @Environment(PlanStore.self) private var store
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     @State private var editing = false
     @State private var showAlerts = false
 
@@ -75,7 +96,10 @@ struct RoadmapActionPage: View {
                 Button("Edit") { editing = true }.accessibilityIdentifier("roadmap.detail.edit")
             }
         }
-        .sheet(isPresented: $editing) {
+        // Deleted from its editor: there is no page left to show.
+        .sheet(isPresented: $editing, onDismiss: {
+            if store.financeWorkspace.roadmap?.events.contains(where: { $0.id == eventID }) != true { dismiss() }
+        }) {
             RoadmapEventEditor(event: store.financeWorkspace.roadmap?.events.first { $0.id == eventID })
         }
         .sheet(isPresented: $showAlerts) { RoadmapRemindersSheet() }
@@ -162,16 +186,26 @@ struct RoadmapActionPage: View {
 struct RoadmapEventEditor: View {
     let event: RoadmapEvent?
 
+    private enum Scope: Hashable { case one, later }
+
     @Environment(PlanStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var title: String
     @State private var date: String
+    @State private var time: String
+    @State private var kind: RoadmapKind
     @State private var direction: RoadmapDirection
     @State private var amount: Double?
+    @State private var note: String
+    @State private var remind: Bool
     @State private var isAction: Bool
     @State private var why: String
     @State private var steps: String
     @State private var link: String
+    @State private var repeats = false
+    @State private var months: Int?
+    @State private var scope = Scope.one
+    @State private var deleting = false
 
     /// A new item starts as something to do, which is why it is being added from To do; one added for
     /// money coming in (`direction`) starts as a plain money line.
@@ -179,8 +213,12 @@ struct RoadmapEventEditor: View {
         self.event = event
         _title = State(initialValue: event?.title ?? "")
         _date = State(initialValue: event?.date ?? HealthEngine.dateString(Date()))
+        _time = State(initialValue: event?.time ?? "")
+        _kind = State(initialValue: event?.kind ?? .other)
         _direction = State(initialValue: event?.direction ?? direction ?? .neutral)
         _amount = State(initialValue: event?.amount)
+        _note = State(initialValue: event?.note ?? "")
+        _remind = State(initialValue: event?.remind ?? false)
         _isAction = State(initialValue: event.map { $0.action != nil } ?? (direction == nil))
         _why = State(initialValue: event?.action?.why ?? "")
         _steps = State(initialValue: event?.action?.steps.joined(separator: "\n") ?? "")
@@ -188,6 +226,8 @@ struct RoadmapEventEditor: View {
     }
 
     var body: some View {
+        // The later lines of a monthly run, as the plan has this one now.
+        let later = event.flatMap { event in store.financeWorkspace.roadmap?.laterInSeries(of: event) } ?? []
         NavigationStack {
             Form {
                 Section {
@@ -200,6 +240,49 @@ struct RoadmapEventEditor: View {
                     }
                     .accessibilityIdentifier("roadmap.editor.direction")
                     OptionalAmountField(title: "Amount", value: $amount, identifier: "roadmap.editor.amount")
+                    Picker("Kind", selection: $kind) {
+                        ForEach(RoadmapKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .accessibilityIdentifier("roadmap.editor.kind")
+                }
+                if !later.isEmpty {
+                    Section {
+                        Picker("Change", selection: $scope) {
+                            Text("Only this one").tag(Scope.one)
+                            Text("This and later ones").tag(Scope.later)
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .accessibilityIdentifier("roadmap.editor.scope")
+                    } header: {
+                        Text("Change")
+                    } footer: {
+                        Text("\(HubFormat.count(later.count, "later item")) with this title and kind, on the same day of the month. "
+                             + "This and later ones changes their amount, title and day; the rest is this one only. "
+                             + "Paid and skipped items stay as they are.")
+                    }
+                }
+                if event == nil {
+                    Section {
+                        Toggle("Repeat monthly", isOn: $repeats)
+                            .accessibilityIdentifier("roadmap.editor.repeats")
+                        if repeats {
+                            OptionalIntField(title: "For", value: $months, unit: "months", identifier: "roadmap.editor.months")
+                        }
+                    } footer: {
+                        if repeats, let months, RoadmapSeries.monthsRange.contains(months) {
+                            Text("Adds \(months) items, one a month, the last on "
+                                 + "\(HubFormat.date(LoanPayoffEngine.addingMonths(date, months - 1))).")
+                        }
+                    }
+                }
+                Section {
+                    RoadmapTimeField(time: $time, identifier: "roadmap.editor.time")
+                    Toggle("Alert in Reminders", isOn: $remind)
+                        .accessibilityIdentifier("roadmap.editor.remind")
+                    HubTextField(title: "Note", text: $note, axis: .vertical, identifier: "roadmap.editor.note")
+                } footer: {
+                    Text("Reminders change only when you preview and apply them under Add alerts to Reminders.")
                 }
                 Section {
                     Toggle("Something I need to do", isOn: $isAction)
@@ -217,6 +300,24 @@ struct RoadmapEventEditor: View {
                                           : "This link will not open. Start it with https:// or hub://.")
                     }
                 }
+                if let problem {
+                    Section { HubCaution(text: problem).accessibilityIdentifier("roadmap.editor.problem") }
+                }
+                if let event {
+                    Section {
+                        Button("Delete item", role: .destructive) { deleting = true }
+                            .accessibilityIdentifier("roadmap.editor.delete")
+                    }
+                    .confirmationDialog(RoadmapDeletion.title, isPresented: $deleting, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            store.updateRoadmap { $0.removingEvent(id: event.id) }
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("roadmap.editor.confirmDelete")
+                    } message: {
+                        Text(RoadmapDeletion.message(event))
+                    }
+                }
             }
             .navigationTitle(event == nil ? "New item" : "Edit item")
             .navigationBarTitleDisplayMode(.inline)
@@ -224,7 +325,7 @@ struct RoadmapEventEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(trimmed(title).isEmpty)
+                        .disabled(trimmed(title).isEmpty || problem != nil)
                         .accessibilityIdentifier("roadmap.editor.save")
                 }
             }
@@ -233,20 +334,73 @@ struct RoadmapEventEditor: View {
 
     private var linkIsUsable: Bool { trimmed(link).isEmpty || RoadmapAction(link: link).url != nil }
 
+    /// Why Save is off, apart from an empty title, which the empty field already says.
+    private var problem: String? {
+        if let amount, !AmountLimit.holds(amount) { return "That amount is too large." }
+        if repeats, !(months.map(RoadmapSeries.monthsRange.contains) ?? false) {
+            return "Enter how many months, from 2 to \(RoadmapSeries.maximumMonths)."
+        }
+        return nil
+    }
+
     private func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private func newID() -> String { "own-" + UUID().uuidString.lowercased() }
+
     private func save() {
-        var saved = event ?? RoadmapEvent(id: "own-" + UUID().uuidString.lowercased(), date: date, title: "", source: "Added by you")
+        var saved = event ?? RoadmapEvent(id: newID(), date: date, title: "", source: "Added by you")
         saved.title = trimmed(title)
         saved.date = date
+        saved.time = time.isEmpty ? nil : time
+        saved.kind = kind
         saved.direction = direction
         saved.amount = amount
+        // Untouched text is left exactly as a data update wrote it.
+        if note != (event?.note ?? "") { saved.note = trimmed(note).isEmpty ? nil : trimmed(note) }
+        saved.remind = remind
         saved.action = isAction ? RoadmapAction(
             why: trimmed(why),
             steps: steps.split(whereSeparator: \.isNewline).map { trimmed(String($0)) }.filter { !$0.isEmpty },
             link: trimmed(link).isEmpty ? nil : trimmed(link)) : nil
-        store.saveRoadmapEvent(saved)
+        if event != nil, scope == .later {
+            store.updateRoadmap { $0.savingThisAndLater(saved) }
+        } else if event == nil, repeats, let months {
+            store.addRoadmapEvents(RoadmapSeries.monthly(saved, months: months, newID: newID))
+        } else {
+            store.saveRoadmapEvent(saved)
+        }
         dismiss()
+    }
+}
+
+/// A time of day that may be left out, stored as "HH:mm". Only the picker writes, so a time that cannot be
+/// read stays as written until one is picked.
+private struct RoadmapTimeField: View {
+    @Binding var time: String
+    let identifier: String
+
+    var body: some View {
+        Toggle("At a set time", isOn: Binding(get: { !time.isEmpty },
+                                              set: { time = $0 ? RoadmapEngine.defaultReminderTime : "" }))
+            .accessibilityIdentifier(identifier + ".on")
+        if !time.isEmpty {
+            DatePicker("Time", selection: Binding(get: { Self.date(time) }, set: { time = Self.text($0) }),
+                       displayedComponents: .hourAndMinute)
+                .environment(\.calendar, HealthEngine.calendar)
+                .environment(\.timeZone, HealthEngine.calendar.timeZone)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private static func date(_ text: String) -> Date {
+        let parts = (RoadmapEngine.validTime(text) ?? RoadmapEngine.defaultReminderTime).split(separator: ":").compactMap { Int($0) }
+        let components = DateComponents(year: 2000, month: 1, day: 1, hour: parts.first ?? 0, minute: parts.last ?? 0)
+        return HealthEngine.calendar.date(from: components) ?? Date()
+    }
+
+    private static func text(_ date: Date) -> String {
+        let parts = HealthEngine.calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 }
 

@@ -299,6 +299,24 @@ final class BackupTests: XCTestCase {
                 ledger.sheetName ?? ""]
     }
 
+    func testWhatWasDeletedOrTypedByHandComesBackFromABackup() throws {
+        var plan = PlanData()
+        var finance = FinanceWorkspace()
+        finance.roadmap = FinanceRoadmap(deletedEventIDs: ["sample-line"])
+        finance.jobSwitch = JobSwitchWorkspace(
+            leads: [JobLead(id: "a", company: "Sample", role: "Sample", link: "https://example.com/1", foundOn: nil,
+                            ownFields: ["company"])],
+            removedLinks: ["https://example.com/jobs/9"])
+        plan.financeWorkspace = finance
+        try phone.fill("a")
+        try phone.write(planPath, JSONEncoder().encode(plan))
+        let file = try phone.backUp(password: nil)
+        phone.wipe()
+        try phone.restore(file)
+        let data = try XCTUnwrap(phone.files[planPath])
+        XCTAssertEqual(try JSONDecoder().decode(PlanData.self, from: data).financeWorkspace, finance)
+    }
+
     /// The same address is restored without a question, so the switch cannot ride in with it.
     func testARestoreOntoTheSameSheetDoesNotSwitchTheFiguresOn() throws {
         try phone.fill("a")

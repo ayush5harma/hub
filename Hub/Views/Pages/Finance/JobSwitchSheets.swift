@@ -388,6 +388,8 @@ struct JobLeadSheet: View {
     @State private var status: JobLeadStatus
     @State private var note: String
     @State private var nextDate: String
+    @State private var draft: JobLeadDraft
+    @State private var deleting = false
     @State private var refused = false
 
     init(lead: JobLead, today: String) {
@@ -396,15 +398,28 @@ struct JobLeadSheet: View {
         _status = State(initialValue: lead.status)
         _note = State(initialValue: lead.note ?? "")
         _nextDate = State(initialValue: lead.nextDate ?? "")
+        _draft = State(initialValue: JobLeadDraft(lead))
+    }
+
+    /// Only a changed posting is checked: an old record with a link Hub would not take today can still be moved on.
+    private var problem: String? {
+        draft.isChanged ? draft.problem(among: store.jobLeads) : nil
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    fact("Company", lead.company)
-                    fact("Role", lead.role)
-                    fact("Pay as found", lead.payText)
+                    JobPostingFields(draft: $draft, identifier: "finance.jobSwitch.detail")
+                    if let problem { HubCaution(text: problem).accessibilityIdentifier("finance.jobSwitch.detail.problem") }
+                } header: {
+                    Text("Posting")
+                } footer: {
+                    Text(LedgerModel.shared.isConnected
+                         ? "Company, role and pay changed here stay on this \(HubDevice.phone); the shared sheet keeps its own."
+                         : "Change anything that was read wrongly.")
+                }
+                Section {
                     fact("Work mode", JobSwitchText.mode(lead.workMode))
                     fact("Location", lead.location)
                     fact("Found", [lead.foundOn.map(HubFormat.date), lead.source].compactMap { $0 }.joined(separator: ", "))
@@ -413,8 +428,6 @@ struct JobLeadSheet: View {
                             .accessibilityHint(url.host() ?? "")
                             .accessibilityIdentifier("finance.jobSwitch.detail.link")
                     }
-                } footer: {
-                    Text(lead.link)
                 }
                 // As the store has it now, so a rating that arrives while the sheet is open shows.
                 JobFitSections(lead: store.jobLeads.first { $0.id == lead.id } ?? lead)
@@ -429,6 +442,17 @@ struct JobLeadSheet: View {
                 if refused {
                     Section { HubCaution(text: "This job could not be saved.") }
                 }
+                Section {
+                    Button("Delete job", role: .destructive) { deleting = true }
+                        .accessibilityIdentifier("finance.jobSwitch.detail.delete")
+                }
+                .confirmationDialog("Delete the job at \(lead.company)?", isPresented: $deleting, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive, action: remove)
+                        .accessibilityIdentifier("finance.jobSwitch.detail.confirmDelete")
+                } message: {
+                    Text("It comes off this list, and a search or a sync does not bring it back."
+                         + (LedgerModel.shared.isConnected ? " Its row stays in your shared sheet." : ""))
+                }
             }
             .navigationTitle("Job")
             .navigationBarTitleDisplayMode(.inline)
@@ -440,6 +464,7 @@ struct JobLeadSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", action: save)
                         .hubMinimumTarget(perform: save)
+                        .disabled(problem != nil)
                         .accessibilityIdentifier("finance.jobSwitch.detail.save")
                 }
             }
@@ -452,13 +477,99 @@ struct JobLeadSheet: View {
     }
 
     private func save() {
-        let unchanged = status == lead.status && note == (lead.note ?? "") && nextDate == (lead.nextDate ?? "")
-        if unchanged || store.updateJobLead(id: lead.id, status: status, note: note, nextDate: nextDate, today: today) {
+        guard problem == nil else { return }
+        let unchanged = !draft.isChanged && status == lead.status && note == (lead.note ?? "")
+            && nextDate == (lead.nextDate ?? "")
+        let saved = draft.isChanged
+            ? store.saveJobLead(draft, status: status, note: note, nextDate: nextDate, today: today)
+            : store.updateJobLead(id: lead.id, status: status, note: note, nextDate: nextDate, today: today)
+        if unchanged || saved {
             LedgerModel.shared.scheduleSync()
             dismiss()
         } else {
             refused = true
         }
+    }
+
+    private func remove() {
+        guard store.removeJobLead(id: lead.id, today: today) else {
+            refused = true
+            return
+        }
+        LedgerModel.shared.scheduleSync()
+        dismiss()
+    }
+}
+
+/// The four things that say which job it is, typed or read.
+private struct JobPostingFields: View {
+    @Binding var draft: JobLeadDraft
+    let identifier: String
+
+    var body: some View {
+        HubTextField(title: "Company", text: $draft.company, identifier: identifier + ".company")
+        HubTextField(title: "Role", text: $draft.role, axis: .vertical, identifier: identifier + ".role")
+        HubTextField(title: "Pay as found", text: $draft.payText, identifier: identifier + ".pay")
+        HubTextField(title: "Link", text: $draft.link, axis: .vertical, identifier: identifier + ".posting")
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+    }
+}
+
+// MARK: Add a role
+
+/// A job the owner types: what a paste would otherwise bring.
+struct JobAddSheet: View {
+    @Environment(PlanStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let today: String
+    @State private var draft = JobLeadDraft()
+    @State private var refused = false
+
+    var body: some View {
+        let problem = draft.problem(among: store.jobLeads)
+        NavigationStack {
+            Form {
+                Section {
+                    JobPostingFields(draft: $draft, identifier: "finance.jobSwitch.add")
+                } footer: {
+                    Text("The link is how Hub tells one job from another, so it is needed. Leave the pay empty when the posting gives none.")
+                }
+                // Said once something was typed, not on an untouched form.
+                if draft.isChanged, let problem {
+                    Section { HubCaution(text: problem).accessibilityIdentifier("finance.jobSwitch.add.problem") }
+                }
+                if refused {
+                    Section { HubCaution(text: "This job could not be saved.") }
+                }
+            }
+            .navigationTitle("Add a role")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .hubMinimumTarget { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .hubMinimumTarget(perform: save)
+                        .disabled(problem != nil)
+                        .accessibilityIdentifier("finance.jobSwitch.add.save")
+                }
+            }
+        }
+        .tint(HubTheme.Area.finance.tint)
+    }
+
+    private func save() {
+        guard draft.problem(among: store.jobLeads) == nil else { return }
+        guard store.addJobLead(draft, today: today) else {
+            refused = true
+            return
+        }
+        LedgerModel.shared.scheduleSync()
+        dismiss()
     }
 }
 

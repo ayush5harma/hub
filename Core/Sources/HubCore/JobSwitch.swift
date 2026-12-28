@@ -10,14 +10,17 @@ public struct JobSwitchWorkspace: Codable, Equatable, Sendable {
     public var updatedOn: String?
     /// The last hub search that answered; nil until one has.
     public var lastSearch: JobSearchRun?
+    /// JobLink keys of postings the owner deleted, so neither a search nor the shared sheet brings one back.
+    public var removedLinks: [String]?
 
     public init(profile: JobSearchProfile = JobSearchProfile(), current: JobCurrentPackage? = nil,
-                leads: [JobLead] = [], updatedOn: String? = nil, lastSearch: JobSearchRun? = nil) {
+                leads: [JobLead] = [], updatedOn: String? = nil, lastSearch: JobSearchRun? = nil,
+                removedLinks: [String]? = nil) {
         self.profile = profile; self.current = current; self.leads = leads; self.updatedOn = updatedOn
-        self.lastSearch = lastSearch
+        self.lastSearch = lastSearch; self.removedLinks = removedLinks
     }
 
-    private enum CodingKeys: String, CodingKey { case profile, current, leads, updatedOn, lastSearch }
+    private enum CodingKeys: String, CodingKey { case profile, current, leads, updatedOn, lastSearch, removedLinks }
 
     /// A record written by hand or by a data group may leave out what it has nothing for.
     public init(from decoder: Decoder) throws {
@@ -27,6 +30,7 @@ public struct JobSwitchWorkspace: Codable, Equatable, Sendable {
         leads = try c.decodeIfPresent([JobLead].self, forKey: .leads) ?? []
         updatedOn = try c.decodeIfPresent(String.self, forKey: .updatedOn)
         lastSearch = try c.decodeIfPresent(JobSearchRun.self, forKey: .lastSearch)
+        removedLinks = try c.decodeIfPresent([String].self, forKey: .removedLinks)
     }
 }
 
@@ -119,17 +123,21 @@ public struct JobLead: Codable, Equatable, Identifiable, Sendable {
     /// How well it fits the résumé, once the hub has rated it. Kept on the phone only: the shared sheet has no
     /// column for it, so a sync never drops or overwrites it (LedgerMerge).
     public var fit: JobFit?
+    /// Which of company, role and pay ("company", "role", "pay") the owner changed on the phone. The sheet's
+    /// script never rewrites those for a row it has, so a sync keeps the phone's.
+    public var ownFields: [String]?
 
     public init(id: String, company: String, role: String, payText: String? = nil, workMode: JobWorkMode = .unknown,
                 location: String? = nil, link: String, source: String? = nil, foundOn: String?,
-                status: JobLeadStatus = .new, note: String? = nil, nextDate: String? = nil, fit: JobFit? = nil) {
+                status: JobLeadStatus = .new, note: String? = nil, nextDate: String? = nil, fit: JobFit? = nil,
+                ownFields: [String]? = nil) {
         self.id = id; self.company = company; self.role = role; self.payText = payText; self.workMode = workMode
         self.location = location; self.link = link; self.source = source; self.foundOn = foundOn
-        self.status = status; self.note = note; self.nextDate = nextDate; self.fit = fit
+        self.status = status; self.note = note; self.nextDate = nextDate; self.fit = fit; self.ownFields = ownFields
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, company, role, payText, workMode, location, link, source, foundOn, status, note, nextDate, fit
+        case id, company, role, payText, workMode, location, link, source, foundOn, status, note, nextDate, fit, ownFields
     }
 
     public init(from decoder: Decoder) throws {
@@ -147,6 +155,7 @@ public struct JobLead: Codable, Equatable, Identifiable, Sendable {
         note = try c.decodeIfPresent(String.self, forKey: .note)
         nextDate = try c.decodeIfPresent(String.self, forKey: .nextDate)
         fit = try c.decodeIfPresent(JobFit.self, forKey: .fit)
+        ownFields = try c.decodeIfPresent([String].self, forKey: .ownFields)
     }
 }
 
@@ -240,6 +249,85 @@ extension JobSwitchWorkspace {
 
 // MARK: Edits
 
+/// A job as the owner types or changes it. Company, role and a whole web address are needed: the address is
+/// how the phone and the shared sheet tell one job from another.
+public struct JobLeadDraft: Equatable, Sendable {
+    /// Nil for a new job.
+    public let leadID: String?
+    public var company: String
+    public var role: String
+    public var payText: String
+    public var link: String
+    public static let ownerSource = "Added by you"
+    /// The four as the editor opened with them.
+    private let opened: [String]
+
+    public init() { leadID = nil; company = ""; role = ""; payText = ""; link = ""; opened = ["", "", "", ""] }
+
+    public init(_ lead: JobLead) {
+        leadID = lead.id; company = lead.company; role = lead.role; payText = lead.payText ?? ""; link = lead.link
+        opened = [lead.company, lead.role, lead.payText ?? "", lead.link]
+    }
+
+    public var isChanged: Bool { [company, role, payText, link] != opened }
+
+    func changed(_ field: KeyPath<JobLeadDraft, String>) -> Bool {
+        let fields: [KeyPath<JobLeadDraft, String>] = [\.company, \.role, \.payText, \.link]
+        return fields.firstIndex(of: field).map { self[keyPath: field] != opened[$0] } ?? false
+    }
+
+    var trimmedCompany: String { LedgerText.shown(company, max: 200) }
+    var trimmedRole: String { LedgerText.shown(role, max: 200) }
+    var trimmedPay: String? {
+        let text = LedgerText.shown(payText, max: 200)
+        return text.isEmpty ? nil : text
+    }
+    var trimmedLink: String { link.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Why it cannot be saved, in words; nil once it can.
+    public func problem(among leads: [JobLead]) -> String? {
+        if trimmedCompany.isEmpty { return "Enter the company." }
+        if trimmedRole.isEmpty { return "Enter the role." }
+        if trimmedLink.isEmpty { return "Enter the posting's link." }
+        guard trimmedLink.count <= 2000, JobLink.url(trimmedLink) != nil, let key = JobLink.key(trimmedLink) else {
+            return "That is not a full web address."
+        }
+        // Two rows an older sync left with one address can still be corrected.
+        if changed(\.link), leads.contains(where: { $0.id != leadID && JobLink.key($0.link) == key }) {
+            return "That job is already in your list."
+        }
+        return nil
+    }
+
+    func newLead(key: String, taken: Set<String>, today: String) -> JobLead {
+        let base = "lead-" + CardImporter.fnv1a(key)
+        var id = base, number = 2
+        while taken.contains(id) {
+            id = "\(base)-\(number)"
+            number += 1
+        }
+        // Typed, so a row the sheet already has for this address does not write over it.
+        return JobLead(id: id, company: trimmedCompany, role: trimmedRole, payText: trimmedPay, link: trimmedLink,
+                       source: Self.ownerSource, foundOn: today,
+                       ownFields: trimmedPay == nil ? ["company", "role"] : ["company", "pay", "role"])
+    }
+}
+
+extension JobSwitchWorkspace {
+    /// The deleted postings' keys, oldest dropped first past this many.
+    static let removedKept = 500
+
+    mutating func dropLink(_ key: String) {
+        removedLinks = Array(((removedLinks ?? []).filter { $0 != key } + [key]).suffix(Self.removedKept))
+    }
+
+    mutating func keepLink(_ link: String) {
+        guard let key = JobLink.key(link), let removed = removedLinks, removed.contains(key) else { return }
+        let left = removed.filter { $0 != key }
+        removedLinks = left.isEmpty ? nil : left
+    }
+}
+
 extension FinanceWorkspace {
     public func settingUpJobSwitch(today: String) -> FinanceWorkspace {
         guard jobSwitch == nil else { return self }
@@ -263,7 +351,11 @@ extension FinanceWorkspace {
     /// The parser already skips what is kept; this holds if the record changed while the answer was on screen.
     public func addingJobLeads(_ leads: [JobLead], today: String) -> FinanceWorkspace {
         updatingJobSwitch(today: today) { record in
-            for lead in leads where !record.leads.contains(where: { $0.id == lead.id }) { record.leads.append(lead) }
+            for lead in leads where !record.leads.contains(where: { $0.id == lead.id }) {
+                record.leads.append(lead)
+                // Added by hand or pasted again, so it is wanted after all.
+                record.keepLink(lead.link)
+            }
         }
     }
 
@@ -278,6 +370,51 @@ extension FinanceWorkspace {
             record.leads[index].status = status
             record.leads[index].note = kept(note)
             record.leads[index].nextDate = kept(nextDate)
+        }
+    }
+
+    /// Adds a typed job, or saves what the draft changes of one that is there. Unchanged when the draft has
+    /// a `problem`.
+    public func savingJobLead(_ draft: JobLeadDraft, today: String) -> FinanceWorkspace {
+        updatingJobSwitch(today: today) { record in
+            guard draft.problem(among: record.leads) == nil, let key = JobLink.key(draft.trimmedLink) else { return }
+            guard let id = draft.leadID else {
+                record.leads.append(draft.newLead(key: key, taken: Set(record.leads.map(\.id)), today: today))
+                record.keepLink(draft.trimmedLink)
+                return
+            }
+            guard let index = record.leads.firstIndex(where: { $0.id == id }) else { return }
+            var lead = record.leads[index]
+            var own = Set(lead.ownFields ?? [])
+            // Only what was typed over: a sync may have changed the rest while the job was open.
+            if draft.changed(\.company), draft.trimmedCompany != lead.company {
+                lead.company = draft.trimmedCompany; own.insert("company"); lead.fit = nil
+            }
+            if draft.changed(\.role), draft.trimmedRole != lead.role {
+                lead.role = draft.trimmedRole; own.insert("role"); lead.fit = nil
+            }
+            if draft.changed(\.payText), draft.trimmedPay != lead.payText { lead.payText = draft.trimmedPay; own.insert("pay") }
+            if draft.changed(\.link), draft.trimmedLink != lead.link {
+                let old = JobLink.key(lead.link)
+                if old != key {
+                    // The sheet still has a row for the old address, which would come back as another job.
+                    if let old { record.dropLink(old) }
+                    record.keepLink(draft.trimmedLink)
+                    // A rating is of the posting that was read.
+                    lead.fit = nil
+                }
+                lead.link = draft.trimmedLink
+            }
+            lead.ownFields = own.isEmpty ? nil : own.sorted()
+            record.leads[index] = lead
+        }
+    }
+
+    public func removingJobLead(id: String, today: String) -> FinanceWorkspace {
+        updatingJobSwitch(today: today) { record in
+            guard let index = record.leads.firstIndex(where: { $0.id == id }) else { return }
+            if let key = JobLink.key(record.leads[index].link) { record.dropLink(key) }
+            record.leads.remove(at: index)
         }
     }
 
