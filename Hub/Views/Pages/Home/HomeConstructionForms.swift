@@ -53,6 +53,12 @@ struct HomeConstructionForm: View {
         HomeSetupField(reason: "The agreement's words on time, for example 12 months from plinth.") {
             HubTextField(title: "Time allowed", text: $entry.durationNote, identifier: "home.construction.form.duration")
         }
+        HomeSetupField(reason: "The latest word from the site. A day is kept only with words; empty both to remove them.") {
+            HubTextField(title: "Last progress", text: $entry.lastProgress, axis: .vertical,
+                         identifier: "home.construction.form.progress")
+            HubDateField("Reported on", iso: $entry.lastProgressDate, identifier: "home.construction.form.progressDate",
+                         clearable: true)
+        }
     }
 
     private var summary: some View {
@@ -63,6 +69,7 @@ struct HomeConstructionForm: View {
             LabeledContent("Contract", value: entry.contractAmount.flatMap { $0 > 0 ? HubFormat.fullRupees($0) : nil }
                            ?? HubMetricValue.notSet)
             LabeledContent("Finish by", value: entry.targetDate.isEmpty ? HubMetricValue.notSet : HubFormat.date(entry.targetDate))
+            LabeledContent("Last progress", value: entry.lastProgress.isEmpty ? HubMetricValue.notSet : entry.lastProgress)
         }
     }
 

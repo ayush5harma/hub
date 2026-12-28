@@ -338,9 +338,11 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     /// past what a plan may hold changes nothing.
     public func settingPriceAndNote(itemID: String, priceINR: Double?, note: String?) -> MoveInPlan {
         guard Self.validBudget(priceINR) else { return self }
+        // Trimmed only: a note the plan came with may be long, and saving the form must not cut it.
+        let text = note?.trimmingCharacters(in: .whitespacesAndNewlines)
         return editing(itemID) { item in
             item.priceINR = priceINR
-            item.note = Self.cleanNeeds(note)
+            item.note = text?.isEmpty == false ? text : nil
         }
     }
 

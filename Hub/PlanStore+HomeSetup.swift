@@ -1,19 +1,23 @@
 import Foundation
+import ImageIO
 import PDFKit
+import UniformTypeIdentifiers
 import HubCore
 
-/// A PDF picked in Files, read into memory so nothing is written until the form is saved.
+/// A PDF picked in Files, or a photo from Files or Photos made into one, read into memory so nothing
+/// is written until the form is saved.
 struct PickedPDF: Equatable, Sendable {
     /// A scanned deed runs to a few megabytes; every backup carries the whole file.
     static let sizeLimit = 30_000_000
 
     enum Refusal: LocalizedError {
-        case tooLarge, notPDF
+        case tooLarge, notPDF, notPhoto
 
         var errorDescription: String? {
             switch self {
             case .tooLarge: "That file is over 30 MB. Attach a smaller copy."
-            case .notPDF: "That file is not a PDF that opens."
+            case .notPDF: "That file is not a PDF or a photo that opens."
+            case .notPhoto: "That photo could not be read."
             }
         }
     }
@@ -28,6 +32,66 @@ struct PickedPDF: Equatable, Sendable {
         self.data = data
     }
 
+    /// The longest side a photo is kept at, in pixels: an A4 page at about 250 dots an inch, so small
+    /// print on a photographed paper stays readable and a 48 megapixel shot does not fill the backup.
+    static let photoPixelLimit = 3_000
+
+    /// A photo as a one-page PDF, so it is stored, backed up, shown and shared exactly as an attached
+    /// PDF is. `named` is the file's own name; its extension gives way to ".pdf".
+    init(photo data: Data, named: String) throws {
+        guard data.count <= Self.sizeLimit else { throw Refusal.tooLarge }
+        guard let page = Self.onePagePDF(of: data) else { throw Refusal.notPhoto }
+        let base = (named as NSString).deletingPathExtension
+        try self.init(name: (base.isEmpty ? "Photo" : base) + ".pdf", data: page)
+    }
+
+    /// A file from Files: a PDF as it is, a picture made into one.
+    init(file data: Data, named: String) throws {
+        guard data.count <= Self.sizeLimit else { throw Refusal.tooLarge }
+        // PDFKit does not open a picture, so this decides by what the bytes are, not by the name.
+        if PDFDocument(data: data) != nil {
+            try self.init(name: named, data: data)
+        } else {
+            do { try self.init(photo: data, named: named) } catch Refusal.notPhoto { throw Refusal.notPDF }
+        }
+    }
+
+    /// Decoded at no more than `photoPixelLimit`, turned upright, flattened on white and packed as JPEG,
+    /// which Core Graphics puts into the PDF as it is rather than as raw pixels.
+    nonisolated private static func onePagePDF(of data: Data) -> Data? {
+        let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                       kCGImageSourceCreateThumbnailWithTransform: true,
+                       kCGImageSourceThumbnailMaxPixelSize: photoPixelLimit] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options),
+              let canvas = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        let size = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        canvas.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
+        canvas.fill(size)
+        canvas.draw(image, in: size)
+        let jpeg = NSMutableData()
+        guard let flat = canvas.makeImage(),
+              let destination = CGImageDestinationCreateWithData(jpeg, UTType.jpeg.identifier as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(destination, flat, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+        guard CGImageDestinationFinalize(destination), let provider = CGDataProvider(data: jpeg),
+              let packed = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { return nil }
+        // The page takes the picture's shape, its longer side that of an A4 page in points.
+        let scale = 842 / CGFloat(max(image.width, image.height))
+        var page = CGRect(x: 0, y: 0, width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
+        let output = NSMutableData()
+        guard let consumer = CGDataConsumer(data: output), let pdf = CGContext(consumer: consumer, mediaBox: &page, nil)
+        else { return nil }
+        pdf.beginPDFPage(nil)
+        pdf.draw(packed, in: page)
+        pdf.endPDFPage()
+        pdf.closePDF()
+        return output as Data
+    }
+
     /// The size is checked before reading, so a wrong pick of a huge file never loads into memory.
     /// Coordinated, because a file still in iCloud is only downloaded that way.
     nonisolated static func load(_ url: URL) -> Result<PickedPDF, any Error> {
@@ -39,7 +103,7 @@ struct PickedPDF: Equatable, Sendable {
             result = Result {
                 let size = (try? readable.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
                 guard size <= sizeLimit else { throw Refusal.tooLarge }
-                return try PickedPDF(name: url.lastPathComponent, data: Data(contentsOf: readable))
+                return try PickedPDF(file: Data(contentsOf: readable), named: url.lastPathComponent)
             }
         }
         if let coordination { return .failure(coordination) }

@@ -36,6 +36,19 @@ extension PlanStore {
         updateMoveIn { $0.updatingItem(itemID: itemID, name: name, category: category, budgetINR: budgetINR, needs: needs) }
     }
 
+    func setMoveInPriceAndNote(_ itemID: String, priceINR: Double?, note: String?) {
+        updateMoveIn { $0.settingPriceAndNote(itemID: itemID, priceINR: priceINR, note: note) }
+    }
+
+    /// An option the owner typed, added or changed.
+    func saveMoveInOption(_ itemID: String, option: MoveInOption) {
+        updateMoveIn { $0.savingOption(itemID: itemID, option: option) }
+    }
+
+    func removeMoveInOption(_ itemID: String, optionID: String) {
+        updateMoveIn { $0.removingOption(itemID: itemID, optionID: optionID) }
+    }
+
     func removeMoveInItem(_ itemID: String) {
         updateMoveIn { $0.removingItem(itemID: itemID) }
     }

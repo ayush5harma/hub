@@ -2,9 +2,9 @@ import SwiftUI
 import HubCore
 
 /// Construction & payments: paid against the contract, the five stages with
-/// their conditions and an editable status, the construction payments (opening the existing
+/// their conditions and an editable status, the payments (opening the existing
 /// payment editor), the last progress report, and a caution while the agreement lacks a party's
-/// signature.
+/// signature. Payments can be added before there is an agreement.
 struct HomeConstructionPage: View {
     @Environment(PlanStore.self) private var store
     @State private var editingPayment: PaymentMilestone?
@@ -51,8 +51,8 @@ struct HomeConstructionPage: View {
                     .padding(.top, HubTheme.Space.inner)
             }
         } secondary: {
+            payments(model)
             if let construction = model.status?.construction {
-                payments(model)
                 HubPageSection("Agreement", action: "Edit", hint: "Edits the builder, the dates and the price",
                                identifier: "home.construction.edit", tap: .action { editingAgreement = true }) {
                     HubRowGroup {
@@ -72,18 +72,23 @@ struct HomeConstructionPage: View {
         .accessibilityIdentifier("home.construction")
         .sheet(item: $editingPayment) { payment in
             NavigationStack {
-                PaymentEditor(initial: payment) { edited in
+                PaymentEditor(initial: payment, save: { edited in
                     if let index = store.data.payments.firstIndex(where: { $0.id == edited.id }) {
                         store.data.payments[index] = edited
                     }
                     editingPayment = nil
-                }
+                }, remove: {
+                    try store.applyHomeSetup { try $0.removingPayment(id: payment.id, today: model.today) }
+                })
             }
         }
         .sheet(item: $addingPayment) { payment in
             NavigationStack {
                 PaymentEditor(initial: payment) { added in
-                    try store.applyHomeSetup { try $0.savingConstructionPayment(added, today: model.today) }
+                    try store.applyHomeSetup {
+                        try $0.homeStatus?.construction == nil ? $0.savingPayment(added, today: model.today)
+                            : $0.savingConstructionPayment(added, today: model.today)
+                    }
                     addingPayment = nil
                 }
             }
@@ -142,20 +147,35 @@ struct HomeConstructionPage: View {
         return payment.paid ? HomeText.day(payment.date, today: today) : HomeText.due(payment.date, today: today)
     }
 
-    private func payments(_ model: HomeAreaModel) -> some View {
-        HubPageSection("Payments", action: "Add", hint: "Adds a payment to the builder",
+    /// With an agreement, its payments, then any made outside it (a token, the plot) so those can be
+    /// changed or deleted too; without one, every payment.
+    @ViewBuilder private func payments(_ model: HomeAreaModel) -> some View {
+        let hasAgreement = model.status?.construction != nil
+        let listed = hasAgreement ? model.constructionPayments : model.plan.payments
+        let ids = Set(listed.map(\.id))
+        let others = model.plan.payments.filter { !ids.contains($0.id) }
+        HubPageSection("Payments", action: "Add", hint: hasAgreement ? "Adds a payment to the builder" : "Adds a payment",
                        identifier: "home.payment.add", tap: .action { addingPayment = PaymentMilestone() }) {
             HubRowGroup {
-                if model.constructionPayments.isEmpty { HomeEmptyRow(text: "No payments to the builder yet.") }
-                ForEach(model.constructionPayments) { payment in
-                    HubListRow(payment.title.isEmpty ? "Untitled payment" : payment.title,
-                               subtitle: "\(payment.paid ? "Paid" : "Planned") · \(paymentDay(payment, today: model.today))",
-                               symbol: payment.paid ? "checkmark.circle.fill" : "circle.dashed", area: payment.paid ? .home : nil,
-                               value: HubFormat.fullRupees(payment.grossAmount), hint: "Opens the payment to edit",
-                               identifier: "home.payment.\(payment.id)", tap: .action { editingPayment = payment })
+                if listed.isEmpty { HomeEmptyRow(text: hasAgreement ? "No payments to the builder yet." : "No payments yet.") }
+                ForEach(listed) { payment in paymentRow(payment, model: model) }
+            }
+        }
+        if !others.isEmpty {
+            HubPageSection("Outside the agreement") {
+                HubRowGroup {
+                    ForEach(others) { payment in paymentRow(payment, model: model) }
                 }
             }
         }
+    }
+
+    private func paymentRow(_ payment: PaymentMilestone, model: HomeAreaModel) -> some View {
+        HubListRow(payment.title.isEmpty ? "Untitled payment" : payment.title,
+                   subtitle: "\(payment.paid ? "Paid" : "Planned") · \(paymentDay(payment, today: model.today))",
+                   symbol: payment.paid ? "checkmark.circle.fill" : "circle.dashed", area: payment.paid ? .home : nil,
+                   value: HubFormat.fullRupees(payment.grossAmount), hint: "Opens the payment to edit",
+                   identifier: "home.payment.\(payment.id)", tap: .action { editingPayment = payment })
     }
 }
 

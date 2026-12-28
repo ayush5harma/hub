@@ -2,12 +2,13 @@ import SwiftUI
 import HubCore
 
 /// House status: the five phases in full, the dates that fix the plan,
-/// and the questions still open, each with the owner's resolve toggle.
+/// and the questions still open: a circle marks one answered, its words open it to change or delete.
 struct HomeStatusPage: View {
     @Environment(PlanStore.self) private var store
     @State private var showsResolved = false
     @State private var settingUp = false
     @State private var changingSteps = false
+    @State private var editingQuestion: HomeQuestionEdit?
 
     var body: some View {
         let model = HomeAreaModel(store: store)
@@ -25,19 +26,23 @@ struct HomeStatusPage: View {
                 if let status = model.status { keyDates(status, model: model) }
             }
         } secondary: {
+            // Listed before the home is set up too, so a first question has somewhere to be added.
+            questions(model)
             if let status = model.status {
-                if !status.questions.isEmpty { questions(status, model: model) }
                 HubAboutSection(howTo: HubPageHelp.lines(for: HubCategory.status), paragraphs: ["Phases and dates come from your plan, as of \(HomeText.date(status.asOf)). Resolving a question is your own tick; it does not change a document or a figure."],
                                 sources: [status.headline].filter { !$0.isEmpty })
             }
         }
         .accessibilityIdentifier("home.status")
         .sheet(isPresented: $settingUp) { HomeSetupForm() }
-        .sheet(isPresented: $changingSteps) { HomeStepsForm(phases: store.data.homeStatus?.phases ?? []) }
+        .sheet(isPresented: $changingSteps) {
+            HomeStepsForm(phases: store.data.homeStatus?.phases ?? [], headline: store.data.homeStatus?.headline ?? "")
+        }
+        .sheet(item: $editingQuestion) { HomeQuestionForm(question: $0.question) }
     }
 
     private func phases(_ status: HomeStatus, model: HomeAreaModel) -> some View {
-        HubPageSection("Phases", action: "Change", hint: "Changes where you are now and the dates of the steps",
+        HubPageSection("Phases", action: "Change", hint: "Changes where you are now, the dates of the steps and the headline",
                        identifier: "home.steps.edit", tap: .action { changingSteps = true }) {
             HubRowGroup {
                 ForEach(status.phases) { phase in
@@ -63,14 +68,16 @@ struct HomeStatusPage: View {
         }
     }
 
-    @ViewBuilder private func questions(_ status: HomeStatus, model: HomeAreaModel) -> some View {
-        let open = status.questions.filter { !$0.resolved }
-        let resolved = status.questions.filter(\.resolved)
-        HubPageSection("Open questions") {
+    @ViewBuilder private func questions(_ model: HomeAreaModel) -> some View {
+        let all = model.status?.questions ?? []
+        let open = all.filter { !$0.resolved }
+        let resolved = all.filter(\.resolved)
+        HubPageSection("Open questions", action: "Add", hint: "Adds something still to settle",
+                       identifier: "home.questions.add", tap: .action { editingQuestion = HomeQuestionEdit(question: nil) }) {
             HubRowGroup {
                 if open.isEmpty { HomeEmptyRow(text: "No open questions.") }
                 ForEach(open) { question in
-                    HomeQuestionRow(question: question, model: model)
+                    HomeQuestionRow(question: question, model: model) { editingQuestion = HomeQuestionEdit(question: question) }
                 }
             }
             if !resolved.isEmpty {
@@ -96,13 +103,19 @@ struct HomeStatusPage: View {
                     .accessibilityIdentifier("home.questions.resolved")
                     if showsResolved {
                         ForEach(resolved) { question in
-                            HomeQuestionRow(question: question, model: model)
+                            HomeQuestionRow(question: question, model: model) { editingQuestion = HomeQuestionEdit(question: question) }
                         }
                     }
                 }
             }
         }
     }
+}
+
+/// Which question the form opens on; nil is a new one.
+struct HomeQuestionEdit: Identifiable {
+    let question: HomeQuestion?
+    var id: String { question?.id ?? "" }
 }
 
 /// Which document the form opens on; nil is a new one.
@@ -158,18 +171,19 @@ struct HomePhaseRow: View {
     }
 }
 
-/// A question as a to-do row: the circle marks it answered, and so does a tap on the words.
+/// A question as a to-do row: the circle marks it answered, the words open it, as a to-do's do.
 struct HomeQuestionRow: View {
     @Environment(PlanStore.self) private var store
     let question: HomeQuestion
     let model: HomeAreaModel
+    let edit: @MainActor () -> Void
 
     var body: some View {
         HubTodoRow(question.title, due: DueLine(day: question.dueDate, today: model.today, done: question.resolved),
                    notes: [question.detail].filter { !$0.isEmpty }, area: .home,
-                   leading: .tick(done: question.resolved, action: toggle), hint: "Marks the question resolved or open",
+                   leading: .tick(done: question.resolved, action: toggle), hint: "Opens the question to edit or delete it",
                    identifier: "home.question.\(question.id).text", tickIdentifier: "home.question.\(question.id)",
-                   tap: .action(toggle))
+                   tap: .action(edit))
     }
 
     private func toggle() {
@@ -263,7 +277,7 @@ struct HomeOwnershipPage: View {
             }
             mutation(model)
         } secondary: {
-            HubPageSection("Documents", action: "Add", hint: "Adds a paper, with a PDF copy if you have one",
+            HubPageSection("Documents", action: "Add", hint: "Adds a paper, with a PDF or photo of it if you have one",
                            identifier: "home.documents.add", tap: .action { editing = HomeDocumentEdit(document: nil) }) {
                 HubRowGroup {
                     if model.status?.documents.isEmpty ?? true {
@@ -274,7 +288,7 @@ struct HomeOwnershipPage: View {
                         VStack(alignment: .leading, spacing: 0) {
                             documentRow(document)
                             Button { editing = HomeDocumentEdit(document: document) } label: {
-                                Text(document.bundledFile == nil ? "Edit or attach a PDF" : "Edit")
+                                Text(document.bundledFile == nil ? "Edit or attach a copy" : "Edit")
                                     .font(HubType.sectionAction)
                                     .foregroundStyle(HubTheme.actionText)
                                     .frame(maxWidth: .infinity, minHeight: HubTheme.Size.minimumTarget, alignment: .leading)
@@ -290,7 +304,7 @@ struct HomeOwnershipPage: View {
             }
             if let status = model.status {
                 HubAboutSection(howTo: HubPageHelp.lines(for: HubCategory.ownership), paragraphs: ["Evidence status says what each fact rests on: Document verified means you read it on the registered paper; Reported means someone said it; Pending means it is still to be checked.",
-                                             "Documents marked In Hub open here: a PDF with a Share button, a video in a player. Attach a PDF to a document and Hub keeps its own copy, which is part of your backup."],
+                                             "Documents marked In Hub open here: a PDF with a Share button, a video in a player. Attach a PDF or a photo to a document and Hub keeps its own copy, a photo as a one-page PDF, which is part of your backup."],
                                 sources: ["As of \(HomeText.date(status.asOf))"])
             }
         }
