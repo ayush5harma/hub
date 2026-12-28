@@ -328,6 +328,7 @@ struct HomeMoveInItemPage: View {
                         } label: {
                             Label("Watch at \(HouseWalkthrough.clock(seenAt))", systemImage: "play.circle.fill")
                                 .frame(maxWidth: .infinity, minHeight: HubTheme.Size.minimumTarget)
+                                .hubTextOnFill(.home)
                         }
                         .buttonStyle(.bordered)
                         .tint(HubTheme.Area.home.tint)
@@ -356,6 +357,7 @@ struct HomeMoveInItemPage: View {
                 } label: {
                     Label("Research Again", systemImage: "sparkle.magnifyingglass")
                         .frame(maxWidth: .infinity, minHeight: HubTheme.Size.minimumTarget)
+                        .hubTextOnFill(.home)
                 }
                 .buttonStyle(.bordered)
                 .tint(HubTheme.Area.home.tint)
@@ -478,8 +480,10 @@ struct HomeMoveInItemPage: View {
     }
 
     @ViewBuilder private func optionButtons(_ option: MoveInOption, item: MoveInItem, chosen: Bool, link: URL?) -> some View {
-        Button(chosen ? "Clear Choice" : "Choose") {
+        Button {
             store.chooseMoveInOption(item.id, optionID: chosen ? nil : option.id)
+        } label: {
+            Text(chosen ? "Clear Choice" : "Choose").hubTextOnFill(.home)
         }
         .buttonStyle(.bordered)
         .tint(HubTheme.Area.home.tint)
@@ -489,7 +493,7 @@ struct HomeMoveInItemPage: View {
             Button {
                 openURL(link)
             } label: {
-                Label("Open Seller", systemImage: "arrow.up.right.square")
+                Label("Open Seller", systemImage: "arrow.up.right.square").hubTextOnFill(.home)
             }
             .buttonStyle(.bordered)
             .tint(HubTheme.Area.home.tint)
@@ -606,7 +610,7 @@ struct MoveInResearchLine: View {
         .accessibilityLabel(text)
         .accessibilityIdentifier("home.moveIn.research.\(item.id)")
         if item.research?.state == .failed, !running {
-            Button("Retry") { research.research(itemID: item.id, store: store) }
+            Button { research.research(itemID: item.id, store: store) } label: { Text("Retry").hubTextOnFill(.home) }
                 .buttonStyle(.bordered)
                 .tint(HubTheme.Area.home.tint)
                 .frame(minHeight: HubTheme.Size.minimumTarget)

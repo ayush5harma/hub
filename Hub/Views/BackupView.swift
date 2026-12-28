@@ -31,7 +31,7 @@ struct HubBackupView: View {
                     Text(lastBackup.isEmpty ? "Not backed up yet" : "Last backup \(HubFormat.timestamp(lastBackup))")
                         .font(.title2.weight(.semibold))
                         .accessibilityIdentifier("backup.status")
-                    Text("Save the file to iCloud Drive. It brings Hub back after a phone reset.")
+                    Text("Save the file to iCloud Drive. It brings Hub back after \(HubDevice.aPhone) reset.")
                         .font(.subheadline)
                         .foregroundStyle(HubTheme.secondaryText)
                 }

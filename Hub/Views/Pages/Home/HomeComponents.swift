@@ -222,6 +222,8 @@ struct HomeTaskRow: View {
     @Environment(PlanStore.self) private var store
     let task: JourneyTask
     let model: HomeAreaModel
+    /// For a list that moves a ticked row out of sight: the way back.
+    var ticked: ((HubDoneTick) -> Void)? = nil
 
     var body: some View {
         HubTodoRow(task.title, due: due, notes: notes, area: .home,
@@ -244,7 +246,11 @@ struct HomeTaskRow: View {
 
     /// `task` carries the live tick, so this flips what the row shows; a live reminder is ticked too.
     private func toggle() {
-        try? store.setTaskComplete(task.id, !task.complete)
+        let complete = !task.complete
+        do { try store.setTaskComplete(task.id, complete) } catch { return }
+        guard complete, let ticked else { return }
+        let store = store, id = task.id
+        ticked(HubDoneTick(title: task.title, area: .home) { try? store.setTaskComplete(id, false) })
     }
 }
 

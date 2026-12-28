@@ -16,7 +16,7 @@ struct HomeLoanStatementUpload: View {
             HubRowGroup {
                 HubListRow("Upload statement (.xlsx)",
                            subtitle: reading ? "Reading the statement"
-                               : "Download it from internet banking; Hub reads it on this phone and keeps only the figures.",
+                               : "Download it from internet banking; Hub reads it on this \(HubDevice.phone) and keeps only the figures.",
                            symbol: "tablecells", area: .home, hint: "Reads the loan account statement and shows what it changes",
                            identifier: "home.loan.statement.import", tap: .action(start))
             }

@@ -137,7 +137,7 @@ public enum LedgerError: LocalizedError, Equatable, Sendable {
     public var errorDescription: String? {
         switch self {
         case .invalidAddress: "Paste the web app address: it starts with https://script.google.com/macros/s/ and ends with /exec."
-        case .unauthorized: "The ledger no longer accepts this phone's key. Reconnect to get a new one."
+        case .unauthorized: "The ledger no longer accepts this \(HubDevice.phone)'s key. Reconnect to get a new one."
         case .alreadyClaimed: "This ledger is already connected. In the sheet, choose Hub ledger > Reset connection, then Allow a phone to connect, and connect again."
         case .unexpectedAnswer: "The ledger did not answer as expected. Check the deployment's access is set to Anyone."
         case .layoutChanged(let why), .tooLarge(let why): why

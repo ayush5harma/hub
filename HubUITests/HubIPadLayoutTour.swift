@@ -37,6 +37,37 @@ final class HubIPadLayoutTour: ScreenshotTourCase {
         }
     }
 
+    /// The wide list beside its detail (28 Dec 2026): as it opens, with an item chosen, after turning
+    /// the device with that item, and after its act. The app keeps running through the turns, which
+    /// is the point. Home's ticked to-do and its Undo are recorded on the way.
+    @MainActor func testWalkTodoSplit() throws {
+        try XCTSkipUnless(XCUIApplication.isPad)
+        let app = start()
+        app.terminate()
+        turn(to: .landscapeLeft)
+        guard open(app, "hub://today"), tap("today.seeAll", app) else { return missing("split") }
+        record("split-opened", app, prefix: "l", scrolls: 0)
+        guard tap("todoList.roadmap:e-premium", app) else { return missing("split-chosen") }
+        record("split-chosen", app, prefix: "l", scrolls: 0)
+        turn(to: .portrait)
+        record("split-chosen-turned", app, prefix: "p", scrolls: 0)
+        if !app.buttons["todoList.roadmap:e-premium"].isHittable {
+            app.navigationBars.buttons["BackButton"].firstMatch.tap()
+            sleep(1)
+            record("split-back-upright", app, prefix: "p", scrolls: 0)
+        }
+        turn(to: .landscapeLeft)
+        record("split-turned-back", app, prefix: "l", scrolls: 0)
+        if tap("todo.detail.act", app) { record("split-after-act", app, prefix: "l", scrolls: 0) }
+        if tap("todoList.task:demo-task-mutation", app) { record("split-task", app, prefix: "l", scrolls: 0) }
+        if tap("todoList.roadmap:e-emi-nov", app), tap("todo.detail.skip", app) {
+            record("split-skipped", app, prefix: "l", scrolls: 0)
+        }
+        guard open(app, "hub://home"), tap("home.category.todos", app),
+              tap("home.todo.demo-task-mutation.toggle", app) else { return missing("home-todos-ticked") }
+        record("home-todos-ticked", app, prefix: "l", scrolls: 0)
+    }
+
     @MainActor func testWalkGuideAndSettings() {
         let app = start()
         visit(app, "hub://guide", [], "guide", scrolls: 1)

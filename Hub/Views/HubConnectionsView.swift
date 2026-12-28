@@ -1,4 +1,5 @@
 import SwiftUI
+import HubCore
 
 struct HubConnectionsView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -110,7 +111,7 @@ struct HubConnectionsView: View {
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
             Section("Existing Apple records") {
-                Text("Existing Apple records are unchanged until an Apply action succeeds. This preview shows what this iPhone can match. Unmatched historical records are retained for review in Apple’s apps.")
+                Text("Existing Apple records are unchanged until an Apply action succeeds. This preview shows what this \(HubDevice.name) can match. Unmatched historical records are retained for review in Apple’s apps.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
         }

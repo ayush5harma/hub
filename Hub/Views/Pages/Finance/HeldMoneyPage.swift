@@ -32,7 +32,7 @@ struct HeldMoneyPage: View {
                 content(entry, HeldMoneyEngine.settlement(entry, payOn: payOn))
             } else {
                 HubCategoryPage("Held money", area: .finance) {
-                    HubAboutSection("Not on this phone", paragraphs: ["This entry has been deleted."])
+                    HubAboutSection("Not on this \(HubDevice.phone)", paragraphs: ["This entry has been deleted."])
                 }
             }
         }

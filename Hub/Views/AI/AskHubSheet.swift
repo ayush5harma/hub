@@ -253,7 +253,7 @@ struct AskHubActionCard: View {
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
             .tint(HubTheme.prominentFill)
-            .accessibilityHint("Makes this change on this iPhone")
+            .accessibilityHint("Makes this change on this \(HubDevice.name)")
             .hubMinimumTarget(perform: apply)
             .accessibilityIdentifier("askHub.action.\(action.id).apply")
     }

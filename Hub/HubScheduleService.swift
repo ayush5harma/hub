@@ -120,7 +120,7 @@ final class HubScheduleService {
             if type == .reminder { events.requestFullAccessToReminders(completion: completion) }
             else { events.requestFullAccessToEvents(completion: completion) }
         }
-        guard allowed else { throw HubScheduleError.message("Access was not granted. You can change Hub’s Reminders or Calendar access in iPhone Settings.") }
+        guard allowed else { throw HubScheduleError.message("Access was not granted. You can change Hub’s Reminders or Calendar access in \(HubDevice.name) Settings.") }
     }
     /// Writable lists or calendars, by title. For events the "Family" calendar is never one of
     /// them (owner, 26 Nov 2026): HealthCalendarPlanner.eventDestinations holds the rule.
@@ -640,7 +640,7 @@ extension HubScheduleService {
     func previewRoadmapReminders(store: PlanStore, now: Date = Date()) async throws -> HubSchedulePreview {
         try await permission(.reminder)
         guard let roadmap = store.financeWorkspace.roadmap else {
-            throw HubScheduleError.message("There is no money roadmap on this phone yet.")
+            throw HubScheduleError.message("There is no money roadmap on this \(HubDevice.phone) yet.")
         }
         let calendar = try preferred(.reminder, selectedID: store.connections.reminderListID)
         let reminders = try await reminderItems(in: calendar)

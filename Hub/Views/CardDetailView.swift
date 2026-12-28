@@ -47,6 +47,8 @@ struct CardDetailView: View {
     @State private var error: String?
     @State private var range: ChartRange = .sixMonths
     @State private var selection: Date?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var titleInColumn: Bool { HubIPad.isWide(sizeClass) }
 
     var body: some View {
         if let profile = store.workspace.profile(id: cardId) {
@@ -65,10 +67,13 @@ struct CardDetailView: View {
         let chart = CardRewardsChart.make(summary: summary, workspace: store.workspace, range: range, today: today)
         let ranges: [ChartRange] = [.sixMonths, .year]
         // What is owed comes first, so the range picker moves below it, next to the chart it changes.
-        return HubDetailPage(summary.profile.nickname, ranges: summary.profile.isDebit ? ranges : [], range: $range,
+        return HubDetailPage(summary.profile.nickname, ranges: summary.profile.isDebit && !titleInColumn ? ranges : [], range: $range,
                              rangeIdentifier: "cards.range") {
+            if titleInColumn { HubColumnTitle(summary.profile.nickname) }
             if !summary.profile.isDebit {
                 payment(summary, today: today)
+                FinanceRangePicker(ranges: ranges, range: $range, identifier: "cards.range")
+            } else if titleInColumn {
                 FinanceRangePicker(ranges: ranges, range: $range, identifier: "cards.range")
             }
             header(summary, chart: chart)
@@ -90,6 +95,8 @@ struct CardDetailView: View {
             about(summary)
         }
         .accessibilityIdentifier("cards.detail")
+        // On iPad the card's name leads the column: in the middle of the bar it took a second row.
+        .hubColumnTitle(summary.profile.nickname, inColumn: titleInColumn, otherwise: .inline)
         .onChange(of: range) { _, _ in selection = nil }
         .searchable(text: $query, prompt: "Search transactions")
         .toolbar {
@@ -322,7 +329,7 @@ struct CardDetailView: View {
         if summary.profile.hasStoredPassword {
             HubPageSection("Statement password") {
                 VStack(alignment: .leading, spacing: HubTheme.Space.inner) {
-                    Text("A statement password is remembered for this card in this phone's keychain. It is never sent anywhere.")
+                    Text("A statement password is remembered for this card in this \(HubDevice.phone)'s keychain. It is never sent anywhere.")
                         .font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
                     Button("Forget the password", role: .destructive) {
                         attempt {

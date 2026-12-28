@@ -72,7 +72,7 @@ struct HubToolItem: Identifiable {
                         keywords: ["bank", "cash", "card", "due", "snapshot"]) { FinanceSnapshotView() },
             HubToolItem("cards", "Cards & rewards", "Cycle spend, expected vs credited, caps and milestones", symbol: "creditcard.and.123", category: .cards, area: .finance,
                         keywords: ["credit card", "cashback", "points", "reward", "milestone", "cap", "statement", "shortfall"]) { CardsListView() },
-            HubToolItem("cardImport", "Import a card statement", "Unlock and mask on the phone, extract on your hub, review", symbol: "doc.badge.plus", category: .cards, area: .finance,
+            HubToolItem("cardImport", "Import a card statement", "Unlock and mask on the \(HubDevice.phone), extract on your hub, review", symbol: "doc.badge.plus", category: .cards, area: .finance,
                         keywords: ["PDF", "statement", "upload", "password", "transactions"]) { CardImportView() },
             HubToolItem("whichCard", "Which card", "The best two cards for each kind of spend right now", symbol: "questionmark.circle", category: .cards, area: .finance,
                         keywords: ["best card", "advisor", "Amazon", "UPI", "Swiggy", "Zomato", "fuel", "tap"]) { CardAdvisorView() },

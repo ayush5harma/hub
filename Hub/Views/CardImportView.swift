@@ -67,7 +67,7 @@ struct CardImportView: View {
 
     private var pickSection: some View {
         Section {
-            Text("Choose the statement PDF. Hub unlocks and reads it on this phone, masks \(MaskedStatement.coverage), and sends only that text to your hub. The PDF is never sent or copied.")
+            Text("Choose the statement PDF. Hub unlocks and reads it on this \(HubDevice.phone), masks \(MaskedStatement.coverage), and sends only that text to your hub. The PDF is never sent or copied.")
                 .font(.subheadline)
             Button("Choose a PDF", systemImage: "doc") { picking = true }
                 .accessibilityIdentifier("cards.import.pick")
@@ -85,7 +85,7 @@ struct CardImportView: View {
     private var passwordSection: some View {
         @Bindable var model = model
         return Section {
-            Text("This statement is locked. Type its password; it is used only on this phone.").font(.subheadline)
+            Text("This statement is locked. Type its password; it is used only on this \(HubDevice.phone).").font(.subheadline)
             // No password content type: iOS would offer to save a statement password to the Passwords
             // app, outside this app's own keychain where Remember keeps it.
             HubFieldRow(title: "Password") {
@@ -101,7 +101,7 @@ struct CardImportView: View {
                 .disabled(model.password.isEmpty)
                 .accessibilityIdentifier("cards.import.unlock")
         } footer: {
-            Text("Remembered passwords stay in this app's keychain on this phone, under the card you confirm next.")
+            Text("Remembered passwords stay in this app's keychain on this \(HubDevice.phone), under the card you confirm next.")
         }
     }
 

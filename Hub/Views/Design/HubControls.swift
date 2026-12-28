@@ -17,6 +17,12 @@ extension View {
             .controlSize(.large)
     }
 
+    /// For the label of a bordered button filled with an area's hue: the hue itself was 1.85:1 on
+    /// its own fill (the move-in item page, 28 Dec 2026). A disabled button keeps the system's grey.
+    func hubTextOnFill(_ area: HubTheme.Area) -> some View {
+        modifier(HubTextOnFill(area: area))
+    }
+
     /// An identifier for a component made of several elements. Without the container, SwiftUI gives
     /// the identifier to every element inside and the ones they have are lost.
     @ViewBuilder func hubContainerIdentifier(_ identifier: String?) -> some View {
@@ -64,5 +70,18 @@ struct HubPageToolbar<Items: View, Ask: View>: ToolbarContent {
 extension HubPageToolbar where Ask == EmptyView {
     init(updateIdentifier: String, @ViewBuilder update items: () -> Items) {
         self.init(updateIdentifier: updateIdentifier, update: items) { EmptyView() }
+    }
+}
+
+private struct HubTextOnFill: ViewModifier {
+    let area: HubTheme.Area
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.foregroundStyle(Color(uiColor: area.textOnFillUIColor))
+        } else {
+            content
+        }
     }
 }

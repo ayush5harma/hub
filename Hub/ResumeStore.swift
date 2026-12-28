@@ -219,7 +219,7 @@ final class ResumeStore {
             try write(try encoder.encode(next), to: indexURL)
         } catch {
             for (url, _) in files { try? FileManager.default.removeItem(at: url) }
-            problem = ResumeHub.Problem(message: "That could not be saved on this phone. \(error.localizedDescription)")
+            problem = ResumeHub.Problem(message: "That could not be saved on this \(HubDevice.phone). \(error.localizedDescription)")
             return false
         }
         library = next

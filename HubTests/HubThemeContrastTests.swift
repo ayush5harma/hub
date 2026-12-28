@@ -103,6 +103,27 @@ final class HubThemeContrastTests: XCTestCase {
         XCTAssertEqual(HubTheme.Area.home.hue(given: .gray, page: .todos), .gray)
     }
 
+    /// Words on a bordered button: its fill is the area's hue at about a fifth over the card, which
+    /// left system teal at 1.85:1 (28 Dec 2026).
+    func testWordsOnABorderedButtonsFillReachSmallTextContrast() {
+        for area in HubTheme.Area.allCases {
+            for traits in Self.traitCombinations {
+                let card = UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits)
+                let fill = Self.mix(area.baseUIColor.resolvedColor(with: traits), over: card, at: HubTheme.borderedFillOpacity)
+                let ratio = Self.contrast(area.textOnFillUIColor.resolvedColor(with: traits), fill)
+                XCTAssertGreaterThanOrEqual(ratio, minimum, "\(area) on its fill, \(Self.describe(traits)): \(ratio)")
+            }
+        }
+    }
+
+    private static func mix(_ color: UIColor, over base: UIColor, at opacity: CGFloat) -> UIColor {
+        var top: (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0), under = top
+        color.getRed(&top.0, green: &top.1, blue: &top.2, alpha: &top.3)
+        base.getRed(&under.0, green: &under.1, blue: &under.2, alpha: &under.3)
+        func blend(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a * opacity + b * (1 - opacity) }
+        return UIColor(red: blend(top.0, under.0), green: blend(top.1, under.1), blue: blend(top.2, under.2), alpha: 1)
+    }
+
     /// The audit's finding, kept as a guard: system teal must not come back as a text colour.
     func testSystemTealIsBelowSmallTextContrastInLightMode() {
         let light = UITraitCollection(userInterfaceStyle: .light)

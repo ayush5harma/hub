@@ -320,7 +320,7 @@ struct HomeOwnershipPage: View {
                         if let check = task.liveCheck { HomeMutationRow(task: task, check: check) }
                     }
                 }
-                Text("A regional feature (India, Madhya Pradesh): these check the state's government portals from the phone.")
+                Text("A regional feature (India, Madhya Pradesh): these check the state's government portals from the \(HubDevice.phone).")
                     .font(HubType.footnote)
                     .foregroundStyle(HubTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)

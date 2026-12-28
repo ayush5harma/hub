@@ -134,6 +134,26 @@ final class HomeAreaFlowTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Undo did not bring it back")
     }
 
+    /// A ticked row on Home's To-dos drops into the folded Done group, so it keeps its way back.
+    @MainActor func testTickingOnHomesToDosCanBeUndone() {
+        let app = XCUIApplication.hub()
+        app.launchArguments += ["-HubDemoRich", "-HubCardsStubBridge"]
+        app.launch()
+        XCTAssertTrue(HomeNavigation.openCategory("todos", title: "To-dos", in: app))
+        let row = app.buttons["home.todo.demo-task-mutation"]
+        let tick = app.buttons["home.todo.demo-task-mutation.toggle"]
+        XCTAssertTrue(HomeNavigation.reveal(tick, in: app))
+        app.bringClear(tick)
+        tick.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "the ticked row stays")
+        let undo = app.buttons["home.todos.undo"]
+        XCTAssertTrue(HomeNavigation.reveal(undo, in: app), "no way back")
+        app.bringClear(undo)
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Undo did not bring it back")
+        XCTAssertFalse(undo.exists)
+    }
+
     /// The full list behind Today's "Show all" names what is past its day, and a row opens its page.
     @MainActor func testTodaysFullListOpensAnOverdueToDoAndRoadmapEvent() {
         let app = XCUIApplication.hub()

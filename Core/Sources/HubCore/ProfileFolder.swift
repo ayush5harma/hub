@@ -316,7 +316,7 @@ public struct ProfileFolder: Sendable {
         }
         let extra = object.keys.filter { $0 != "address" && $0 != "sheetAddress" }
         if !extra.isEmpty {
-            notes.append(ProfileNote(path: path, reason: "Hub reads only the two addresses. A token or key is typed on the phone."))
+            notes.append(ProfileNote(path: path, reason: "Hub reads only the two addresses. A token or key is typed on the \(HubDevice.phone)."))
         }
         func text(_ key: String) -> String? { (object[key] as? String).flatMap { $0.isEmpty ? nil : $0 } }
         let address = text("address").flatMap(ProfileConnection.hubURL)

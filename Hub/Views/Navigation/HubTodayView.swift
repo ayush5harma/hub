@@ -13,9 +13,12 @@ struct HubTodayView: View {
     @State private var opened = OverdueSelection()
     @State private var done: HubDoneTick?
     @State private var releaseNotes: AppUpdateOffer?
+    @State private var width: CGFloat = 0
 
-    /// Few enough that the three areas below stay close; the rest are behind "See all".
-    static let shown = 5
+    /// Few enough that the three areas below stay close; the rest are behind "See all". Beside the
+    /// areas there is room for twice as many: five left half a wide iPad blank under a headline
+    /// that counted more (design review, 28 Dec 2026).
+    static func rows(twoColumns: Bool) -> Int { twoColumns ? 10 : 5 }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -43,7 +46,8 @@ struct HubTodayView: View {
                     if let offer = AppUpdateModel.shared.banner {
                         AppUpdateBanner(offer: offer) { releaseNotes = offer }
                     }
-                    todo(items, today: today)
+                    todo(items, today: today,
+                         limit: Self.rows(twoColumns: HubIPad.twoColumns(sizeClass, textSize, width: width)))
                     if !steps.isEmpty {
                         HubPageSection("Set up") { setUp(steps) }
                     }
@@ -54,6 +58,7 @@ struct HubTodayView: View {
                 .columnsOnPadOnly()
                 .hubTodayWash()
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .accessibilityIdentifier("tab.today")
             .hubColumnTitle("Today", inColumn: titleInColumn)
         }
@@ -66,10 +71,10 @@ struct HubTodayView: View {
         .sheet(item: $releaseNotes) { AppUpdateNotesSheet(offer: $0) }
     }
 
-    /// Up to five rows, and "Show all" when the full list holds more: rows cut off here, or things
-    /// dated past this week.
-    @ViewBuilder private func todo(_ items: [OverdueItem], today: String) -> some View {
-        let rows = Array(items.prefix(Self.shown))
+    /// Up to `limit` rows, and "Show all" when the full list holds more: rows cut off here, or
+    /// things dated past this week.
+    @ViewBuilder private func todo(_ items: [OverdueItem], today: String, limit: Int) -> some View {
+        let rows = Array(items.prefix(limit))
         let listed = Set(rows.map(\.id))
         let more = HubTodo.items(store: store, cards: cards, today: today, days: LedgerAgenda.days)
             .contains { !listed.contains($0.id) }

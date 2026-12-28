@@ -9,8 +9,8 @@ public enum SetupProblem: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .roadmapExists: "A money roadmap is already on this phone."
-        case .noRoadmap: "There is no money roadmap on this phone yet."
+        case .roadmapExists: "A money roadmap is already on this \(HubDevice.phone)."
+        case .noRoadmap: "There is no money roadmap on this \(HubDevice.phone) yet."
         case .balance: "Enter the amount in the bank."
         case .floor: "The amount to keep in the bank cannot be below zero."
         case .date: "Choose a real date."
@@ -20,7 +20,7 @@ public enum SetupProblem: Error, Equatable, LocalizedError {
         case .cardDueDays: "Days from statement to due date are from 0 to 60."
         case .cardLimit: "A credit limit cannot be below zero."
         case .cardDuplicate: "A card of this kind with these last 4 digits is already here."
-        case .cardUnknown: "That card is no longer on this phone."
+        case .cardUnknown: "That card is no longer on this \(HubDevice.phone)."
         case .paymentAmount: "An amount paid cannot be below zero."
         case .sprintExists: "A sprint is already set up. Change its start or length instead."
         case .sprintLength: "A sprint is from 1 to 3660 days long."
@@ -132,7 +132,7 @@ public extension HealthWorkspace {
         var copy = try settingLength(days)
         copy.startDate = start
         copy.cycleID = copy.cycleID ?? UUID().uuidString
-        if copy.sourceTitle.isEmpty { copy.sourceTitle = "Set up on this phone"; copy.sourceDate = today }
+        if copy.sourceTitle.isEmpty { copy.sourceTitle = "Set up on this \(HubDevice.phone)"; copy.sourceDate = today }
         return try checked(copy)
     }
 

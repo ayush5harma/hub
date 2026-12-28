@@ -104,6 +104,10 @@ enum HubTheme {
     static var cautionText: Color { Color(uiColor: cautionTextUIColor) }
     static var cautionTextUIColor: UIColor { textShade(of: .systemOrange) }
 
+    /// A bordered button's fill is its tint at about this strength: read off the move-in item page
+    /// (28 Dec 2026), and taken a little high so the shade on it errs towards contrast.
+    static let borderedFillOpacity: CGFloat = 0.2
+
     /// Smallest contrast text in a hue may have against the card and the page: WCAG's 4.5:1 for
     /// small text, and 7:1 with Increase Contrast, where the area shades already go that far.
     static let minimumTextContrast = 4.5
@@ -267,6 +271,9 @@ enum HubTheme {
                 }
             }
         }
+
+        /// Words on a bordered button's fill of this hue, which is darker than a card or the page.
+        var textOnFillUIColor: UIColor { HubTheme.textShade(of: baseUIColor, onTint: HubTheme.borderedFillOpacity) }
 
         var baseUIColor: UIColor {
             switch self {
