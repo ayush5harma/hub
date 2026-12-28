@@ -1,4 +1,5 @@
 import SwiftUI
+import HubCore
 
 /// The words of "How to use Hub" and of every page's "How to use this page", kept in one file so
 /// the Guide and the pages can never describe the same screen two ways. Plain, short sentences;
@@ -40,7 +41,7 @@ enum HubPageHelp {
         case .loanDraws:
             ["Draws lists each release of the loan: drawn, planned or not confirmed. Drawn adds up only the draws you marked drawn.",
              "Tap Mark as Drawn once the bank's message or statement shows the release, and pick the day. Tap Edit to change a draw's status or day.",
-             "Log each month's interest under Loan account: tap Add a month's interest when the statement shows it, and tap a month to mark it paid. Or tap Upload statement there: Hub reads the bank's .xlsx loan statement on this phone and shows what it changes before you save.",
+             "Log each month's interest under Loan account: tap Add a month's interest when the statement shows it, and tap a month to mark it paid. Or tap Upload statement there: Hub reads the bank's .xlsx loan statement on this \(HubDevice.phone) and shows what it changes before you save.",
              "Monthly interest shows the bank's schedule figure first and Hub's estimate on the drawn amount under it. Bank's repayment schedule opens the bank's table month by month, and Payoff opens Home loan in Finance. Once a month tap Check the rate under Loan rate: a connected Hub looks it up, and Update rate records a change; Enter it yourself does it by hand. When a check is due, Today lists it under To do."]
         case .construction:
             ["Stages lists each construction stage with its amount, condition and status. Paid adds up payments marked paid.",
@@ -74,7 +75,7 @@ enum HubPageHelp {
              "Ways to pay it off compares your plan with the EMI alone, a job switch and any extra you try. Update, top right, reads a new loan statement."]
         case .cards:
             ["Cards are listed soonest due first. Open one for its payment date and amount.",
-             "Import statement reads a card PDF on this phone, masks card numbers, PAN, e-mail addresses, long runs of digits and the words you list, and sends only that text to your hub. Check the rows before you save.",
+             "Import statement reads a card PDF on this \(HubDevice.phone), masks card numbers, PAN, e-mail addresses, long runs of digits and the words you list, and sends only that text to your hub. Check the rows before you save.",
              "Which card suggests the best card for each kind of spend. Card rules checks the issuers' published terms; nothing changes until you approve.",
              "Dates to Reminders previews due-date reminders before writing them."]
         case .holdings:
@@ -120,7 +121,7 @@ enum HubGuideChapter: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .home: "Home"
         case .finance: "Finance"
         case .health: "Health"
-        case .iphoneApps: "Hub and your iPhone's apps"
+        case .iphoneApps: "Hub and your \(HubDevice.name)'s apps"
         case .privacy: "Your hub and privacy"
         }
     }
@@ -144,7 +145,7 @@ enum HubGuideChapter: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .home: HubTheme.Area.home.filledSymbol
         case .finance: HubTheme.Area.finance.filledSymbol
         case .health: HubTheme.Area.health.filledSymbol
-        case .iphoneApps: "iphone"
+        case .iphoneApps: HubDevice.symbol
         case .privacy: "lock.fill"
         }
     }
@@ -227,7 +228,7 @@ enum HubGuide {
         topic("settings", .gettingAround, "Settings", symbol: "person.crop.circle.fill", keywords: ["avatar", "export", "import", "reset", "backup", "restore", "connections", "name"],
               ["Tap the round avatar at the top right of Today for Settings.",
                "There you set the name behind the avatar, open Connections and Hub connection, and back up or restore Hub. This Guide and the tour are under Help.",
-               "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after a phone reset, choose Restore from a backup.",
+               "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after \(HubDevice.aPhone) reset, choose Restore from a backup.",
                "Updates: Hub asks GitHub once a day whether a newer version is out and says so on Today; switch that off, or check by hand, here."]),
     ]
 
@@ -243,7 +244,7 @@ enum HubGuide {
               keywords: ["ask hub", "apply", "skip", "card", "suggested changes", "change"],
               ["When you ask for a change, such as moving a to-do to Friday, it appears under Suggested changes as a card: what it acts on, what it is now and what it will become.",
                "Nothing changes until you tap Apply. Tap Skip to leave everything as it is.",
-               "Apply makes the change on this iPhone, with the same actions Siri uses. A suggestion that fails Hub's checks is left out, with a short line under the answer."]),
+               "Apply makes the change on this \(HubDevice.name), with the same actions Siri uses. A suggestion that fails Hub's checks is left out, with a short line under the answer."]),
         topic("ask-hub-changes", .askHub, "What Ask Hub can change", symbol: "list.bullet.rectangle",
               keywords: ["ask hub", "reminder", "event", "calendar", "to-do", "move", "interest", "move-in"],
               ["Reminders: create one, or move, complete or add a note to one Hub links to. Moving a reminder moves its alert too.",
@@ -301,7 +302,7 @@ enum HubGuide {
               ["The House walkthrough card at the top of Move-in shopping plays your video of the house, one room at a time. Tap a room to jump to it.",
                "Under each room, In the house lists what the video shows and Not seen lists what was looked for and is missing. Tap an item under a room to open it.",
                "An item can be marked Already in the house: it then leaves the totals and the list of what is left to buy. Open Watch at on an item to see the moment it is shown.",
-               "To add or change the video, tap Add a walkthrough video, or the menu on the walkthrough page and Replace video. It stays on this phone."]),
+               "To add or change the video, tap Add a walkthrough video, or the menu on the walkthrough page and Replace video. It stays on this \(HubDevice.phone)."]),
         topic("todo-website", .home, "To-dos with a website", symbol: "link",
               keywords: ["website", "link", "copy", "to-do", "search box", "status"], opens: .category(.todos),
               ["Some to-dos carry a website. Open the to-do and look under Website.",
@@ -331,7 +332,7 @@ enum HubGuide {
               ["The Tax this year card on the Finance page shows what is left to pay or due back for the tax year, and when to pay it.",
                "Its page leads with what is left, then tax to-dos and the papers on file. Open How it is worked out for every figure with its source and date; tap one to change it, or add one no paper carries.",
                "A figure you change stays when you add papers. When a change moves your advance tax, Hub offers to update the reminder, and you see the change first.",
-               "Tap Update at the top right and pick your payslips, tax statements, bank statements and broker reports. Hub reads them on this phone and shows what would change, file by file. If a bank statement shows money paid to the tax department, it asks what the payment was for. Nothing is saved until you tap Apply.",
+               "Tap Update at the top right and pick your payslips, tax statements, bank statements and broker reports. Hub reads them on this \(HubDevice.phone) and shows what would change, file by file. If a bank statement shows money paid to the tax department, it asks what the payment was for. Nothing is saved until you tap Apply.",
                "It is an estimate, not a tax return. Check with a tax professional before filing."]),
         topic("statement-import", .finance, "Importing a statement", symbol: "doc.text.magnifyingglass",
               keywords: ["statement", "pdf", "import", "password", "mask"], opens: .tool("cardImport"),
@@ -352,7 +353,7 @@ enum HubGuide {
         topic("calendar-reminders", .iphoneApps, "Calendar and Reminders", symbol: "calendar.badge.plus",
               keywords: ["calendar", "reminders", "preview", "apply", "alarm", "alert", "linked", "family"], opens: .tool("connections"),
               ["Hub can add Health blocks to your iCloud calendar named Calendar, never to Family, and checkpoints, card due dates and money alerts to Reminders.",
-               "It always shows a preview or an Ask Hub card first. Nothing changes in Calendar or Reminders until you tap Apply, and the change runs on this iPhone.",
+               "It always shows a preview or an Ask Hub card first. Nothing changes in Calendar or Reminders until you tap Apply, and the change runs on this \(HubDevice.name).",
                "Some to-dos and checkpoints are linked to a reminder or an event. Hub can move only those, and moving a reminder moves its alert too.",
                "Allow access when iOS asks. Connections, in Settings, is where the Health previews live."]),
         topic("health-fitness", .iphoneApps, "Apple Health and Fitness", symbol: "heart.fill",
@@ -378,15 +379,15 @@ enum HubGuide {
               ["Your hub is a small server of your own that runs Claude for Ask Hub, move-in research, card statements and card rules.",
                "Open Hub connection from Settings, under Connections, from Cards & rewards, or by searching.",
                "Paste your hub's address and its app token, tap Save, then tap Test connection.",
-               "The address and token are kept in this iPhone's keychain. The token opens only the hub's routes for this app."]),
-        topic("privacy", .privacy, "What stays on this phone", symbol: "lock.fill",
+               "The address and token are kept in this \(HubDevice.name)'s keychain. The token opens only the hub's routes for this app."]),
+        topic("privacy", .privacy, "What stays on this \(HubDevice.phone)", symbol: "lock.fill",
               keywords: ["privacy", "private", "data", "network", "hub", "sent", "mask", "claude", "apple intelligence"],
-              ["Your plan and its photos stay on this phone. Changes to Reminders and Calendar always run on this iPhone.",
+              ["Your plan and its photos stay on this \(HubDevice.phone). Changes to Reminders and Calendar always run on this \(HubDevice.name).",
                "Hub sends text to your hub, and from it to Claude, only when you use one of these:",
-               "Card statements: the statement's text after masking, with the card's name and last four digits. Card numbers and any run of nine or more digits keep only their last four, PAN and e-mail addresses are masked, the words you list become [MASKED], and the PDF never leaves the phone.",
+               "Card statements: the statement's text after masking, with the card's name and last four digits. Card numbers and any run of nine or more digits keep only their last four, PAN and e-mail addresses are masked, the words you list become [MASKED], and the PDF never leaves the \(HubDevice.phone).",
                "Card rules: which cards to check, the rules Hub has for them and their issuers' published terms pages, which your hub reads.",
                "Move-in research and price refreshes: item names, categories, budgets, what they must fit and their notes, with the list's city, month and research prompt.",
-               "Ask Hub: your question and a short text summary of that section, in which account and card numbers keep only their last four digits. When Apple Intelligence answers on this iPhone, the question and summary stay on the phone.",
+               "Ask Hub: your question and a short text summary of that section, in which account and card numbers keep only their last four digits. When Apple Intelligence answers on this \(HubDevice.name), the question and summary stay on the \(HubDevice.phone).",
                "A backup or plan export holds personal information; share it only with people you mean to.",
                "The app switcher shows Hub's last screen, as it does for Apple's apps, so figures on that screen can show there."]),
     ]

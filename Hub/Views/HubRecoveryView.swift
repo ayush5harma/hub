@@ -1,4 +1,5 @@
 import SwiftUI
+import HubCore
 
 /// Shown instead of the app when a saved file cannot be used. Nothing is written over it: the
 /// person can try again, take the file out, or set it aside and start empty.
@@ -40,7 +41,7 @@ struct HubRecoveryView: View {
                     Button(store.recovery != nil ? "Start empty" : "Start with no cards", role: .destructive) { confirmingEmpty = true }
                         .accessibilityIdentifier("recovery.startEmpty")
                 } footer: {
-                    Text("The unreadable file is set aside on this iPhone, not deleted.")
+                    Text("The unreadable file is set aside on this \(HubDevice.name), not deleted.")
                 }
             }
             .navigationTitle(store.recovery != nil ? "Your plan could not be opened" : "Your cards could not be opened")

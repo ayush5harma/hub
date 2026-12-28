@@ -16,7 +16,7 @@ enum HubAIProvider: String, Codable, Sendable, CaseIterable, Equatable {
         switch self {
         case .hub: "Claude via your Hub"
         case .privateCloud: "Apple Intelligence · Private Cloud Compute"
-        case .onDevice: "Apple Intelligence · on this iPhone"
+        case .onDevice: "Apple Intelligence · on this \(HubDevice.name)"
         }
     }
 
@@ -24,7 +24,7 @@ enum HubAIProvider: String, Codable, Sendable, CaseIterable, Equatable {
         switch self {
         case .hub: "Claude"
         case .privateCloud: "Apple Intelligence"
-        case .onDevice: "On this iPhone"
+        case .onDevice: "On this \(HubDevice.name)"
         }
     }
 
@@ -32,7 +32,7 @@ enum HubAIProvider: String, Codable, Sendable, CaseIterable, Equatable {
         switch self {
         case .hub: "server.rack"
         case .privateCloud: "apple.intelligence"
-        case .onDevice: "iphone"
+        case .onDevice: HubDevice.symbol
         }
     }
 

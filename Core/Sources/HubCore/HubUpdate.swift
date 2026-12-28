@@ -160,7 +160,7 @@ extension HubAssistantValidator {
             return ok(.setRoadmapAmount(itemID: event.id, amountINR: amount), event.title,
                       before: event.amount.map(Rupees.text) ?? "no amount", after: Rupees.text(amount))
         case .addRoadmapItem:
-            guard let roadmap = money.roadmap else { return fail("there is no money roadmap on this phone.") }
+            guard let roadmap = money.roadmap else { return fail("there is no money roadmap on this \(HubDevice.phone).") }
             guard let title = text(p.title, titleLimit) else { return fail("an item needs a title.") }
             guard let due = moment(p.due) else { return fail("the date is missing or not a real date.") }
             let directions: [String: RoadmapDirection] = ["in": .inflow, "out": .outflow, "none": .neutral]
@@ -232,8 +232,8 @@ extension HubAssistantValidator {
             return ok(.addHolding(title: title, valueINR: value, asOf: day, access: access), "New holding",
                       after: "\(title), \(Rupees.text(value)) (\(short(day)))\(group)")
         case .addLoanPrepayment:
-            guard money.hasLoan else { return fail("there is no home loan on this phone.") }
-            guard let roadmap = money.roadmap else { return fail("there is no money roadmap on this phone.") }
+            guard money.hasLoan else { return fail("there is no home loan on this \(HubDevice.phone).") }
+            guard let roadmap = money.roadmap else { return fail("there is no money roadmap on this \(HubDevice.phone).") }
             guard let day = moment(p.due)?.day else { return fail("the date is missing or not a real date.") }
             guard let amount = usable(p.amountINR) else { return fail("the amount must be above zero.") }
             guard !roadmap.events.contains(where: {
@@ -368,7 +368,7 @@ extension HubAssistantDigest {
         }
         if let loan = plan.homeStatus?.loan { lines.append("Home loan on record with \(clean(loan.lender, limit: 60)).") }
         guard let roadmap = finance.roadmap else {
-            lines.append("Money roadmap: none on this phone.")
+            lines.append("Money roadmap: none on this \(HubDevice.phone).")
             return fit(lines, budget: budget)
         }
         let open = RoadmapEngine.sorted(roadmap.events).filter(\.status.isOpen)

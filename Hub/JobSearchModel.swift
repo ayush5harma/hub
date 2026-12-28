@@ -72,7 +72,7 @@ final class JobSearchModel {
             }
             guard store.recordJobSearch(answer.leads, remarks: answer.remarks,
                                         at: ISO8601DateFormatter().string(from: now()), today: today) != nil else {
-                return fail("What it found could not be saved on this phone.")
+                return fail("What it found could not be saved on this \(HubDevice.phone).")
             }
             state = .idle
             failedAt = nil
@@ -116,7 +116,7 @@ final class JobSearchModel {
             why = error.localizedDescription
         }
         let own = JobLeadParser.parse(text, existing: record.leads, today: today)
-        return JobReading(found: own.added, simpler: why + " The simpler reader on this phone was used: it reads only LEAD lines.")
+        return JobReading(found: own.added, simpler: why + " The simpler reader on this \(HubDevice.phone) was used: it reads only LEAD lines.")
     }
 
     /// Files the ticked leads, with the unlinked ones that have been given a link.

@@ -161,7 +161,7 @@ struct CardsRewardsPage: View {
             HubPageSection(HubSectionTitle.notSetUp) {
                 HubRowGroup {
                     if overview.summaries.isEmpty {
-                        HubListRow("Add a card", subtitle: "No cards are set up on this phone", symbol: "creditcard",
+                        HubListRow("Add a card", subtitle: "No cards are set up on this \(HubDevice.phone)", symbol: "creditcard",
                                    trailing: HubMetricValue.notSet, identifier: "cards.add", tap: .action { addingCard = true })
                     }
                     ForEach(unruled) { summary in
@@ -184,7 +184,7 @@ struct CardsRewardsPage: View {
                                identifier: "cards.add", tap: .action { addingCard = true })
                 }
                 if hub.isConnected {
-                    HubListRow("Import statement", subtitle: "Read a statement PDF on this phone", symbol: "doc.badge.plus", area: .finance,
+                    HubListRow("Import statement", subtitle: "Read a statement PDF on this \(HubDevice.phone)", symbol: "doc.badge.plus", area: .finance,
                                identifier: "cards.import", tap: .push { CardImportView() })
                 }
                 HubListRow("Card rules", subtitle: hub.isConnected ? "Status per card, refresh from the issuer's terms" : "Status per card", symbol: "checkmark.seal", area: .finance,

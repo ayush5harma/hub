@@ -1,11 +1,12 @@
 import SwiftUI
+import HubCore
 
 /// "How to use Hub": one row per chapter, then What's new. Reached from Search, Settings > Help,
 /// search and What's new's own button.
 struct HubGuideView: View {
     var body: some View {
         HubGuidePage(HubGuide.title, area: nil) {
-            Text("Hub keeps your house, money and health plan on this phone. Each part below explains one area in a few short steps. The speech bubbles at the top of Today and each area open Ask Hub, and every page ends with About, which starts with how to use that page.")
+            Text("Hub keeps your house, money and health plan on this \(HubDevice.phone). Each part below explains one area in a few short steps. The speech bubbles at the top of Today and each area open Ask Hub, and every page ends with About, which starts with how to use that page.")
                 .font(.body)
                 .fixedSize(horizontal: false, vertical: true)
                 .hubCardSurface()

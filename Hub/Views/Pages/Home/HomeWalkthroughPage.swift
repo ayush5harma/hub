@@ -175,7 +175,7 @@ struct HomeWalkthroughPage: View {
 
     private func missingFile(_ walkthrough: HouseWalkthrough) -> some View {
         VStack(alignment: .leading, spacing: HubTheme.Space.inner) {
-            Label("The video is not on this phone", systemImage: "video.slash")
+            Label("The video is not on this \(HubDevice.phone)", systemImage: "video.slash")
                 .font(HubType.cardTitle)
             Text("\(walkthrough.file) is not in Hub's storage or in this build. Choose the video from Photos to play it here.")
                 .font(HubType.supporting)

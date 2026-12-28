@@ -78,7 +78,7 @@ struct CardEditorSheet: View {
                 Button("Remove card", role: .destructive) { remove() }
                     .accessibilityIdentifier("cards.editor.confirmRemove")
             } message: {
-                Text("Its statements and charges on this phone go with it. Reminders already made stay in Reminders.")
+                Text("Its statements and charges on this \(HubDevice.phone) go with it. Reminders already made stay in Reminders.")
             }
         }
     }

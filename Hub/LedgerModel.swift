@@ -260,7 +260,7 @@ final class LedgerModel {
             guard began == connection else { return }
         }
         guard store.applyLedger(answer, today: today, time: ISO8601DateFormatter().string(from: now())) else {
-            throw LedgerError.refused("The sheet's rows could not be saved on this phone.")
+            throw LedgerError.refused("The sheet's rows could not be saved on this \(HubDevice.phone).")
         }
         if let agenda { store.updateLedger { $0.agendaSent(agenda) } }
         let written = answer.wrote?.snapshotRows

@@ -236,7 +236,7 @@ enum FinanceRowStatus {
     /// The lowest balance is left to the page's headline, which sits above this row.
     /// Counted from the one to-do list, so it says what Today and the roadmap say is overdue.
     static func roadmap(_ roadmap: FinanceRoadmap?, todos: [OverdueItem], today: String) -> String {
-        guard roadmap != nil else { return "No roadmap on this phone" }
+        guard roadmap != nil else { return "No roadmap on this \(HubDevice.phone)" }
         // The caller's list runs further ahead than a week, and the sentence says "this week".
         let week = todos.filter { (DayWording.days(from: today, to: $0.date) ?? 0) <= TodoList.soonDays }
         return TodoList.headline(week, today: today)
@@ -255,7 +255,7 @@ enum FinanceRowStatus {
     }
 
     static func cards(_ next: CardScheduleItem?, hasCards: Bool) -> String {
-        guard hasCards else { return "No cards set up on this phone" }
+        guard hasCards else { return "No cards set up on this \(HubDevice.phone)" }
         guard let next else { return "Nothing due" }
         let day = HubFormat.shortDate(next.date)
         let about = next.estimated ? "about " : ""

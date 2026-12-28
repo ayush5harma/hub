@@ -176,7 +176,7 @@ struct HeldMoneyEditSheet: View {
                         }
                         .accessibilityIdentifier("held.edit.confirmDelete")
                     } message: {
-                        Text("The entry, its payments and its kept statement come off this phone.")
+                        Text("The entry, its payments and its kept statement come off this \(HubDevice.phone).")
                     }
                 }
             }

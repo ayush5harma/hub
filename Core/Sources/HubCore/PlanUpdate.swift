@@ -57,7 +57,7 @@ public struct PlanUpdate: Sendable {
         switch failure {
         case .checkFailed(let number, let path):
             return .skipped("Check \(number) of \(checks) does not match: \(path) is not what the update expects. "
-                + "It may have been changed on this phone.")
+                + "It may have been changed on this \(HubDevice.phone).")
         case .noSuchPlace(let path): return .skipped("The plan has nothing at \(path).")
         case .unknownOperation(let name): return .skipped("Hub does not know the operation \"\(name)\".")
         case .invalidResult(let why): return .skipped("The plan would not be valid afterwards: \(why)")

@@ -156,14 +156,14 @@ struct HubProfilePreview: Equatable {
         if let ready = profile.planForImport(today: today) {
             work.plan = ready.plan
             changes.append(plan.hasSavedPlan
-                ? "Plan: the folder's, in place of the one on this phone and everything typed into it. A copy is kept."
+                ? "Plan: the folder's, in place of the one on this \(HubDevice.phone) and everything typed into it. A copy is kept."
                 : "Plan: the folder's, in place of what Hub shows now.")
             if ready.applied + ready.skipped > 0 {
                 changes.append("Updates inside the plan file: \(ready.applied) matching, "
                     + "\(ready.skipped) not matching and left out.")
             }
         } else {
-            kept.append("The plan on this phone.")
+            kept.append("The plan on this \(HubDevice.phone).")
         }
 
         if let seed = profile.cards {
@@ -201,7 +201,7 @@ struct HubProfilePreview: Equatable {
             work.copies += copies
             var line = "\(label): \(copies.count) added"
             if replaced > 0 {
-                line += ", \(replaced) of them over \(replaced == 1 ? "a copy" : "copies") already on this phone"
+                line += ", \(replaced) of them over \(replaced == 1 ? "a copy" : "copies") already on this \(HubDevice.phone)"
             }
             changes.append(line + ".")
         }
@@ -227,7 +227,7 @@ struct HubProfilePreview: Equatable {
         let before = suggestion
         if let address = profile.connection?.address {
             if hubConnected {
-                kept.append("The hub address: this phone is already connected to a hub.")
+                kept.append("The hub address: this \(HubDevice.phone) is already connected to a hub.")
             } else {
                 suggestion.address = address.absoluteString
                 changes.append("Hub connection: \(address.host() ?? "the address") filled in. The token is yours to type.")
@@ -235,7 +235,7 @@ struct HubProfilePreview: Equatable {
         }
         if let sheet = profile.connection?.sheetAddress {
             if sheetConnected {
-                kept.append("The shared sheet: this phone is already connected to one.")
+                kept.append("The shared sheet: this \(HubDevice.phone) is already connected to one.")
             } else {
                 suggestion.sheetAddress = sheet.absoluteString
                 changes.append("Shared sheet: address filled in. Connecting it is up to you.")

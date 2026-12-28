@@ -182,7 +182,7 @@ struct FinanceAreaPage: View {
 
     static func lowest(_ summary: FinanceAreaSummary) -> (title: String, figure: String?, detail: String, warns: Bool) {
         guard let roadmap = summary.roadmap else {
-            return ("Lowest balance ahead", nil, "A money roadmap would show how low the balance gets. None is on this phone.", false)
+            return ("Lowest balance ahead", nil, "A money roadmap would show how low the balance gets. None is on this \(HubDevice.phone).", false)
         }
         guard let low = summary.low else {
             return ("Lowest balance ahead", nil, "Add a starting balance to the roadmap to see how low it gets.", false)

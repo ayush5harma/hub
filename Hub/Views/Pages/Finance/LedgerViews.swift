@@ -146,7 +146,7 @@ struct LedgerSection: View {
         if !state.notices.isEmpty { notices(state.notices) }
         sharing(state)
         HubRowGroup {
-            HubListRow("Disconnect", subtitle: "Forget the address and key on this phone", symbol: "xmark.circle", area: .finance,
+            HubListRow("Disconnect", subtitle: "Forget the address and key on this \(HubDevice.phone)", symbol: "xmark.circle", area: .finance,
                        identifier: "finance.jobSwitch.ledger.disconnect", tap: .action { disconnecting = true })
         }
         .confirmationDialog("Disconnect the shared ledger?", isPresented: $disconnecting, titleVisibility: .visible) {
@@ -159,7 +159,7 @@ struct LedgerSection: View {
             }
                 .accessibilityIdentifier("finance.jobSwitch.ledger.confirmDisconnect")
         } message: {
-            Text("Before connecting another phone, choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet, except the Snapshot tab, which Hub empties first.")
+            Text("Before connecting another \(HubDevice.phone), choose Hub ledger > Reset connection and then Allow a phone to connect in the sheet. What is already written stays in the sheet, except the Snapshot tab, which Hub empties first.")
         }
     }
 

@@ -88,7 +88,7 @@ struct TaxImportDestination: View {
                 .accessibilityIdentifier("tax.import.pick")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Files are read on this phone. Hub keeps the figures, not the files. PDF and Excel (.xlsx) files can be read.")
+                Text("Files are read on this \(HubDevice.phone). Hub keeps the figures, not the files. PDF and Excel (.xlsx) files can be read.")
                 Text(Self.supported)
                     .accessibilityIdentifier("tax.import.supported")
             }

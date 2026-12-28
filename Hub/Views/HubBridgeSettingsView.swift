@@ -38,7 +38,7 @@ struct HubBridgeSettingsView: View {
             } header: {
                 Text("Hub")
             } footer: {
-                Text("The token is the hub's BRIDGE_APP_TOKEN: it opens only the app routes, never the browser. Both are kept in this app's own keychain on this phone. Only https addresses are accepted\(HubBridgeConfig.allowsLoopbackHTTP ? "; this test build also accepts http://127.0.0.1 for a hub on this Mac" : "").")
+                Text("The token is the hub's BRIDGE_APP_TOKEN: it opens only the app routes, never the browser. Both are kept in this app's own keychain on this \(HubDevice.phone). Only https addresses are accepted\(HubBridgeConfig.allowsLoopbackHTTP ? "; this test build also accepts http://127.0.0.1 for a hub on this Mac" : "").")
             }
             if busy { Section { ProgressView("Checking…") } }
             if let status { Section("Result") { Text(status).accessibilityIdentifier("bridge.status") } }
@@ -63,7 +63,7 @@ struct HubBridgeSettingsView: View {
             } header: {
                 Text("Masked before sending")
             } footer: {
-                Text("Before statement text leaves the phone, each term becomes [MASKED], card numbers and other numbers of 9 or more digits keep only their last 4, and PAN and e-mail addresses are taken out. The PDF itself never leaves.")
+                Text("Before statement text leaves the \(HubDevice.phone), each term becomes [MASKED], card numbers and other numbers of 9 or more digits keep only their last 4, and PAN and e-mail addresses are taken out. The PDF itself never leaves.")
             }
             Section {
                 Button("Remove the hub settings", role: .destructive) { removing = true }
@@ -77,7 +77,7 @@ struct HubBridgeSettingsView: View {
                         }
                         .accessibilityIdentifier("finance.bridge.confirmRemove")
                     } message: {
-                        Text("The address and the app token come off this phone, and you will need the token again to reconnect.")
+                        Text("The address and the app token come off this \(HubDevice.phone), and you will need the token again to reconnect.")
                     }
             }
         }

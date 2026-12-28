@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import HubCore
 
 /// Generic-password items in the app's OWN keychain access group: the hub URL and app token, and
 /// statement passwords per card.
@@ -94,7 +95,7 @@ enum HubKeychainError: LocalizedError, Equatable {
         switch self {
         case .status(errSecMissingEntitlement):
             "This build cannot use the keychain (it is unsigned). Use a signed build to save the hub token or a statement password."
-        case .status(let status): "The phone's keychain refused the request (\(status))."
+        case .status(let status): "The \(HubDevice.phone)'s keychain refused the request (\(status))."
         case .unreadable: "A keychain item could not be read."
         case .noAppGroup:
             "This build does not name the app's own keychain group, so Hub will not save or read the hub token or statement passwords: without it they could land where the widget can read them."

@@ -142,7 +142,7 @@ struct CardsOverview {
             let amount = due.amountINR.map { " · \(HubFormat.compactRupees($0))" } ?? ""
             return "\(due.nickname) is due \(HubFormat.weekdayDate(due.date))\(amount)" + (due.estimated ? " (estimated)" : "")
         }
-        return summaries.isEmpty ? "No cards set up on this phone" : "No card payment dates ahead"
+        return summaries.isEmpty ? "No cards set up on this \(HubDevice.phone)" : "No card payment dates ahead"
     }
 
     var provenance: [String] {

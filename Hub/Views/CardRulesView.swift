@@ -43,7 +43,7 @@ struct CardRulesView: View {
                         HubCaution(text: "No published source to check for: " + plan.skipped.map { name($0, ws) }.joined(separator: ", ") + ".")
                     }
                     if let message = refresh.error ?? error { HubCaution(text: message).accessibilityIdentifier("cards.rules.error") }
-                    HubProvenance(parts: [ws.lastRulesRefresh.map { "Last refresh \(HubFormat.timestamp($0))" } ?? "Never refreshed on this phone",
+                    HubProvenance(parts: [ws.lastRulesRefresh.map { "Last refresh \(HubFormat.timestamp($0))" } ?? "Never refreshed on this \(HubDevice.phone)",
                                           "nothing changes until you approve"])
                 }
             }

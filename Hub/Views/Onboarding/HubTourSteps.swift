@@ -1,4 +1,5 @@
 import Foundation
+import HubCore
 
 /// The elements a tour step can ring. Each is placed with `.hubTourAnchor(_:)` on the view itself;
 /// HubTourStepsTests checks that every step names one of these.
@@ -50,7 +51,7 @@ enum HubTourSteps {
                     text: "Say “Ask Hub”, “Open Finance in Hub” or “Mark a to-do done in Hub”. Each phrase is also an action in Shortcuts.",
                     symbol: "mic.fill", place: .today, guideTopic: "siri"),
         HubTourStep(id: "basics.settings", part: .basics, title: "Settings and privacy",
-                    text: "The avatar opens Settings: Hub connection, what is sent to your hub, and this tour again under Help. Your plan stays on this iPhone.",
+                    text: "The avatar opens Settings: Hub connection, what is sent to your hub, and this tour again under Help. Your plan stays on this \(HubDevice.name).",
                     symbol: "person.crop.circle.fill", place: .today, guideTopic: "privacy"),
     ]
 
@@ -88,7 +89,7 @@ enum HubTourSteps {
                     text: "Loan at a glance shows the rate in force. Tap it once a month to record No change or the lender's new rate.",
                     symbol: "percent", place: .category(.loanDraws), guideTopic: "category-loan-draws"),
         HubTourStep(id: "finance.cards", part: .finance, title: "Cards & rewards",
-                    text: "Cards are listed soonest due first. Import statement reads a PDF on this iPhone and sends your hub only the text, with card and account numbers, PAN and e-mail addresses masked.",
+                    text: "Cards are listed soonest due first. Import statement reads a PDF on this \(HubDevice.name) and sends your hub only the text, with card and account numbers, PAN and e-mail addresses masked.",
                     symbol: "creditcard.fill", place: .category(.cards), guideTopic: "statement-import"),
         HubTourStep(id: "finance.roadmap", part: .finance, title: "Money roadmap",
                     text: "To do lists what you have to do, each with why and how. Cash flow shows the balance ahead.",

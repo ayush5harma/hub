@@ -23,7 +23,7 @@ struct HubWelcomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, HubTheme.Space.section)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Your house, money and health plan, kept on this iPhone. No account, and nothing is sent anywhere until you connect something.")
+                    Text("Your house, money and health plan, kept on this \(HubDevice.name). No account, and nothing is sent anywhere until you connect something.")
                         .font(.body)
                         .foregroundStyle(HubTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

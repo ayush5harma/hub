@@ -71,11 +71,11 @@ public enum BackupError: Error, Equatable, LocalizedError {
         case .newerFormat: "This backup was made by a newer Hub. Update Hub, then restore."
         case .needsPassword: "This backup is protected. Enter its password."
         case .wrongPassword: "That password does not open this backup, or the file is damaged."
-        case .damaged: "This backup is damaged or was changed. Nothing on the phone was touched."
+        case .damaged: "This backup is damaged or was changed. Nothing on the \(HubDevice.phone) was touched."
         case .changedWhileReading(let path): "\(path) changed while it was being backed up. Try again."
         case .notPutBack: "The restore stopped part way. Close Hub and open it again to put things back."
         case .unusableAmount:
-            "This backup holds an amount larger than Hub keeps (over ₹1 lakh crore). Nothing on the phone was touched."
+            "This backup holds an amount larger than Hub keeps (over ₹1 lakh crore). Nothing on the \(HubDevice.phone) was touched."
         }
     }
 }

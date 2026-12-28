@@ -322,7 +322,7 @@ struct CardDetailView: View {
         if summary.profile.hasStoredPassword {
             HubPageSection("Statement password") {
                 VStack(alignment: .leading, spacing: HubTheme.Space.inner) {
-                    Text("A statement password is remembered for this card in this phone's keychain. It is never sent anywhere.")
+                    Text("A statement password is remembered for this card in this \(HubDevice.phone)'s keychain. It is never sent anywhere.")
                         .font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
                     Button("Forget the password", role: .destructive) {
                         attempt {
