@@ -59,10 +59,13 @@ public extension CardsWorkspace {
             if let statement = row.statementId, history.contains(statement) {
                 guard arrived.contains(statement) else { continue }
                 // What was typed here before this statement arrived is now accounted for.
-                if let index = copy.transactions.firstIndex(where: { held in
-                    transactions.contains { $0.id == held.id } && CardImporter.isSameCharge(manual: held, statementRow: row)
+                var row = row
+                if let index = copy.transactions.firstIndex(where: { typed in
+                    transactions.contains { $0.id == typed.id } && CardImporter.isSameCharge(manual: typed, statementRow: row)
                 }) {
-                    copy.forget([copy.transactions.remove(at: index).id])
+                    let typed = copy.transactions.remove(at: index)
+                    row.note = row.note ?? typed.note
+                    copy.forget([typed.id])
                 }
                 copy.transactions.append(row)
             } else if !held.contains(row.cardId) || !recorded.contains(row.id) {
@@ -76,6 +79,15 @@ public extension CardsWorkspace {
                 copy.transactions.append(row)
             }
             rows.insert(row.id)
+        }
+        // Monthly rows win over annual rows for the dates a monthly statement covers, also when the two
+        // were imported on different phones.
+        if !brought.isEmpty {
+            for statement in copy.statements where statement.kind == .monthly {
+                guard let range = CardImporter.coverage(of: statement, in: copy) else { continue }
+                let annual = Set(copy.statements.filter { $0.cardId == statement.cardId && $0.kind == .annual }.map(\.id))
+                copy.transactions.removeAll { $0.statementId.map(annual.contains) == true && range.contains($0.date) }
+            }
         }
         let terms = Set(maskTerms.map { $0.lowercased() })
         copy.maskTerms += seed.maskTerms.filter { !terms.contains($0.lowercased()) }

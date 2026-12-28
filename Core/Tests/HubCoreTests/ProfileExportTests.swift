@@ -334,6 +334,21 @@ struct ProfileCardsTests {
         #expect(arrived.removedRowIds == [typed.id])
     }
 
+    @Test("an annual statement from another phone adds no row for a month already here")
+    func monthlyWinsAcrossPhones() {
+        let (monthly, rows) = statement("month", [100])
+        var (annual, yearRows) = statement("year", [100, 40])
+        annual.kind = .annual
+        annual.periodStart = "2026-04-01"
+        annual.periodEnd = "2027-03-31"
+        yearRows[1].date = "2026-08-05"
+        var here = phone
+        here.statements = [monthly]
+        here.transactions = rows
+        let result = here.importing(CardsSeed(profiles: [card], transactions: yearRows, statements: [annual]))
+        #expect(result.transactions == rows + [yearRows[1]])
+    }
+
     @Test("a hand-written card that leaves a setting out does not change it")
     func unstatedSettings() throws {
         var phone = phone
