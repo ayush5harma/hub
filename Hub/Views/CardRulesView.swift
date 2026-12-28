@@ -90,6 +90,7 @@ struct CardRulesView: View {
                 ForEach(rules.sources, id: \.url) { source in
                     if let url = URL(string: source.url), url.scheme == "https" {
                         Link(source.title ?? url.host() ?? source.url, destination: url).font(.caption)
+                            .modifier(LeadingWhenWrapped())
                     }
                 }
             }
@@ -149,6 +150,7 @@ struct CardRulesView: View {
                         Image(systemName: source.ok ? "checkmark.circle" : "xmark.circle").foregroundStyle(source.ok ? .green : .orange)
                         if let url = URL(string: source.url), url.scheme == "https" {
                             Link(source.title ?? url.host() ?? source.url, destination: url)
+                                .modifier(LeadingWhenWrapped())
                         } else {
                             Text(source.url)
                         }
@@ -189,5 +191,17 @@ struct CardRulesView: View {
 
     private func attempt(_ action: () throws -> Void) {
         do { error = nil; try action() } catch { self.error = error.localizedDescription }
+    }
+}
+
+/// A link's label is a button's, so a wrapped one is centred; on iPad's two columns that read as
+/// stray lines (28 Dec 2026). The iPhone is drawn as it was.
+private struct LeadingWhenWrapped: ViewModifier {
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content.multilineTextAlignment(.leading)
+        } else {
+            content
+        }
     }
 }
