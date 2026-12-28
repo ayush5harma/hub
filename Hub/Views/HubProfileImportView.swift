@@ -40,6 +40,7 @@ struct HubProfileImportView: View {
             }
             if preview == nil { planUpdate }
         }
+        .hubReadableList()
         .navigationTitle("Import a profile")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(finishes)

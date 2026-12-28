@@ -92,6 +92,7 @@ struct HubBackupView: View {
                     .accessibilityIdentifier("backup.planFile")
             }
         }
+        .hubReadableList()
         .navigationTitle("Backup & restore")
         .navigationBarTitleDisplayMode(.inline)
         .task { refresh() }
@@ -388,6 +389,7 @@ struct HubPlanFileView: View {
                 Text("Import and reset keep a copy of the current plan first.")
             }
         }
+        .hubReadableList()
         .navigationTitle("Plan file and reset")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { stage($0) }

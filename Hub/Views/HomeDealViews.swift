@@ -26,6 +26,7 @@ struct FurnitureEditor: View {
                 HubTextField(title: "Notes", text: Binding(get: { item.notes ?? "" }, set: { item.notes = $0.isEmpty ? nil : $0 }), axis: .vertical)
             }
         }
+        .hubReadableList()
         .navigationTitle(item.name)
     }
 }

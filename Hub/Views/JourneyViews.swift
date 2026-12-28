@@ -67,6 +67,7 @@ struct JourneyTaskEditor: View {
             if linked.isLinked { LinkedReminderSection(linked: linked) }
             Section { NoteBox(text: "Record what was reviewed and when. A completed to-do is a personal planning record, not independent verification.") }
         }
+        .hubReadableList()
         .navigationTitle("To-do")
         .navigationBarTitleDisplayMode(.inline)
         // Only on opening the to-do, and only when the last answer is a day old (TaskLiveCheckModel).

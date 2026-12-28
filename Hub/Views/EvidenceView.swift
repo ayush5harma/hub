@@ -74,6 +74,7 @@ struct EvidenceView: View {
                 }
             }
         }
+        .hubReadableList()
         .navigationTitle("Evidence")
         .accessibilityIdentifier("tab.evidence")
     }

@@ -32,6 +32,7 @@ struct CardImportView: View {
                 }
             }
         }
+        .hubReadableList()
         .navigationTitle("Import statement")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("cards.importView")
