@@ -19,7 +19,9 @@ final class HubGuideFlowTests: XCTestCase {
         let app = launch(["-HubShowWhatsNew"])
         let proceed = app.buttons["whatsNew.continue"]
         XCTAssertTrue(proceed.waitForExistence(timeout: 20), "What's new did not show")
-        XCTAssertEqual(app.staticTexts["whatsNew.sheet"].label, "What's New in Hub 3.2")
+        let heading = app.staticTexts["whatsNew.sheet"].label
+        XCTAssertTrue(heading.hasPrefix("What's New in Hub "), heading)
+        XCTAssertNotEqual(heading, "What's New in Hub 3.2", "the heading names the version that ships the list (HubGuideTests pins which)")
         proceed.tap()
         XCTAssertTrue(proceed.waitForNonExistence(timeout: 10))
         waitForToday(app)
@@ -65,7 +67,9 @@ final class HubGuideFlowTests: XCTestCase {
         let whatsNew = app.buttons["guide.whatsNew"]
         XCTAssertTrue(app.reveal(whatsNew))
         whatsNew.tap()
-        XCTAssertTrue(app.navigationBars["What's new in 3.2"].waitForExistence(timeout: 10))
+        let named = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "What's new in ")).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 10))
+        XCTAssertNotEqual(named.identifier, "What's new in 3.2", "the page is named after the version that ships the list")
     }
 
     @MainActor func testSearchFindsAGuideTopic() {
