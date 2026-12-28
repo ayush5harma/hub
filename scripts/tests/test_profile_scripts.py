@@ -108,6 +108,22 @@ class CheckTests(Scratch):
         self.assertEqual(result.returncode, 1)
         self.assertIn("same id", result.stdout)
 
+    def test_an_update_the_plan_already_holds_is_not_applied_again(self) -> None:
+        # A base plan read back from a phone lists the updates it took. A phone skips those ids, so the check
+        # must too: applied a second time, an update that adds a to-do would make two with one id.
+        shutil.copytree(TEMPLATE, self.profile)
+        plan = json.loads((self.profile / "plan/PersonalPlan.json").read_text())
+        task = dict(plan["tasks"][0])
+        self.write("plan/updates/adds-a-to-do.json",
+                   {"id": "adds-a-to-do", "summary": "s", "ops": [{"op": "add", "path": "/tasks/-", "value": task}]})
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 1, "applied to a plan that holds the to-do, the ids collide")
+        plan["appliedPatches"] = [{"id": "adds-a-to-do", "result": "applied", "date": "2027-02-01"}]
+        self.write("plan/PersonalPlan.json", plan)
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("plan/updates/adds-a-to-do.json is already recorded in", result.stdout)
+
     def test_a_document_the_plan_names_but_the_folder_lacks_is_pointed_out(self) -> None:
         shutil.copytree(TEMPLATE, self.profile)
         (self.profile / "documents/Sample loan letter.pdf").unlink()

@@ -50,6 +50,15 @@ the saved plan does not have at all). There are two ways to move a change to the
 - **Send the change as a plan update**, one file in `plan/updates/`, and use **Apply a plan update**. The rest
   of the phone's plan is left alone.
 
+**After a while, refresh the base plan from your phone.** Updates are checked against the plan saved on the
+phone, which also holds what you changed in the app. `plan/PersonalPlan.json` does not, so on a new device (or
+after a reset without a backup) an update whose check no longer matches is skipped and older figures show.
+To refresh: copy `plan.json` out of the app's data folder on the phone (for a copy you built and signed
+yourself, Xcode's Devices window or `xcrun devicectl device copy from` reads it), replace
+`plan/PersonalPlan.json` with it, remove its `ledger` entry if it has one, keep its `appliedPatches`, carry
+the old file's `pendingPatches` over, and run `hub_profile.py check`. Update files the
+plan already records are skipped by the check, as they are on a phone.
+
 Worked example: you booked the registration. Write `plan/updates/2027-02-01-registration-booked.json`:
 
     {
