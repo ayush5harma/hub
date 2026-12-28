@@ -134,7 +134,13 @@ public struct ProfileExport: Sendable {
                                      reason: "Earlier résumé copies are left out: the main copy's files are missing."))
             return
         }
-        for kept in library.copies where !whole(kept) { _ = library.delete(kept.id) }
+        let broken = library.copies.filter { !whole($0) }
+        for kept in broken { _ = library.delete(kept.id) }
+        if !broken.isEmpty {
+            notes.append(ProfileNote(path: ProfileFolder.resumeIndexPath, reason: broken.count == 1
+                ? "One earlier résumé copy is left out: its file is missing."
+                : "\(broken.count) earlier résumé copies are left out: their files are missing."))
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try write(try encoder.encode(library), ProfileFolder.resumeIndexPath)
@@ -215,6 +221,7 @@ public enum ProfileExportInventory {
         "maskTerms": .exported(ProfileFolder.cardsPath),
         "lastRulesRefresh": .exported(ProfileFolder.cardsPath),
         "seededIds": .leftOut("bookkeeping of what a bundled seed added here; an import records its own"),
+        "removedRowIds": .leftOut("which typed rows are gone from here; the folder does not hold them"),
         "settledThrough": .leftOut("never saved with the cards; the plan holds it"),
     ]
 

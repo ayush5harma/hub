@@ -276,6 +276,15 @@ def usable_numbers(value: object) -> bool:
     return True
 
 
+def safe_id(text: str) -> bool:
+    """RoadmapEngine.isSafeID, which the app holds a card's id to."""
+    return bool(re.fullmatch(r"[A-Za-z0-9._-]{1,80}", text)) and set(text) != {"."}
+
+
+def amount(value: object) -> bool:
+    return type(value) in (int, float) and 0 <= value <= AMOUNT
+
+
 def check_cards(report: Report) -> None:
     path = "cards/CardsPersonal.json"
     file = report.file(path, "cards")
@@ -292,18 +301,35 @@ def check_cards(report: Report) -> None:
 
 def check_card_rows(report: Report, path: str, seed: dict, profiles: list) -> None:
     ids = [p.get("id") for p in profiles if isinstance(p, dict)]
-    if len(ids) != len(profiles) or any(not isinstance(i, str) or not i for i in ids) or len(set(ids)) != len(ids):
-        report.error(path, "every card needs its own id")
+    if (len(ids) != len(profiles) or not all(isinstance(i, str) and safe_id(i) for i in ids)
+            or len(set(ids)) != len(ids)):
+        report.error(path, "every card needs its own id: letters, digits, dot, dash or underscore, at most 80")
         return
-    if any(p.get("last4") is not None and not re.fullmatch(r"\d{4}", str(p["last4"])) for p in profiles):
-        report.error(path, "last4 must be four digits")
+    if any(not isinstance(p.get("productKey"), str) for p in profiles):
+        report.error(path, "every card needs a productKey")
+    if any(p.get("last4") is not None and not (isinstance(p["last4"], str) and re.fullmatch(r"\d{4}", p["last4"]))
+           for p in profiles):
+        report.error(path, "last4 must be four digits, written as text")
+    for key, low, high in (("statementDay", 1, 31), ("cycleEndDay", 1, 31), ("dueOffsetDays", 0, 60)):
+        if any(p.get(key) is not None and not (type(p[key]) is int and low <= p[key] <= high) for p in profiles):
+            report.error(path, f"{key} must be a whole number from {low} to {high}")
+    if any(p.get("creditLimitINR") is not None and not amount(p["creditLimitINR"]) for p in profiles):
+        report.error(path, "creditLimitINR must be a number, not negative")
     for key, needs in (("transactions", ("id", "cardId", "date")), ("statements", ("id", "cardId"))):
+        seen: set[str] = set()
         for row in seed.get(key) or []:
             if not (isinstance(row, dict) and all(isinstance(row.get(n), str) for n in needs)):
                 report.error(path, f"every one of {key} needs {', '.join(needs)}")
                 break
             if row["cardId"] not in ids:
                 report.error(path, f"{key} has a row for a card the file does not hold")
+                break
+            if row["id"] in seen:
+                report.error(path, f"two of {key} have the same id")
+                break
+            seen.add(row["id"])
+            if key == "transactions" and not (plan_schema.a_day(row["date"]) and amount(row.get("amountINR"))):
+                report.error(path, "every one of transactions needs a YYYY-MM-DD date and an amountINR, not negative")
                 break
     for key in ("ruleOverrides", "quarantinedOverrides"):
         if any(not (isinstance(r, dict) and isinstance(r.get("productKey"), str) and isinstance(r.get("current"), dict))
@@ -366,6 +392,9 @@ def check_resume_history(report: Report) -> None:
             or found.get("mainID") not in ids):
         report.error(RESUME_INDEX, "the copies need their own plain ids, and mainID must name one of them")
         return
+    if not all(isinstance(c.get("fileName", ""), str) and "/" not in c.get("fileName", "")
+               and not c.get("fileName", "").startswith(".") for c in copies):
+        report.error(RESUME_INDEX, "a copy's fileName must be one plain file name")
     held = {f.name for f in files} | {Path(p).name for p in report.waiting}
     wanted = [f"{c['id']}.{ext}" for c in copies for ext, key in (("tex", "hasTex"), ("pdf", "hasPDF")) if c.get(key)]
     if any(name not in held for name in wanted):

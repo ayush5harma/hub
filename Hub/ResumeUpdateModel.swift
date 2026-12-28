@@ -96,7 +96,7 @@ final class ResumeUpdateModel {
             guard let read = ResumePDF.read(build.pdf) else {
                 throw ResumeHub.Problem(message: "The PDF the hub sent could not be opened.")
             }
-            let name = job.map { ResumeFileName.forJob(main.fileName, company: $0.company) } ?? main.fileName
+            let name = job.map { ResumeFileName.forJob(main.fileName, company: $0.company) } ?? ResumeFileName.safe(main.fileName)
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent("resume-share/proposal-\(UUID().uuidString)",
                                                                                         isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

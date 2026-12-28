@@ -43,8 +43,9 @@ This is a large change, not a setting.
 
 The profile folder is how a person takes their data out (`Core/Sources/HubCore/ProfileExport.swift` writes it,
 `ProfileFolder.swift` reads it, `HubProfileImport` in the app applies it). `ProfileExportInventory` lists every
-key of the plan and the cards, every file name the app writes and every setting, each as exported or left out
-on purpose, and a Core test fails until a new one is listed. A part that is exported also needs: a reader in
+key of the plan and the cards, the file names the app writes and every setting, each as exported or left out
+on purpose, and a Core test fails until a new key, setting or literal file name is listed (a name held in a
+constant is not seen, so add it by hand). A part that is exported also needs: a reader in
 `ProfileFolder`, a check in `scripts/hub_profile.py`, the import in `HubProfileImport`, a line in
 [PROFILE-FILES.md](PROFILE-FILES.md), and its place in the round-trip test. Tokens and passwords stay in the
 Keychain and out of the folder.

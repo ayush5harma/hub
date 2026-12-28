@@ -212,11 +212,7 @@ final class CardsStore {
     }
 
     func removeManualTransaction(id: String) throws {
-        try update { ws in
-            var copy = ws
-            copy.transactions.removeAll { $0.id == id && $0.provenance == .manual }
-            return copy
-        }
+        try update { $0.removingManualRow(id: id) }
     }
 
     /// The owner's category and route for a row. Marked as an owner edit, which a re-import of the

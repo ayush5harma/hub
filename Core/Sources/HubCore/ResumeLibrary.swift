@@ -166,6 +166,15 @@ public enum ResumeFileName {
         return cleaned.isEmpty ? "Resume" : cleaned
     }
 
+    /// Whether a kept copy's name is one file name. It is joined to a temporary folder to share or preview
+    /// the PDF, and index.json can come from a profile folder or a backup: "../" there reached the plan.
+    public static func isPlain(_ name: String) -> Bool {
+        !name.isEmpty && name.utf8.count <= 250 && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\\")
+            && !name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+    }
+
+    public static func safe(_ name: String) -> String { isPlain(name) ? name : standard }
+
     public static func pdf(_ name: String?) -> String { stem(name) + ".pdf" }
     public static func tex(_ name: String?) -> String { stem(name) + ".tex" }
 

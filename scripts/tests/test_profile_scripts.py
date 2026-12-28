@@ -185,6 +185,26 @@ class ProfilePartsTests(Scratch):
     def card(self) -> None:
         self.write("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p"}]})
 
+    def test_a_cards_file_the_app_would_refuse_does_not_pass(self) -> None:
+        row = {"id": "t", "cardId": "a", "date": "2027-01-01", "amountINR": 1}
+        card = {"id": "a", "productKey": "p"}
+        for profiles, transactions, words in (
+            ([{"id": "a"}], [], "needs a productKey"),
+            ([dict(card, id="no spaces allowed")], [], "its own id"),
+            ([dict(card, statementDay=99)], [], "statementDay must be"),
+            ([dict(card, dueOffsetDays=61)], [], "dueOffsetDays must be"),
+            ([dict(card, last4=1234)], [], "written as text"),
+            ([card], [row, row], "the same id"),
+            ([card], [dict(row, date="nope")], "YYYY-MM-DD"),
+            ([card], [{k: v for k, v in row.items() if k != "amountINR"}], "amountINR"),
+        ):
+            with self.subTest(words):
+                shutil.rmtree(self.profile, True)
+                self.write("cards/CardsPersonal.json", {"profiles": profiles, "transactions": transactions})
+                result = self.tool("check", str(self.profile))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(words, result.stdout)
+
     def test_settings_photos_and_resume_copies_are_read(self) -> None:
         self.card()
         self.write("settings.json", {"name": "Meera", "hiddenAreas": ["health"]})
@@ -204,9 +224,10 @@ class ProfilePartsTests(Scratch):
             ("photos/one.heic", b"x", "not a .jpg"),
             ("resume/index.json", {"mainID": "../x", "copies": [{"id": "../x"}]}, "plain ids"),
             ("resume/index.json", {"mainID": "a", "copies": [{"id": "a", "hasPDF": True}]}, "file is missing"),
-            ("cards/CardsPersonal.json", {"profiles": [{"id": "a"}],
+            ("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p"}],
                                           "statements": [{"id": "s", "cardId": "SECRETWORD"}]}, "does not hold"),
-            ("cards/CardsPersonal.json", {"profiles": [{"id": "a"}],
+            ("resume/index.json", {"mainID": "a", "copies": [{"id": "a", "fileName": "../SECRETWORD"}]}, "plain file name"),
+            ("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p"}],
                                           "transactions": [{"id": "t", "cardId": "a", "date": "2027-01-01",
                                                             "amountINR": 1e30}]}, "too large"),
             ("cards/CardsPersonal.json", {"profiles": [], "statements": "SECRETWORD"}, "not a cards file"),

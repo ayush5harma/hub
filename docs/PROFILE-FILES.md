@@ -55,9 +55,11 @@ An exported folder also has, and you would not normally write:
 A `transactions` row whose `statementId` names one of `statements` belongs to it.
 
 **Importing** adds cards the phone does not have and updates the ones it has from what the file states; a
-field you leave out keeps the phone's value. Statements and charges are added, never removed. A rule you
-approved later on the phone stays. A build with `--profile` is gentler: at launch it only **adds** cards and
-rows, so a change you made on the phone is never undone by the file.
+field you leave out keeps the phone's value. Statements and charges are added, not removed: a statement the
+phone already has for the same period is not added again, a charge typed by hand that a statement accounts for
+gives way to it, and one you removed on the phone stays removed. A rule you approved later on the phone stays.
+A build with `--profile` is gentler: at launch it only **adds** cards and rows, so a change you made on the
+phone is never undone by the file.
 
 ## settings.json
 
@@ -88,7 +90,7 @@ rows, so a change you made on the phone is never undone by the file.
 ```
 
 The earlier copies come in only when the phone keeps none of its own, and only if `index.json` names files
-that are all there. Edit `resume.tex` or `resume.pdf`, not the files in `versions/`: the import gives the
+that are all there and every `fileName` is a plain file name. Edit `resume.tex` or `resume.pdf`, not the files in `versions/`: the import gives the
 main copy what those two hold. A build with `--profile` includes the main résumé and not the copies.
 
 ## photos/

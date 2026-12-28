@@ -426,6 +426,9 @@ public struct ProfileFolder: Sendable {
         guard safe, Set(ids).count == ids.count, library.main != nil else {
             return refuse("The copies need their own plain ids, and mainID must name one of them.")
         }
+        guard library.copies.allSatisfy({ ResumeFileName.isPlain($0.fileName) }) else {
+            return refuse("A copy's fileName must be one plain file name.")
+        }
         let wanted = Set(library.copies.flatMap { copy in
             [copy.hasTex ? "\(copy.id).tex" : nil, copy.hasPDF ? "\(copy.id).pdf" : nil].compactMap { $0 }
         })

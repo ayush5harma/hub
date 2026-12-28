@@ -24,7 +24,7 @@ public extension CardsWorkspace {
         let held = Set(profiles.map(\.id))
         for card in seed.profiles {
             if let index = copy.profiles.firstIndex(where: { $0.id == card.id }) {
-                copy.profiles[index] = copy.profiles[index].updated(from: card)
+                copy.profiles[index] = copy.profiles[index].updated(from: card, unstated: seed.unstated[card.id] ?? [])
             } else {
                 var card = card
                 card.hasStoredPassword = false
@@ -33,22 +33,46 @@ public extension CardsWorkspace {
         }
         let cards = Set(copy.profiles.map(\.id))
         let history = Set((seed.statements ?? []).map(\.id))
-        let statements = (seed.statements ?? []).filter { statement in
-            cards.contains(statement.cardId) && !copy.statements.contains { $0.id == statement.id }
+        // As importing the statement itself would: one read on two phones can carry two ids, so a period
+        // already here is not added again.
+        var known = Set<String>()
+        var brought: [CardStatement] = []
+        for statement in seed.statements ?? [] where cards.contains(statement.cardId) {
+            if let same = CardImporter.earlier(id: statement.id, cardId: statement.cardId, kind: statement.kind,
+                                             periodStart: statement.periodStart, periodEnd: statement.periodEnd,
+                                             statementDate: statement.statementDate, dueDate: statement.dueDate,
+                                             in: statements) {
+                known.insert(same.id)
+            } else {
+                brought.append(statement)
+            }
         }
-        copy.statements += statements
-        let brought = Set(statements.map(\.id))
-        var rows = Set(transactions.map(\.id))
+        copy.statements += brought
+        let arrived = Set(brought.map(\.id))
+        var rows = Set(transactions.map(\.id)).union(removedRowIds ?? [])
         // A recorded row that is gone was superseded or removed; only a card arriving now gets it back.
         let recorded = Set(seededIds?.transactions ?? [])
+        // Rows of statements this phone has and the folder does not know: a typed row in the folder that
+        // one of them accounts for is the same charge.
+        var unaccounted = transactions.filter { row in row.statementId.map { !known.contains($0) } ?? false }
         for row in seed.transactions where cards.contains(row.cardId) && !rows.contains(row.id) {
             if let statement = row.statementId, history.contains(statement) {
-                guard brought.contains(statement) else { continue }
+                guard arrived.contains(statement) else { continue }
+                // What was typed here before this statement arrived is now accounted for.
+                if let index = copy.transactions.firstIndex(where: { held in
+                    transactions.contains { $0.id == held.id } && CardImporter.isSameCharge(manual: held, statementRow: row)
+                }) {
+                    copy.forget([copy.transactions.remove(at: index).id])
+                }
                 copy.transactions.append(row)
             } else if !held.contains(row.cardId) || !recorded.contains(row.id) {
                 var row = row
                 row.provenance = .manual
                 row.statementId = nil
+                if let index = unaccounted.firstIndex(where: { CardImporter.isSameCharge(manual: row, statementRow: $0) }) {
+                    unaccounted.remove(at: index)
+                    continue
+                }
                 copy.transactions.append(row)
             }
             rows.insert(row.id)
@@ -72,8 +96,12 @@ public extension CardsWorkspace {
 
 extension CardProfile {
     /// This card as a folder's copy of it says, keeping what the folder leaves out.
-    func updated(from folder: CardProfile) -> CardProfile {
+    func updated(from folder: CardProfile, unstated: Set<String> = []) -> CardProfile {
         var next = folder
+        // These three have no "not stated" value of their own.
+        if unstated.contains("active") { next.active = active }
+        if unstated.contains("isDebit") { next.isDebit = isDebit }
+        if unstated.contains("datesEstimated") { next.datesEstimated = datesEstimated }
         // Only this phone knows whether its Keychain holds the password.
         next.hasStoredPassword = hasStoredPassword
         if folder.nickname == folder.id { next.nickname = nickname }

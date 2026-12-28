@@ -163,7 +163,8 @@ struct ProfileExportTests {
     func brokenCopy() throws {
         let rich = try Rich(); defer { rich.files.remove() }
         try FileManager.default.removeItem(at: rich.files.root.appendingPathComponent("app/Resume/versions/first.pdf"))
-        _ = try rich.export.write(to: rich.folder)
+        let notes = try rich.export.write(to: rich.folder)
+        #expect(notes.map(\.path) == ["resume/index.json"])
         let profile = try ProfileFolder.read(rich.folder)
         #expect(profile.resumeLibrary?.copies.map(\.id) == ["second"])
         #expect(profile.notes == [])
@@ -264,6 +265,90 @@ struct ProfileCardsTests {
         #expect(launched.transactions == phone.transactions)
     }
 
+    private func statement(_ id: String, _ rows: [Double]) -> (CardStatement, [CardTransaction]) {
+        let statement = CardStatement(id: id, cardId: "a", kind: .monthly, periodStart: "2026-12-13", periodEnd: "2027-01-12",
+                                      statementDate: "2027-01-13", importedAt: "2027-01-14T00:00:00Z",
+                                      reconciliation: CardReconciliation(status: .notApplicable, openingINR: nil, debitsINR: 0,
+                                                                         creditsINR: 0, computedINR: nil, printedINR: nil,
+                                                                         differenceINR: nil))
+        return (statement, rows.map { amount in
+            var row = CardFixtures.txn("a", "2027-01-05", amount)
+            row.statementId = id
+            return row
+        })
+    }
+
+    @Test("a typed charge a statement replaced, or the owner removed, does not come back from an older folder")
+    func removedRowsStayGone() throws {
+        let typed = CardFixtures.txn("a", "2027-01-05", 100, manual: true)
+        let mistake = CardFixtures.txn("a", "2027-01-06", 7, manual: true)
+        var before = phone
+        before.transactions = [typed, mistake]
+        let exported = before.profileSeed()
+
+        var after = before.removingManualRow(id: mistake.id)
+        let (held, rows) = statement("s", [100])
+        after.statements = [held]
+        after.transactions = rows
+        after.removedRowIds = (after.removedRowIds ?? []) + [typed.id]
+        for result in [after.importing(exported), after.seeded(with: exported)] {
+            #expect(result.transactions == rows)
+        }
+        // The record survives the cards file.
+        let read = try JSONDecoder().decode(CardsWorkspace.self, from: JSONEncoder().encode(after))
+        #expect(read.removedRowIds == after.removedRowIds)
+    }
+
+    @Test("a launch after a card was removed adds no row for it, so the cards still save")
+    func rowsOfARemovedCard() throws {
+        let typed = CardFixtures.txn("a", "2027-01-05", 100, manual: true)
+        var before = phone
+        before.transactions = [typed]
+        let exported = before.profileSeed()
+        let removed = try before.removingProfile(id: "a")
+        let launched = removed.seeded(with: exported)
+        #expect(launched.transactions.isEmpty)
+        try CardsValidation.validate(launched)
+    }
+
+    @Test("one statement read on two phones is added once, and accounts for what was typed")
+    func sameStatementOtherId() {
+        let (mine, myRows) = statement("s-here", [100])
+        let (theirs, theirRows) = statement("s-there", [100])
+        var phone = phone
+        phone.statements = [mine]
+        phone.transactions = myRows
+        let typed = CardFixtures.txn("a", "2027-01-04", 100, manual: true)
+        let result = phone.importing(CardsSeed(profiles: [card], transactions: theirRows + [typed], statements: [theirs]))
+        #expect(result.statements.map(\.id) == ["s-here"])
+        #expect(result.transactions.filter { $0.statementId == "s-there" }.isEmpty)
+
+        // A folder that never saw this phone's statement: its typed row is that charge.
+        #expect(phone.importing(CardsSeed(profiles: [card], transactions: [typed])).transactions == myRows)
+
+        // And the other way round: an arriving statement replaces the row typed here.
+        var typedHere = self.phone
+        typedHere.transactions = [typed]
+        let arrived = typedHere.importing(CardsSeed(profiles: [card], transactions: theirRows, statements: [theirs]))
+        #expect(arrived.transactions == theirRows)
+        #expect(arrived.removedRowIds == [typed.id])
+    }
+
+    @Test("a hand-written card that leaves a setting out does not change it")
+    func unstatedSettings() throws {
+        var phone = phone
+        phone.profiles[0].active = false
+        phone.profiles[0].isDebit = true
+        phone.profiles[0].datesEstimated = true
+        let short = try JSONDecoder().decode(CardsSeed.self, from: Data(#"{"profiles":[{"id":"a","productKey":"kiwi-neon"}]}"#.utf8))
+        let kept = phone.importing(short).profiles[0]
+        #expect(!kept.active && kept.isDebit && kept.datesEstimated)
+        let said = try JSONDecoder().decode(CardsSeed.self, from: Data(
+            #"{"profiles":[{"id":"a","productKey":"kiwi-neon","active":true,"isDebit":false,"datesEstimated":false}]}"#.utf8))
+        let changed = phone.importing(said).profiles[0]
+        #expect(changed.active && !changed.isDebit && !changed.datesEstimated)
+    }
+
     @Test("a cards file written before history was exported still reads")
     func olderFile() throws {
         let seed = try JSONDecoder().decode(CardsSeed.self, from: Data(contentsOf:
@@ -299,6 +384,20 @@ struct ProfileExportReadTests {
         let profile = try ProfileFolder.read(scratch.root)
         #expect(profile.resumeLibrary == nil && profile.resumeHistory.isEmpty)
         #expect(profile.notes.map(\.path) == ["resume/index.json"])
+    }
+
+    @Test("a résumé copy whose file name is a path brings in no copies", arguments: ["../../plan.json", "a/b.pdf", ".hidden"])
+    func unsafeFileName(name: String) throws {
+        let scratch = try ScratchProfile(); defer { scratch.remove() }
+        try scratch.copyTemplate("cards/CardsPersonal.json")
+        var library = ResumeLibrary()
+        _ = library.keepAsMain(ResumeCopy(id: "a", createdAt: "", label: "", fileName: name, hasTex: false, hasPDF: false),
+                               openLeadIDs: [])
+        try scratch.write("resume/index.json", JSONEncoder().encode(library))
+        let profile = try ProfileFolder.read(scratch.root)
+        #expect(profile.resumeLibrary == nil)
+        #expect(profile.notes.map(\.path) == ["resume/index.json"])
+        #expect(ResumeFileName.safe(name) == ResumeFileName.standard)
     }
 
     @Test("an amount too large to be real refuses the cards file")

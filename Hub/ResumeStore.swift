@@ -118,7 +118,7 @@ final class ResumeStore {
         }
         let imported = Self.name(in: directory.appendingPathComponent("name.txt"))
         let bundled = copy.fileName == forCopy(ResumeFileName.standard) ? Self.name(in: seed.name) : nil
-        return (imported ?? bundled).map(forCopy) ?? copy.fileName
+        return (imported ?? bundled).map(forCopy) ?? ResumeFileName.safe(copy.fileName)
     }
 
     /// The first line of a name file that says something.

@@ -160,8 +160,9 @@ taught it, so read the code it points at before altering that behaviour.
 
 - The app writes the profile folder it reads (29 Dec 2026). Anything new that a
   person can keep is added to `ProfileExportInventory` as exported or left out
-  on purpose; a test fails until it is. `docs/EXTENDING.md` says what exporting
-  it takes.
+  on purpose. A test fails until a new plan key, card key, setting, or file name
+  written as a literal is listed; a name held in a constant is not seen.
+  `docs/EXTENDING.md` says what exporting it takes.
 - A launch only adds from a bundled seed. Only an import the person chooses
   updates what is already on the phone.
 - `build.json` in the template leaves every derivable field empty: example

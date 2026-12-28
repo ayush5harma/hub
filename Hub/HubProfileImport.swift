@@ -245,6 +245,13 @@ struct HubProfilePreview: Equatable {
             for file in wanted { add(file.url, resumeDirectory.appendingPathComponent(file.name)) }
             if hasCopies {
                 kept.append("Your résumé and its saved copies.")
+                // A build made from a profile keeps the bundled résumé as a copy at its first launch.
+                let here = (try? Data(contentsOf: resumeDirectory.appendingPathComponent("index.json")))
+                    .flatMap { try? JSONDecoder().decode(ResumeLibrary.self, from: $0) }
+                if let theirs = profile.resumeLibrary, theirs != here {
+                    refused.append(ProfileNote(path: ProfileFolder.resumeIndexPath,
+                        reason: "This \(HubDevice.phone) keeps its own saved résumé copies, so the folder's are not added."))
+                }
                 if !wanted.isEmpty { changes.append("Résumé notes: updated from the folder.") }
             } else {
                 var line = replacing ? "Résumé: the folder's, in place of yours" : "Résumé: added"

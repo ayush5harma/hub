@@ -40,8 +40,9 @@ from `plan/updates/`. Its checks must match what is on the phone, or nothing cha
 
 Both need `build.json`, and for a phone two lines of it: `bundleId`, an id of your own such as
 `com.yourname.hub`, and `team`. Built into the app: the plan, the cards, `documents/`, `media/` and the main
-résumé. **Not** built in: `plan/updates/`, `settings.json`, `photos/`, the earlier résumé copies and
-`hub/connection.json`, which reach the phone only through the import above. Its `updateRepository` is empty:
+résumé. **Not** built in: `plan/updates/`, `settings.json`, `photos/` and `hub/connection.json`, which reach the
+phone only through the import above. The earlier résumé copies come in through an import only on a phone that
+keeps none, and a build with a résumé keeps that one from its first launch. Its `updateRepository` is empty:
 your copy offers no updates unless you name a GitHub repository there.
 
 ### Rebuilding after you edit the plan
