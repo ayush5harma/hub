@@ -12,7 +12,7 @@ final class LandRecordCheckModelTests: XCTestCase {
     private actor FakeLand: LandRecordChecking {
         enum Step: Sendable {
             case wrong
-            case listed(share: String = "9/186")
+            case listed(share: String = "7/120")
             case notListed
             case fail(LandRecordError)
         }
@@ -39,7 +39,7 @@ final class LandRecordCheckModelTests: XCTestCase {
                 let rows = [LandOwnerRow(localName: "", englishName: "TestPersonExample", share: share),
                             LandOwnerRow(localName: "", englishName: "Sample Owner One", share: "20/186")]
                 return LandSurveyOutcome(surveyNo: survey.surveyNo, rows: rows, lookFor: query.lookFor,
-                                         facts: LandParcelFacts(extent: "0.0917", landUse: "Agriculture"))
+                                         facts: LandParcelFacts(extent: "0.0850", landUse: "Agriculture"))
             case .notListed:
                 return LandSurveyOutcome(surveyNo: survey.surveyNo, rows: [LandOwnerRow(localName: "", englishName: "Sample Owner One")],
                                          lookFor: query.lookFor, facts: nil)
@@ -92,7 +92,7 @@ final class LandRecordCheckModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .idle)
         let result = try XCTUnwrap(store.data.tasks[0].liveCheck?.lastResult)
         XCTAssertEqual(result.ownerListed, true)
-        XCTAssertEqual(result.ownerShare, "123/4: 9/186")
+        XCTAssertEqual(result.ownerShare, "123/4: 7/120")
         XCTAssertEqual(result.ownerCount, 2)
         XCTAssertNil(store.data.tasks[0].liveCheck?.changedAt, "the first answer is not a change")
         let answers = await land.answers

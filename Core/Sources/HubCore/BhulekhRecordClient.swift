@@ -88,7 +88,7 @@ public struct BhulekhRecordClient: LandRecordChecking {
             "loc_id": village, "limit": 100, "page": 1, "search_query": surveyNo, "module_id": BhulekhPortal.moduleID,
         ])
         guard let rows = reply.json["data"] as? [[String: Any]] else { throw LandRecordError.pageChanged("survey list") }
-        // The search is a prefix match: "65" lists 65/1 and 65/2 too, so only the exact number counts.
+        // The search is a prefix match: "412" lists 412/1 and 412/3 too, so only the exact number counts.
         guard let row = rows.first(where: { Self.text($0["parcel_no"]) == surveyNo }) else { throw LandRecordError.surveyNotFound(surveyNo) }
         guard let id = Self.text(row["parcel_id"]), LandRecordQuery.isValidParcelID(id) else { throw LandRecordError.pageChanged("parcel id") }
         return id
@@ -154,7 +154,10 @@ public struct BhulekhRecordClient: LandRecordChecking {
         let text: String?
         switch value {
         case let string as String: text = string
-        case let number as NSNumber where CFGetTypeID(number) != CFBooleanGetTypeID(): text = number.stringValue
+        // A decimal goes through Swift's shortest exact form: NSNumber.stringValue printed an area the
+        // portal sent as 0.085 as "0.08500000000000001" (measured 29 Dec 2026). Whole numbers keep stringValue.
+        case let number as NSNumber where CFGetTypeID(number) != CFBooleanGetTypeID():
+            text = CFNumberIsFloatType(number) ? "\(number.doubleValue)" : number.stringValue
         default: text = nil
         }
         guard let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }

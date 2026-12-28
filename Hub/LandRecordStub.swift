@@ -41,12 +41,12 @@ struct LandRecordStub: LandRecordChecking {
         guard answer.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == Self.code else { throw LandRecordError.wrongCaptcha }
         // Invented. The second row is the demo person's name run together, as the real records write it.
         let rows = [
-            LandOwnerRow(localName: "", englishName: "TestPersonExample", relation: "Guardian Example", share: "9/186"),
+            LandOwnerRow(localName: "", englishName: "TestPersonExample", relation: "Guardian Example", share: "7/120"),
             LandOwnerRow(localName: "", englishName: "Sample Owner One", relation: "Guardian Sample", share: "20/186"),
             LandOwnerRow(localName: "", englishName: "Sample Owner Two", relation: "", share: "157/186"),
         ]
         return LandSurveyOutcome(surveyNo: survey.surveyNo, rows: rows, lookFor: query.lookFor,
-                                 facts: LandParcelFacts(extent: "0.0917", landUse: "Agriculture"))
+                                 facts: LandParcelFacts(extent: "0.0850", landUse: "Agriculture"))
     }
 
     /// A 200x80 PNG of dark bars on a pale ground, made in code: no resource file, and a different

@@ -3,7 +3,7 @@ import XCTest
 @testable import HubCore
 
 /// The land-record live check's model: the query and its validation, name matching, the stored
-/// answer and its digest, change detection. Every name, village id and survey number is invented.
+/// answer and its digest, change detection. Every name, village id, survey number, area and share is invented.
 final class LandRecordTests: XCTestCase {
     override func invokeTest() {
         HubCalendar.$pinnedTimeZone.withValue(TimeZone(identifier: "Asia/Kolkata")) { super.invokeTest() }
@@ -15,13 +15,13 @@ final class LandRecordTests: XCTestCase {
         LandOwnerRow(localName: local, englishName: english, relation: relation, share: share)
     }
 
-    private func query(surveys: [String] = ["65/2"], lookFor: [String]? = nil) -> LandRecordQuery {
+    private func query(surveys: [String] = ["412/3"], lookFor: [String]? = nil) -> LandRecordQuery {
         LandRecordQuery(villageID: 900001, place: "Sample village, Sample tehsil",
                         surveys: surveys.map { LandSurvey(surveyNo: $0) }, lookFor: lookFor ?? self.lookFor)
     }
 
     private func check(last: TaskLiveCheckResult? = nil, changedAt: String? = nil, landRecord: LandRecordQuery? = nil) -> TaskLiveCheck {
-        TaskLiveCheck(kind: .mpBhulekhOwnerRecord, reference: "65/2", lastResult: last, changedAt: changedAt,
+        TaskLiveCheck(kind: .mpBhulekhOwnerRecord, reference: "412/3", lastResult: last, changedAt: changedAt,
                       landRecord: landRecord ?? query())
     }
 
@@ -69,12 +69,12 @@ final class LandRecordTests: XCTestCase {
     // MARK: Outcome and result
 
     func testTheOutcomeKeepsOnlyTheOwnShareAndCountsEveryone() {
-        let rows = [row("", "Asha Testperson", share: "9/186"), row("", "Ravi Otherperson", share: "20/186"), row("", "Meena Example")]
-        let outcome = LandSurveyOutcome(surveyNo: "65/2", rows: rows, lookFor: lookFor, facts: LandParcelFacts(extent: "0.0917", landUse: "Agriculture"))
+        let rows = [row("", "Asha Testperson", share: "7/120"), row("", "Ravi Otherperson", share: "20/186"), row("", "Meena Example")]
+        let outcome = LandSurveyOutcome(surveyNo: "412/3", rows: rows, lookFor: lookFor, facts: LandParcelFacts(extent: "0.0850", landUse: "Agriculture"))
         XCTAssertTrue(outcome.listed)
         XCTAssertEqual(outcome.ownerCount, 3)
-        XCTAssertEqual(outcome.ownerShare, "9/186")
-        XCTAssertEqual(outcome.area, "0.0917")
+        XCTAssertEqual(outcome.ownerShare, "7/120")
+        XCTAssertEqual(outcome.area, "0.0850")
         XCTAssertFalse(outcome.factsUnread)
         XCTAssertEqual(outcome.owners.count, 3)
         XCTAssertEqual(outcome.recordLines.count, 3)
@@ -87,16 +87,16 @@ final class LandRecordTests: XCTestCase {
     }
 
     func testTheStoredResultFoldsEverySurvey() throws {
-        let one = LandSurveyOutcome(surveyNo: "65/2", rows: [row("", "Asha Testperson", share: "9/186"), row("", "Ravi Otherperson")],
-                                    lookFor: lookFor, facts: LandParcelFacts(extent: "0.0917", landUse: "Agriculture"))
-        let two = LandSurveyOutcome(surveyNo: "65/1/2", rows: [row("", "Meena Example")], lookFor: lookFor,
+        let one = LandSurveyOutcome(surveyNo: "412/3", rows: [row("", "Asha Testperson", share: "7/120"), row("", "Ravi Otherperson")],
+                                    lookFor: lookFor, facts: LandParcelFacts(extent: "0.0850", landUse: "Agriculture"))
+        let two = LandSurveyOutcome(surveyNo: "412/1/3", rows: [row("", "Meena Example")], lookFor: lookFor,
                                     facts: LandParcelFacts(extent: "0.2000", landUse: "Agriculture"))
         let result = LandRecordSummary.result(outcomes: [one, two], checkedAt: "2026-12-20T04:30:00Z")
         XCTAssertEqual(result.status, "listed")
         XCTAssertEqual(result.ownerListed, true)
-        XCTAssertEqual(result.ownerShare, "65/2: 9/186")
+        XCTAssertEqual(result.ownerShare, "412/3: 7/120")
         XCTAssertEqual(result.ownerCount, 3)
-        XCTAssertEqual(result.area, "65/2: 0.0917; 65/1/2: 0.2000")
+        XCTAssertEqual(result.area, "412/3: 0.0850; 412/1/3: 0.2000")
         XCTAssertEqual(result.landUse, "Agriculture", "one value when the surveys agree")
         XCTAssertNil(result.detailUnread)
         XCTAssertEqual(result.recordDigest?.count, 16)
@@ -110,7 +110,7 @@ final class LandRecordTests: XCTestCase {
     }
 
     func testUnreadFactsMarkTheResultDetailUnread() {
-        let outcome = LandSurveyOutcome(surveyNo: "65/2", rows: [row("", "Ravi Otherperson")], lookFor: lookFor, facts: nil)
+        let outcome = LandSurveyOutcome(surveyNo: "412/3", rows: [row("", "Ravi Otherperson")], lookFor: lookFor, facts: nil)
         XCTAssertTrue(outcome.factsUnread)
         let result = LandRecordSummary.result(outcomes: [outcome], checkedAt: "2026-12-20T04:30:00Z")
         XCTAssertEqual(result.detailUnread, true)
@@ -120,27 +120,27 @@ final class LandRecordTests: XCTestCase {
     // MARK: Digest
 
     func testTheDigestIsStableWhateverOrderTheRowsComeIn() {
-        let a = row("", "Asha Testperson", share: "9/186"), b = row("", "Ravi Otherperson", share: "20/186"), c = row("राम", "", share: "1/2")
+        let a = row("", "Asha Testperson", share: "7/120"), b = row("", "Ravi Otherperson", share: "20/186"), c = row("राम", "", share: "1/2")
         func digest(_ rows: [LandOwnerRow]) -> String {
-            LandRecordSummary.result(outcomes: [LandSurveyOutcome(surveyNo: "65/2", rows: rows, lookFor: lookFor, facts: nil)],
+            LandRecordSummary.result(outcomes: [LandSurveyOutcome(surveyNo: "412/3", rows: rows, lookFor: lookFor, facts: nil)],
                                      checkedAt: "2026-12-20T04:30:00Z").recordDigest!
         }
         XCTAssertEqual(digest([a, b, c]), digest([c, a, b]))
         XCTAssertEqual(digest([a, b, c]), digest([a, b, c]))
-        let respelled = row("", "ASHA  testperson", share: "9/186")
+        let respelled = row("", "ASHA  testperson", share: "7/120")
         XCTAssertEqual(digest([a, b, c]), digest([b, respelled, c]), "spacing and case in a name are not a change")
     }
 
     func testTheDigestChangesWhenAShareAnOwnerOrASurveyChanges() {
-        let a = row("", "Asha Testperson", share: "9/186"), b = row("", "Ravi Otherperson", share: "20/186")
-        func digest(_ rows: [LandOwnerRow], survey: String = "65/2") -> String {
+        let a = row("", "Asha Testperson", share: "7/120"), b = row("", "Ravi Otherperson", share: "20/186")
+        func digest(_ rows: [LandOwnerRow], survey: String = "412/3") -> String {
             LandRecordDigest.digest(LandSurveyOutcome(surveyNo: survey, rows: rows, lookFor: lookFor, facts: nil).recordLines)
         }
         let base = digest([a, b])
         XCTAssertNotEqual(base, digest([a]))
         XCTAssertNotEqual(base, digest([row("", "Asha Testperson", share: "10/186"), b]))
         XCTAssertNotEqual(base, digest([a, row("", "Ravi Otherperson", share: "20/187")]))
-        XCTAssertNotEqual(base, digest([a, b], survey: "65/3"))
+        XCTAssertNotEqual(base, digest([a, b], survey: "412/4"))
     }
 
     func testTheDigestIsSixteenHexCharactersOfASha256() {
@@ -150,8 +150,8 @@ final class LandRecordTests: XCTestCase {
     }
 
     func testNoOwnersNameIsInTheStoredResult() throws {
-        let rows = [row("आशा परीक्षण", "Asha Testperson", share: "9/186", relation: "Guardian Example"), row("", "Ravi Otherperson")]
-        let outcome = LandSurveyOutcome(surveyNo: "65/2", rows: rows, lookFor: lookFor, facts: LandParcelFacts(extent: "0.09", landUse: "Agriculture"))
+        let rows = [row("आशा परीक्षण", "Asha Testperson", share: "7/120", relation: "Guardian Example"), row("", "Ravi Otherperson")]
+        let outcome = LandSurveyOutcome(surveyNo: "412/3", rows: rows, lookFor: lookFor, facts: LandParcelFacts(extent: "0.09", landUse: "Agriculture"))
         let result = LandRecordSummary.result(outcomes: [outcome], checkedAt: "2026-12-20T04:30:00Z")
         let text = String(decoding: try JSONEncoder().encode(result), as: UTF8.self).lowercased()
         for name in ["asha", "ravi", "testperson", "otherperson", "guardian", "आशा"] {
@@ -177,12 +177,12 @@ final class LandRecordTests: XCTestCase {
     }
 
     func testAnAnswerWithUnreadFactsKeepsTheEarlierAreaAndLandUse() {
-        var earlier = answer("2026-12-20T04:30:00Z", listed: true, area: "0.0917")
+        var earlier = answer("2026-12-20T04:30:00Z", listed: true, area: "0.0850")
         earlier.landUse = "Agriculture"
         var later = answer("2026-12-21T04:30:00Z", listed: true)
         later.detailUnread = true
         let next = check(last: earlier).recording(later)
-        XCTAssertEqual(next.lastResult?.area, "0.0917")
+        XCTAssertEqual(next.lastResult?.area, "0.0850")
         XCTAssertEqual(next.lastResult?.landUse, "Agriculture")
         XCTAssertEqual(next.lastResult?.detailUnread, true)
         XCTAssertNil(next.changedAt)
@@ -192,23 +192,23 @@ final class LandRecordTests: XCTestCase {
 
     func testAWellFormedLandCheckValidates() throws {
         try PlanValidation.validate(plan(with: check()))
-        var full = answer("2026-12-20T04:30:00Z", listed: true, area: "0.0917")
-        full.ownerShare = "65/2: 9/186"; full.ownerCount = 4; full.landUse = "Agriculture"
+        var full = answer("2026-12-20T04:30:00Z", listed: true, area: "0.0850")
+        full.ownerShare = "412/3: 7/120"; full.ownerCount = 4; full.landUse = "Agriculture"
         try PlanValidation.validate(plan(with: check(last: full, changedAt: "2026-12-20T04:30:00Z")))
         try PlanValidation.validate(liveCheck: check(last: full))
     }
 
     func testTheReferenceIsTheSurveyNumbersJoinedAndStaysValid() {
         let four = query(surveys: ["12345678/1234", "12345678/1235", "12345678/1236", "12345678/1237"])
-        XCTAssertEqual(query(surveys: ["65/2", "65/1/2"]).reference, "65/2_65/1/2")
+        XCTAssertEqual(query(surveys: ["412/3", "412/1/3"]).reference, "412/3_412/1/3")
         XCTAssertTrue(TaskLiveCheck.isValidReference(four.reference), "the longest allowed query still fits the reference rule")
-        XCTAssertEqual(query(surveys: ["65/2", "65/1/2"]).surveysText, "65/2, 65/1/2")
+        XCTAssertEqual(query(surveys: ["412/3", "412/1/3"]).surveysText, "412/3, 412/1/3")
     }
 
     func testValidationRefusesABadQuery() {
         func refuses(_ query: LandRecordQuery?, _ field: String, kind: TaskLiveCheckKind = .mpBhulekhOwnerRecord,
                      file: StaticString = #filePath, line: UInt = #line) {
-            let bad = TaskLiveCheck(kind: kind, reference: "65/2", landRecord: query)
+            let bad = TaskLiveCheck(kind: kind, reference: "412/3", landRecord: query)
             XCTAssertThrowsError(try PlanValidation.validate(plan(with: bad)), file: file, line: line) { error in
                 XCTAssertEqual(error as? FinanceError, .invalidInput(field), file: file, line: line)
             }
@@ -218,7 +218,7 @@ final class LandRecordTests: XCTestCase {
         refuses(q, "task.liveCheck.landRecord.villageID")
         refuses(query(surveys: []), "task.liveCheck.landRecord.surveys")
         refuses(query(surveys: ["1", "2", "3", "4", "5"]), "task.liveCheck.landRecord.surveys")
-        refuses(query(surveys: ["65 2"]), "task.liveCheck.landRecord.surveys.surveyNo")
+        refuses(query(surveys: ["412 3"]), "task.liveCheck.landRecord.surveys.surveyNo")
         refuses(query(surveys: ["<b>"]), "task.liveCheck.landRecord.surveys.surveyNo")
         refuses(query(surveys: [String(repeating: "1", count: 15)]), "task.liveCheck.landRecord.surveys.surveyNo")
         q = query(); q.surveys[0].parcelID = "a b"
@@ -253,13 +253,13 @@ final class LandRecordTests: XCTestCase {
     // MARK: JSON
 
     func testTheJSONShapeOfALandCheck() throws {
-        var result = answer("2026-12-20T04:30:00Z", listed: true, area: "0.0917")
-        result.ownerShare = "65/2: 9/186"; result.ownerCount = 4; result.landUse = "Agriculture"
+        var result = answer("2026-12-20T04:30:00Z", listed: true, area: "0.0850")
+        result.ownerShare = "412/3: 7/120"; result.ownerCount = 4; result.landUse = "Agriculture"
         let task = JourneyTask(id: "land", stage: .aftercare, title: "T", detail: "", liveCheck: check(last: result))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let text = String(decoding: try encoder.encode(task), as: UTF8.self)
-        XCTAssertTrue(text.contains(#""liveCheck":{"kind":"mpBhulekhOwnerRecord","landRecord":{"lookFor":["Asha Testperson","आशा परीक्षण"],"place":"Sample village, Sample tehsil","surveys":[{"surveyNo":"65/2"}],"villageID":900001},"lastResult":{"area":"0.0917","checkedAt":"2026-12-20T04:30:00Z","landUse":"Agriculture","ownerCount":4,"ownerListed":true,"ownerShare":"65/2: 9/186","recordDigest":"0123456789abcdef","status":"listed"},"reference":"65/2"}"#), text)
+        XCTAssertTrue(text.contains(#""liveCheck":{"kind":"mpBhulekhOwnerRecord","landRecord":{"lookFor":["Asha Testperson","आशा परीक्षण"],"place":"Sample village, Sample tehsil","surveys":[{"surveyNo":"412/3"}],"villageID":900001},"lastResult":{"area":"0.0850","checkedAt":"2026-12-20T04:30:00Z","landUse":"Agriculture","ownerCount":4,"ownerListed":true,"ownerShare":"412/3: 7/120","recordDigest":"0123456789abcdef","status":"listed"},"reference":"412/3"}"#), text)
         XCTAssertEqual(try JSONDecoder().decode(JourneyTask.self, from: Data(text.utf8)).liveCheck, task.liveCheck)
     }
 
@@ -284,10 +284,10 @@ final class LandRecordTests: XCTestCase {
 
     func testAskHubGetsTheListingAndTheOwnShareButNoOtherOwnerOrNumber() {
         var result = answer("2026-12-20T04:30:00Z", listed: true)
-        result.ownerShare = "65/2: 9/186"
+        result.ownerShare = "412/3: 7/120"
         let digest = HubAssistantDigest.build(.home, plan: plan(with: check(last: result)), today: "2026-12-21",
                                               now: TaskLiveCheck.date("2026-12-21T06:00:00Z")!, budget: HubAssistantDigest.hubBudget)
-        XCTAssertTrue(digest.contains("MP Bhulekh status: Your name is on the record, share 65/2: 9/186 (checked 2026-12-20 (Sun))"), digest)
+        XCTAssertTrue(digest.contains("MP Bhulekh status: Your name is on the record, share 412/3: 7/120 (checked 2026-12-20 (Sun))"), digest)
         XCTAssertFalse(digest.contains("900001"), "the village id stays out")
         XCTAssertFalse(digest.contains("0123456789abcdef"), "the digest stays out")
     }

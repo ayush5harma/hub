@@ -26,17 +26,17 @@ final class BhulekhRecordClientTests: XCTestCase {
     // One pixel PNG, so the base64 payload is a real image.
     private static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
 
-    private static let surveys = #"{"data":[{"base_parcel":"65","parcel_no":"65/20","parcel_type":"S","parcel_id":"P-WRONG"},{"base_parcel":"65","parcel_no":"65/2","parcel_type":"S","parcel_id":"P-65-2"}],"count":2}"#
+    private static let surveys = #"{"data":[{"base_parcel":"412","parcel_no":"412/30","parcel_type":"S","parcel_id":"P-WRONG"},{"base_parcel":"412","parcel_no":"412/3","parcel_type":"S","parcel_id":"P-412-3"}],"count":2}"#
     private static let owners = #"""
     {"data":[
-      {"owner_info":{"owner_share_char":"9/186"},"owner_description":{"fname_ll":"आशा","mname_ll":"","lname_ll":"परीक्षण","fname_en":"Asha","mname_en":null,"lname_en":"Testperson","guardian_name":"Guardian Example"}},
+      {"owner_info":{"owner_share_char":"7/120"},"owner_description":{"fname_ll":"आशा","mname_ll":"","lname_ll":"परीक्षण","fname_en":"Asha","mname_en":null,"lname_en":"Testperson","guardian_name":"Guardian Example"}},
       {"owner_info":{"owner_share_char":"20/186"},"owner_description":{"fname_ll":"रवि","lname_ll":"अन्य","fname_en":"Ravi","lname_en":"Otherperson","rel_fname_ll":"पिता"}},
       {"owner_info":{},"owner_description":{"fname_en":"MeenaExample"}}
     ],"count":3}
     """#
-    private static let parcel = #"{"data":[{"parcel_info":{"extent":0.0917,"ulpin":"00000000000000","land_use_type_description_en":"Agriculture","land_use_type_description_ll":"कृषि"}}]}"#
+    private static let parcel = #"{"data":[{"parcel_info":{"extent":0.0850,"ulpin":"00000000000000","land_use_type_description_en":"Agriculture","land_use_type_description_ll":"कृषि"}}]}"#
 
-    private let query = LandRecordQuery(villageID: 900001, place: "Sample village", surveys: [LandSurvey(surveyNo: "65/2")],
+    private let query = LandRecordQuery(villageID: 900001, place: "Sample village", surveys: [LandSurvey(surveyNo: "412/3")],
                                         lookFor: ["Asha Testperson"])
     private let challenge = CaptchaChallenge(image: BhulekhRecordClientTests.png, timestamp: 1_766_200_000_000)
 
@@ -104,14 +104,14 @@ final class BhulekhRecordClientTests: XCTestCase {
         }
         let survey = try body(sent[0])
         XCTAssertEqual(survey["loc_id"] as? Int, 900001)
-        XCTAssertEqual(survey["search_query"] as? String, "65/2")
+        XCTAssertEqual(survey["search_query"] as? String, "412/3")
         XCTAssertEqual(survey["limit"] as? Int, 100)
         XCTAssertEqual(survey["page"] as? Int, 1)
         XCTAssertEqual(survey["module_id"] as? Int, 1)
         XCTAssertNil(sent[0].value(forHTTPHeaderField: "x-captcha-token"), "the survey list takes no captcha")
 
         let owners = try body(sent[1])
-        XCTAssertEqual(owners["parcel_id"] as? String, "P-65-2", "the exact survey number's row, not its prefix match")
+        XCTAssertEqual(owners["parcel_id"] as? String, "P-412-3", "the exact survey number's row, not its prefix match")
         XCTAssertEqual(owners["captcha"] as? String, "AB12C", "upper case and trimmed")
         XCTAssertEqual(owners["captcha_timestamp"] as? Int64, 1_766_200_000_000)
         XCTAssertEqual(owners["module_id"] as? Int, 1)
@@ -119,15 +119,15 @@ final class BhulekhRecordClientTests: XCTestCase {
         XCTAssertEqual(sent[1].value(forHTTPHeaderField: "x-captcha-token"), "", "the owners call sends the token header, empty")
 
         let parcel = try body(sent[2])
-        XCTAssertEqual(parcel["parcel_id"] as? String, "P-65-2")
+        XCTAssertEqual(parcel["parcel_id"] as? String, "P-412-3")
         XCTAssertEqual(parcel["required_information"] as? [String], ["parcel_info"])
         XCTAssertNil(parcel["captcha"], "the captcha is not sent twice")
         XCTAssertEqual(sent[2].value(forHTTPHeaderField: "x-captcha-token"), "TOKEN-EXAMPLE", "the facts call carries the owners reply's token")
 
         XCTAssertTrue(outcome.listed)
         XCTAssertEqual(outcome.ownerCount, 3)
-        XCTAssertEqual(outcome.ownerShare, "9/186")
-        XCTAssertEqual(outcome.area, "0.0917")
+        XCTAssertEqual(outcome.ownerShare, "7/120")
+        XCTAssertEqual(outcome.area, "0.085")
         XCTAssertEqual(outcome.landUse, "Agriculture")
         XCTAssertFalse(outcome.factsUnread)
         XCTAssertEqual(outcome.owners.map(\.displayName), ["आशा परीक्षण", "रवि अन्य", "MeenaExample"])
@@ -137,7 +137,7 @@ final class BhulekhRecordClientTests: XCTestCase {
 
     func testAKnownParcelIdSkipsTheSurveyLookup() async throws {
         let transport = portal()
-        let known = LandSurvey(surveyNo: "65/2", parcelID: "P-KNOWN")
+        let known = LandSurvey(surveyNo: "412/3", parcelID: "P-KNOWN")
         _ = try await BhulekhRecordClient(transport: transport).check(query, survey: known, challenge: challenge, answer: "AB12C")
         let sent = await transport.sent
         XCTAssertEqual(sent.compactMap { $0.url?.path }, [BhulekhPortal.ownersPath, BhulekhPortal.parcelPath])
@@ -207,8 +207,8 @@ final class BhulekhRecordClientTests: XCTestCase {
     }
 
     func testASurveyTheVillageDoesNotListIsNotFound() async {
-        await expectError(.surveyNotFound("65/3"), portal(), survey: LandSurvey(surveyNo: "65/3"))
-        await expectError(.surveyNotFound("65"), portal(), survey: LandSurvey(surveyNo: "65"))
+        await expectError(.surveyNotFound("412/4"), portal(), survey: LandSurvey(surveyNo: "412/4"))
+        await expectError(.surveyNotFound("412"), portal(), survey: LandSurvey(surveyNo: "412"))
     }
 
     func testAnUnexpectedReplyIsAChangedPage() async {
@@ -252,8 +252,8 @@ final class BhulekhRecordClientTests: XCTestCase {
 
     func testAnInvalidQueryIsRefusedBeforeAnyCall() async {
         let transport = portal()
-        await expectError(.invalidQuery, transport, survey: LandSurvey(surveyNo: "65 2"))
-        await expectError(.invalidQuery, transport, survey: LandSurvey(surveyNo: "65/2&x=1"))
+        await expectError(.invalidQuery, transport, survey: LandSurvey(surveyNo: "412 3"))
+        await expectError(.invalidQuery, transport, survey: LandSurvey(surveyNo: "412/3&x=1"))
         let sent = await transport.sent
         XCTAssertTrue(sent.isEmpty)
     }
@@ -261,7 +261,8 @@ final class BhulekhRecordClientTests: XCTestCase {
     // MARK: Reading
 
     func testNumbersAndStringsBothReadAsText() {
-        XCTAssertEqual(BhulekhRecordClient.text(0.0917 as NSNumber), "0.0917")
+        XCTAssertEqual(BhulekhRecordClient.text(0.0850 as NSNumber), "0.085")
+        XCTAssertEqual(BhulekhRecordClient.text(900_001 as NSNumber), "900001")
         XCTAssertEqual(BhulekhRecordClient.text(" 12 "), "12")
         XCTAssertNil(BhulekhRecordClient.text(""))
         XCTAssertNil(BhulekhRecordClient.text(NSNull()))
@@ -292,7 +293,7 @@ final class BhulekhRecordClientTests: XCTestCase {
     }
 
     func testEveryErrorHasAnOwnerReadableSentenceThatNamesNoOwner() {
-        let errors: [LandRecordError] = [.wrongCaptcha, .captchaUnreadable, .surveyNotFound("65/2"), .offline, .httpStatus(500),
+        let errors: [LandRecordError] = [.wrongCaptcha, .captchaUnreadable, .surveyNotFound("412/3"), .offline, .httpStatus(500),
                                          .pageChanged("owner names"), .invalidQuery]
         for error in errors {
             let text = error.localizedDescription
@@ -300,6 +301,6 @@ final class BhulekhRecordClientTests: XCTestCase {
             XCTAssertFalse(text.contains("LandRecordError"), text)
             XCTAssertFalse(text.contains("owner names"), "what changed is for the developer, not the screen")
         }
-        XCTAssertTrue(LandRecordError.surveyNotFound("65/2").localizedDescription.contains("65/2"))
+        XCTAssertTrue(LandRecordError.surveyNotFound("412/3").localizedDescription.contains("412/3"))
     }
 }

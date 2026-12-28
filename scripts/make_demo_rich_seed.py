@@ -122,7 +122,7 @@ plan["tasks"] = plan["tasks"] + [
                         landRecord=dict(villageID=900001, place="Fictional village, Example tehsil",
                                         surveys=[dict(surveyNo="123/4")], lookFor=["Test Person Example"]),
                         lastResult=dict(checkedAt="2026-11-14T05:30:00Z", status="notListed", ownerListed=False,
-                                        ownerCount=3, area="0.0917", landUse="Agriculture",
+                                        ownerCount=3, area="0.0850", landUse="Agriculture",
                                         recordDigest="00112233445566ff"))),
     dict(id="demo-task-bills", stage="Funds & payments", title="Send the slab bills to the bank",
          detail="Fictional: the bank asks for bills before the next draw.", required=True, complete=False,
