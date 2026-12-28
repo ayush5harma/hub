@@ -63,7 +63,7 @@ struct HubConnectionsView: View {
                 Button("Preview Health calendar changes") {
                     run { preview = try await service.previewHealthCalendar(store: store) }
                 }.accessibilityIdentifier("connections.previewCalendar")
-                Text("Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family, so it is not listed. A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Only Hub’s marked future series can be replaced. Past entries and other calendar events are retained. Checkpoints are planning blocks, not appointments.")
+                Text("Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family, so it is not listed. A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Hub replaces only its own future series, and deletes a single block only when it made it and its checkpoint was removed or is recorded on another date; the preview lists each deletion. Past entries and your own events are retained. Checkpoints are planning blocks, not appointments.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
                 Text("Last applied: \(store.connections.lastCalendarSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastCalendarSync))")
                     .font(.caption).foregroundStyle(HubTheme.secondaryText)
@@ -83,7 +83,7 @@ struct HubConnectionsView: View {
                                 Text(item.title)
                                 Spacer()
                                 Text(item.action).font(.caption.weight(.semibold))
-                                    .foregroundStyle(["Conflict", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
                             }
                             Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
                         }
@@ -144,7 +144,7 @@ struct HubConnectionsView: View {
                     Button("Add Hub’s blocks") { apply(preview) }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("Blocks you already keep in Calendar with the same title, days and time are left as they are; Hub adds only the ones the preview lists. Events you made yourself are not changed.")
+                    Text("Hub adds and deletes only what the preview lists. Blocks you already keep in Calendar with the same title, days and time are left as they are, and events you made yourself are not changed.")
                 }
             }
             .controlSize(.large)

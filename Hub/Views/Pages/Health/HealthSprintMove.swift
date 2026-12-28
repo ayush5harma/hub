@@ -43,13 +43,15 @@ struct HealthSprintMovedView: View {
                 Section {
                     Button("Undo the new cycle") { confirmingUndo = true }
                         .accessibilityIdentifier("health.move.undo")
+                        // Apply reads the plan between awaits, so the plan must not move under it.
+                        .disabled(move?.busy == true)
                         .confirmationDialog("Undo the new cycle?", isPresented: $confirmingUndo, titleVisibility: .visible) {
                             Button("Undo", role: .destructive) { undo() }
                         } message: {
-                            Text("The cycle that started \(HubFormat.weekdayDate(previous)) comes back with its ticks.")
+                            Text(HealthSprintMovedView.undoEffect(previous))
                         }
                 } footer: {
-                    Text("Goes back to the start of \(HubFormat.weekdayDate(previous)).")
+                    Text(HealthSprintMovedView.undoEffect(previous))
                 }
             }
             if let problem {
@@ -71,6 +73,11 @@ struct HealthSprintMovedView: View {
             self.move = move
             if move.isInUse { await move.load(store: store) }
         }
+    }
+
+    /// Exactly what Undo does (HealthRestartUndo), said wherever it is offered.
+    static func undoEffect(_ previous: String) -> String {
+        "Goes back to the start of \(HubFormat.weekdayDate(previous)). That cycle's ticks come back, as does any checkpoint removed since. Ticks made in the new cycle stay."
     }
 
     private var what: String {
@@ -173,6 +180,10 @@ private struct HealthUndoRestart: ViewModifier {
     @State private var moving = false
     @State private var problem: String?
 
+    private var effect: String {
+        SprintUndoSlot.shared.previousStart(for: store.healthWorkspace).map(HealthSprintMovedView.undoEffect) ?? ""
+    }
+
     func body(content: Content) -> some View {
         content
             .alert("Undo the new cycle?", isPresented: $confirming) {
@@ -182,7 +193,7 @@ private struct HealthUndoRestart: ViewModifier {
                     catch { problem = error.localizedDescription }
                 }
             } message: {
-                Text("The earlier cycle comes back with its ticks. Next, Hub offers to move the reminders and calendar blocks it made.")
+                Text("\(effect) Next, Hub offers to move the reminders and calendar blocks it made.")
             }
             .alert("Not undone", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
                 Button("OK", role: .cancel) {}
