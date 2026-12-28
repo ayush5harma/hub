@@ -1,0 +1,201 @@
+import Foundation
+import XCTest
+import HubCore
+@testable import Hub
+
+/// The deletion decision table, on plain values: what Hub deletes in Reminders and Calendar, what it only
+/// points out, and what it leaves. All data invented.
+final class HealthRecordRulesTests: XCTestCase {
+    private typealias Rules = HealthCalendarPlanner
+
+    override func invokeTest() {
+        HubCalendar.$pinnedTimeZone.withValue(TimeZone(identifier: "Asia/Kolkata")) { super.invokeTest() }
+    }
+
+    /// A sprint restarted once (so "old" is an ended cycle) with one checkpoint removed since.
+    private func workspace() -> HealthWorkspace {
+        HealthWorkspace(cycleID: "now", startDate: "2030-03-01", milestones: [
+            HealthMilestone(id: "kept", title: "Week 2", dayOffset: 13)
+        ], archivedCycles: [HealthCycleArchive(cycleID: "old", startDate: "2030-01-01", durationDays: 60, milestones: [
+            HealthMilestone(id: "kept", title: "Week 2", dayOffset: 13), HealthMilestone(id: "gone", title: "Week 4", dayOffset: 27)
+        ])])
+    }
+    private func link(_ id: String, _ cycle: String? = "old") -> URL { Rules.marker("milestone", id, cycle: cycle) }
+
+    private func reminder(_ url: URL?, title: String = "Week 4", list: String = "list", completed: Bool = false,
+                          repeats: Bool = false) -> Rules.Record {
+        .init(id: "r", linkIDs: ["r", "external"], title: title, url: url, day: "2030-01-28", listID: list,
+              completed: completed, repeats: repeats)
+    }
+    private func findings(_ record: Rules.Record, linked: Set<String> = [], kept: Set<String> = [],
+                          settled: Set<String> = ["kept"], in workspace: HealthWorkspace? = nil) -> [Rules.Finding] {
+        Rules.reminderFindings([record], listID: "list", linked: linked, kept: kept, settled: settled,
+                               in: workspace ?? self.workspace())
+    }
+
+    // MARK: reminders
+
+    func testReminderOfARemovedCheckpointIsDeleted() {
+        XCTAssertEqual(findings(reminder(link("gone"))).map(\.action), ["Remove"])
+        XCTAssertEqual(findings(reminder(link("gone", "now"))).map(\.action), ["Remove"])
+    }
+
+    func testReminderOfAnEndedCycleIsDeleted() {
+        XCTAssertEqual(findings(reminder(link("kept"), title: "Week 2")).map(\.action), ["Remove"])
+    }
+
+    func testReminderOfACheckpointWithNothingElseIsLeft() {
+        XCTAssertEqual(findings(reminder(link("kept")), settled: []), [])
+        XCTAssertEqual(Rules.settled(writing: ["a"], keptCompleted: ["b"], in: workspace()), ["a", "b"])
+    }
+
+    func testReminderWithAnythingButTheExactHubLinkIsLeft() {
+        for text in ["hub://health/milestone/gone/old?x=1", "hub://health/milestone/gone/old/more",
+                     "hub://finance/milestone/gone/old", "https://example.com/milestone/gone/old",
+                     "hub://health/routine/gone/old"] {
+            XCTAssertEqual(findings(reminder(URL(string: text))), [], text)
+        }
+        XCTAssertEqual(findings(reminder(nil)), [])
+    }
+
+    func testReminderInAnotherListIsLeft() {
+        XCTAssertEqual(findings(reminder(link("gone"), list: "another")), [])
+    }
+
+    func testCompletedReminderIsLeft() {
+        XCTAssertEqual(findings(reminder(link("gone"), completed: true)), [])
+    }
+
+    func testRepeatingReminderIsLeft() {
+        XCTAssertEqual(findings(reminder(link("gone"), repeats: true)), [])
+    }
+
+    func testLinkedReminderIsLeft() {
+        XCTAssertEqual(findings(reminder(link("gone")), linked: ["r"]), [])
+        XCTAssertEqual(findings(reminder(link("gone")), linked: ["external"]), [])
+        XCTAssertEqual(findings(reminder(link("gone")), linked: [""]).count, 1, "an empty saved id links nothing")
+    }
+
+    func testReminderBeingRewrittenIsLeft() {
+        XCTAssertEqual(findings(reminder(link("gone")), kept: ["r"]), [])
+    }
+
+    /// Restoring a plan saved before the first Apply: every checkpoint would get a second reminder.
+    func testReminderOfAnUnknownCycleIsShownAndNeverDeleted() {
+        for id in ["kept", "gone", "never-here"] {
+            XCTAssertEqual(findings(reminder(link(id, "another-devices"))).map(\.action), ["Check"], id)
+        }
+    }
+
+    /// An update or an import can move an unnamed cycle's start without archiving the old day.
+    func testReminderOfARemovedCheckpointUnderAnUnarchivedDayIsDeleted() {
+        var moved = workspace()
+        moved.cycleID = nil
+        XCTAssertEqual(findings(reminder(link("gone", "2029-12-01")), in: moved).map(\.action), ["Remove"])
+        XCTAssertEqual(findings(reminder(link("kept", "2029-12-01")), in: moved).map(\.action), ["Check"])
+    }
+
+    func testNothingIsDeletedByTitleOrNotes() {
+        XCTAssertEqual(findings(reminder(nil, title: "Week 4")), [])
+        let block = Rules.Record(id: "e", linkIDs: ["e"], title: "Health checkpoint · Week 4", day: "2030-04-01",
+                                 start: instant("2030-04-01"), listID: "cal")
+        XCTAssertEqual(blocks(block), [])
+    }
+
+    func testARemovalRowCarriesItsOwnDayAndSaysWhenItsTitleWasChanged() throws {
+        let untouched = try XCTUnwrap(findings(reminder(link("gone"))).first?.detail)
+        XCTAssertTrue(untouched.hasPrefix("Dated 2030-01-28."), untouched)
+        XCTAssertFalse(untouched.contains("changed since Hub wrote it"), untouched)
+        XCTAssertTrue(untouched.hasSuffix("The reminder is deleted."), untouched)
+        let renamed = try XCTUnwrap(findings(reminder(link("gone"), title: "Dentist")).first?.detail)
+        XCTAssertTrue(renamed.contains("Its title was changed since Hub wrote it."), renamed)
+        XCTAssertFalse(Rules.retitled("Anything", checkpoint: "never-held", prefix: "", in: workspace()),
+                       "with no title on record nothing is claimed")
+    }
+
+    // MARK: checkpoint blocks
+
+    private func instant(_ day: String) -> Date { HealthEngine.date(day)!.addingTimeInterval(9 * 3600) }
+    private func block(_ url: URL?, day: String = "2030-04-01", calendar: String = "cal", repeats: Bool = false,
+                       title: String = "Health checkpoint · Week 4") -> Rules.Record {
+        .init(id: "e", linkIDs: ["event"], title: title, url: url, day: day, start: instant(day), listID: calendar, repeats: repeats)
+    }
+    private func blocks(_ record: Rules.Record, linked: Set<String> = []) -> [Rules.Finding] {
+        Rules.blockFindings([record], calendarID: "cal", linked: linked, now: instant("2030-03-02"), in: workspace())
+    }
+
+    func testFutureSingleBlockOfARemovedCheckpointIsDeletedAloneAndSaysSo() throws {
+        let finding = try XCTUnwrap(blocks(block(link("gone", nil))).first)
+        XCTAssertEqual(finding.action, "Remove future")
+        XCTAssertTrue(finding.detail.hasPrefix("Dated 2030-04-01."), finding.detail)
+        XCTAssertEqual(Rules.blockRemovalSpan, .thisOccurrence)
+        let renamed = blocks(block(link("gone", nil), title: "Lunch")).first?.detail ?? ""
+        XCTAssertTrue(renamed.contains("changed since Hub wrote it"), renamed)
+    }
+
+    func testPastBlockIsLeft() {
+        XCTAssertEqual(blocks(block(link("gone", nil), day: "2030-02-01")), [])
+    }
+
+    func testRepeatingBlockIsLeft() {
+        XCTAssertEqual(blocks(block(link("gone", nil), repeats: true)), [])
+    }
+
+    func testBlockInAnotherCalendarOrWithAnotherLinkIsLeft() {
+        XCTAssertEqual(blocks(block(link("gone", nil), calendar: "another")), [])
+        XCTAssertEqual(blocks(block(link("gone", "old"))), [], "a block's link has no cycle")
+        XCTAssertEqual(blocks(block(link("kept", nil))), [], "its checkpoint is still there")
+        XCTAssertEqual(blocks(block(link("gone", nil)), linked: ["event"]), [], "linked")
+    }
+
+    func testWhichEventACheckpointsBlockIs() {
+        let url = link("kept", nil), now = instant("2030-03-02")
+        func record(_ id: String, _ day: String, calendar: String = "cal") -> Rules.Record {
+            .init(id: id, url: url, start: instant(day), listID: calendar)
+        }
+        func match(saved: String?, linked: [Rules.Record], marked: [Rules.Record]) -> Rules.BlockMatch {
+            Rules.blockMatch(savedID: saved, linked: linked, marked: marked, calendarID: "cal", url: url, now: now)
+        }
+        func isConflict(_ result: Rules.BlockMatch) -> Bool { if case .conflict = result { true } else { false } }
+        let ahead = record("a", "2030-04-01"), past = record("p", "2030-02-01")
+        XCTAssertEqual(match(saved: nil, linked: [], marked: []), .write(existing: nil, keepsPast: false))
+        XCTAssertEqual(match(saved: "a", linked: [ahead], marked: [ahead]), .write(existing: "a", keepsPast: false))
+        XCTAssertEqual(match(saved: "p", linked: [past], marked: []), .write(existing: nil, keepsPast: true))
+        XCTAssertTrue(isConflict(match(saved: "p", linked: [past], marked: [ahead])), "perhaps another device's block")
+        XCTAssertTrue(isConflict(match(saved: "gone", linked: [], marked: [])), "not found")
+        XCTAssertTrue(isConflict(match(saved: "a", linked: [record("a", "2030-04-01", calendar: "x")], marked: [])))
+    }
+
+    func testDeletedBlocksLoseTheirLink() {
+        var sprint = workspace()
+        sprint.milestones[0].calendarEventID = "event"
+        XCTAssertNil(Rules.clearingBlockLinks(sprint, removed: ["event"]).milestones[0].calendarEventID)
+        XCTAssertEqual(Rules.clearingBlockLinks(sprint, removed: ["other"]), sprint)
+    }
+
+    // MARK: routine series
+
+    func testASeriesGoesFromItsNextOccurrenceOnwards() {
+        let items = [("s", "2030-02-01"), ("s", "2030-04-02"), ("s", "2030-04-01")]
+        let next = Rules.nextOccurrences(items, series: { $0.0 }, start: { self.instant($0.1) }, now: instant("2030-03-02"))
+        XCTAssertEqual(next["s"]?.1, "2030-04-01", "never a past one")
+        XCTAssertEqual(Rules.seriesRemovalSpan, .thisAndFuture)
+    }
+
+    /// The template and demo sprints have no cycle id, so their series are named by the start day.
+    func testAnUnnamedSprintMovedByAnUpdateReplacesItsOwnSeries() {
+        let moved = HealthWorkspace(startDate: "2030-03-08", habits: [HealthHabit(id: "walk", title: "Walk", time: "07:00")])
+        let old = Rules.Occurrence(seriesID: "S", marker: Rules.marker("routine", "walk", cycle: "2030-03-01").absoluteString,
+                                   notes: "Hub Health routine v2", title: "Health · Walk", start: instant("2030-04-01"))
+        let result = Rules.routines(workspace: moved, occurrences: [old], now: instant("2030-03-02")) { $0 }
+        XCTAssertEqual(result.removals, ["S"])
+        XCTAssertFalse(result.rows.contains { $0.action == "Check" })
+        XCTAssertTrue(result.rows.first { $0.id == "remove-S" }?.detail.hasPrefix("Next on 2030-04-01.") == true)
+    }
+
+    func testABlocksDayIsReadWhereItWasWritten() {
+        let lateEvening = HealthEngine.date("2030-04-01")!.addingTimeInterval(23 * 3600)
+        XCTAssertEqual(Rules.day(of: lateEvening, zone: TimeZone(identifier: "Asia/Kolkata")), "2030-04-01")
+        XCTAssertEqual(Rules.day(of: lateEvening, zone: TimeZone(identifier: "Pacific/Auckland")), "2030-04-02")
+    }
+}

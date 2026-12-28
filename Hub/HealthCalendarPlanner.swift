@@ -96,48 +96,6 @@ enum HealthCalendarPlanner {
         if let cycle { result.appendPathComponent(cycle) }
         return result
     }
-    /// A checkpoint reminder or block Hub made that no longer belongs to the sprint.
-    struct Leftover: Equatable {
-        /// The checkpoint the link names.
-        let checkpointID: String
-        /// Its checkpoint is gone from the sprint, rather than left from an earlier start date.
-        let removed: Bool
-        /// Another device running its own copy of the plan can have made the same link, and this one
-        /// cannot tell, so the preview says so before anything is deleted.
-        var reason: String {
-            (removed ? "Its checkpoint was removed from the sprint." : "Left over from an earlier start date.")
-                + " If another device runs this sprint, check it there first."
-        }
-    }
-    /// Read from the link; nil when it belongs, or when this plan does not know its checkpoint or its
-    /// cycle. Unknown ones are left alone: another device's own plan can have made them (29 Dec 2026).
-    static func leftover(_ url: URL?, in workspace: HealthWorkspace) -> Leftover? {
-        guard let url, url.scheme == "hub", url.host == "health" else { return nil }
-        let parts = url.pathComponents
-        guard parts.count == 3 || parts.count == 4, parts[1] == "milestone" else { return nil }
-        let id = parts[2], cycle = parts.count == 4 ? parts[3] : nil
-        if let cycle, cycle != (workspace.cycleID ?? workspace.startDate), !workspace.endedCycleKeys.contains(cycle) { return nil }
-        if workspace.droppedCheckpointIDs.contains(id) { return Leftover(checkpointID: id, removed: true) }
-        guard let cycle, workspace.endedCycleKeys.contains(cycle), workspace.milestones.contains(where: { $0.id == id }) else { return nil }
-        return Leftover(checkpointID: id, removed: false)
-    }
-    /// A checkpoint's own future block left on a date the checkpoint no longer has.
-    struct Stranded: Equatable {
-        /// "Remove future" deletes on Apply; "Check" is only shown.
-        let action: String
-        let reason: String
-    }
-    /// Only a block this plan has linked: another device's block carries the same link, and only the saved
-    /// id tells them apart (29 Dec 2026). Nil for an upcoming checkpoint, whose block is moved instead.
-    static func stranded(_ url: URL?, eventID: String, eventDay: String, today: String, in workspace: HealthWorkspace) -> Stranded? {
-        guard !eventID.isEmpty, let milestone = workspace.milestones.first(where: { $0.calendarEventID == eventID }),
-              milestone.dayOffset != nil, milestone.fixedDate?.isEmpty ?? true, url == marker("milestone", milestone.id),
-              let day = HealthEngine.scheduledDate(for: milestone, in: workspace), day != eventDay else { return nil }
-        if milestone.completed { return Stranded(action: "Remove future", reason: "Its checkpoint is recorded, and this block is on another date.") }
-        // Perhaps moved by hand to make up a missed checkpoint, so it is not Hub's to delete.
-        guard day < today else { return nil }
-        return Stranded(action: "Check", reason: "Its checkpoint's date has passed and this block is still ahead. Delete it in Calendar if it is not wanted.")
-    }
     static func isRoutineMarker(_ url: URL?) -> Bool {
         url?.scheme == "hub" && url?.host == "health" && url?.pathComponents.dropFirst().first == "routine"
     }
@@ -262,8 +220,11 @@ enum HealthCalendarPlanner {
         // occurrence edited elsewhere); removing the same event twice would fail the whole apply.
         // Only a series of a sprint this plan has had is ended. Another device with its own plan writes the
         // same kind of link under its own cycle, and ending it would take that device's blocks (29 Dec 2026).
-        let knownCycles = workspace.endedCycleKeys.union([workspace.cycleID ?? workspace.startDate])
-        func isKnown(_ marker: String) -> Bool { URL(string: marker).map { knownCycles.contains($0.lastPathComponent) } ?? false }
+        let habitIDs = Set(workspace.habits.map(\.id))
+        func isKnown(_ marker: String) -> Bool {
+            guard let parts = URL(string: marker)?.pathComponents, parts.count == 4 else { return false }
+            return !isUnknownCycle(parts[3], in: workspace) || (habitIDs.contains(parts[2]) && isUnnamedCycleKey(parts[3]))
+        }
         let knownSeries = Set(groups.filter { isKnown($0.key) }.values.flatMap { $0.map(\.seriesID) })
         var unknownSeries: Set<String> = []
         for (url, series) in groups.sorted(by: { $0.key < $1.key }) where !keepMarkers.contains(url) {
@@ -280,8 +241,9 @@ enum HealthCalendarPlanner {
                 plan.removals.append(seriesID)
                 let why = adoptedMarkers.contains(url) ? "Hub's copy of a block you already keep in Calendar."
                     : "Owned series from another cycle or disabled routine."
+                let next = first.start.map { "Next on \(HealthEngine.dateString($0)). " } ?? ""
                 row("remove-\(seriesID)", first.title ?? "Hub routine", "Remove future",
-                    "\(why) Past occurrences retained.", revision: stamp(seriesID))
+                    "\(next)\(why) Past occurrences retained.", revision: stamp(seriesID))
             }
         }
         return plan
