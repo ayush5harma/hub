@@ -76,8 +76,15 @@ struct HubTodoRow: View {
         .padding(.leading, Self.leadingPadding)
         .padding(.trailing, HubTheme.Space.cardPadding)
         .padding(.vertical, 2)
-        // The page's own fill: every text shade here is measured to read on it.
-        .background(selected ? Color(uiColor: .systemGroupedBackground) : .clear)
+        // The page's own fill: every text shade here is measured to read on it. Inset, because edge to
+        // edge the first row of a group looked cut out of its card (11-inch iPad, 28 Dec 2026).
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: HubTheme.Radius.card - 4, style: .continuous)
+                    .fill(Color(uiColor: .systemGroupedBackground))
+                    .padding(4)
+            }
+        }
         .containerValue(\.hubDividerInset, Self.textInset)
     }
 
