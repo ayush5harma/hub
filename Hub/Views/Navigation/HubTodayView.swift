@@ -8,6 +8,8 @@ struct HubTodayView: View {
     @AppStorage(HubAreas.defaultsKey) private var hiddenAreas = ""
     @AppStorage(HubSetupStep.dismissedKey) private var dismissedSteps = ""
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var titleInColumn: Bool { HubIPad.isWide(sizeClass) }
     @State private var opened = OverdueSelection()
     @State private var done: HubDoneTick?
     @State private var releaseNotes: AppUpdateOffer?
@@ -25,7 +27,11 @@ struct HubTodayView: View {
                 plan: store.data, hasCard: !cards.workspace.profiles.isEmpty, areas: areas,
                 dismissed: Set(dismissedSteps.split(separator: ",").map(String.init)))
             ScrollView {
-                HubPageColumn {
+                // A wide iPad sets what is waiting beside how the areas stand; the order below is
+                // the single column's, so compact widths read as before.
+                HubPageColumns {
+                    if titleInColumn { HubColumnTitle("Today") }
+                } primary: {
                     if store.isSample { HubSampleRows() }
                     Text(TodoList.headline(items, today: today))
                         .font(HubType.pageHeadline)
@@ -41,15 +47,17 @@ struct HubTodayView: View {
                     if !steps.isEmpty {
                         HubPageSection("Set up") { setUp(steps) }
                     }
+                } secondary: {
                     HubPageSection("Your areas") { areaTiles(areas, today: today, now: context.date) }
                     LedgerSuggestionsSection()
                 }
+                .columnsOnPadOnly()
                 .hubTodayWash()
             }
             .accessibilityIdentifier("tab.today")
+            .hubColumnTitle("Today", inColumn: titleInColumn)
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle("Today")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { AskHubButton(section: .summary) }
             HubAvatarToolbar()

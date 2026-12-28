@@ -314,20 +314,27 @@ struct PurchaseResearchPage: View {
     static func hasContent(_ plan: PlanData) -> Bool { !sections(plan).isEmpty }
 
     var body: some View {
+        let sections = Self.sections(store.data)
+        let left = HubPageColumnsLayout.leftCount(sections.map { $0.entries.count + 1 })
         HubCategoryPage("Before you bought", area: .home, level: .inner) {
             footnote
-            ForEach(Self.sections(store.data), id: \.title) { section in
-                HubPageSection(section.title) {
-                    HubRowGroup {
-                        ForEach(section.entries) { entry in
-                            HomeInfoRow(label: entry.title, value: entry.text, stacked: true)
-                                .textSelection(.enabled)
-                        }
-                    }
+            ForEach(sections.prefix(left), id: \.title) { group($0.title, $0.entries) }
+        } secondary: {
+            ForEach(sections.dropFirst(left), id: \.title) { group($0.title, $0.entries) }
+        }
+        .columnsOnPadOnly()
+        .accessibilityIdentifier("record.research.page")
+    }
+
+    private func group(_ title: String, _ entries: [Entry]) -> some View {
+        HubPageSection(title) {
+            HubRowGroup {
+                ForEach(entries) { entry in
+                    HomeInfoRow(label: entry.title, value: entry.text, stacked: true)
+                        .textSelection(.enabled)
                 }
             }
         }
-        .accessibilityIdentifier("record.research.page")
     }
 
     private var footnote: some View {

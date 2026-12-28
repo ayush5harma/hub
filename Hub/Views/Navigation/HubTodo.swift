@@ -206,36 +206,57 @@ struct HubTodoListView: View {
     @Environment(CardsStore.self) private var cards
     /// One area only; nil for all three.
     let section: HubSection?
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var opened = OverdueSelection()
     @State private var done: HubDoneTick?
+    /// Where the right column starts, in the areas' order, fixed when the page opens: recounted on
+    /// every tick it moved a whole section across the page.
+    @State private var boundary: Int?
 
     var body: some View {
         let today = HealthEngine.dateString(Date())
         let items = HubTodo.items(store: store, cards: cards, today: today, days: LedgerAgenda.days)
-        let groups = [HubSection.home, .finance, .health]
+        let areas = [HubSection.home, .finance, .health]
+        let groups = areas
             .filter { section == nil || $0 == section }
             .map { section in (section, items.filter { HubTodo.category($0.kind).area == section.area }) }
             .filter { !$0.1.isEmpty || done?.area == $0.0.area }
+        // A wide iPad sets the areas in two columns, in the same order.
+        let left = HubPageColumnsLayout.leftCount(groups.map { $0.1.count + 1 })
+        let counted = left < groups.count ? areas.firstIndex(of: groups[left].0) ?? areas.count : areas.count
+        let split = boundary ?? counted
+        let leads = { (group: HubSection) in (areas.firstIndex(of: group) ?? 0) < split }
         ScrollView {
-            HubPageColumn {
+            HubPageColumns {
+                if titleInColumn { HubColumnTitle(title) }
+            } primary: {
                 if groups.isEmpty {
                     ContentUnavailableView("Nothing to do", systemImage: "checkmark.circle",
                                            description: Text("Nothing is overdue or dated in the next two months."))
                 } else {
-                    ForEach(groups, id: \.0) { group, items in
-                        HubPageSection(group.area.title) {
-                            HubRowGroup {
-                                HubTodoRows(items: items, today: today, identifierPrefix: "todoList", selection: $opened,
-                                            done: done?.area == group.area ? $done : ticking)
-                            }
-                        }
-                    }
+                    ForEach(groups.filter { leads($0.0) }, id: \.0) { group, items in rows(group, items, today: today) }
                 }
+            } secondary: {
+                ForEach(groups.filter { !leads($0.0) }, id: \.0) { group, items in rows(group, items, today: today) }
             }
+            .columnsOnPadOnly()
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(section.map { "\($0.area.title) to do" } ?? "To do")
+        .hubColumnTitle(title, inColumn: titleInColumn)
+        .onAppear { if boundary == nil, !groups.isEmpty { boundary = counted } }
         .overdueSelection($opened)
+    }
+
+    private var title: String { section.map { "\($0.area.title) to do" } ?? "To do" }
+    private var titleInColumn: Bool { HubIPad.isWide(sizeClass) }
+
+    private func rows(_ group: HubSection, _ items: [OverdueItem], today: String) -> some View {
+        HubPageSection(group.area.title) {
+            HubRowGroup {
+                HubTodoRows(items: items, today: today, identifierPrefix: "todoList", selection: $opened,
+                            done: done?.area == group.area ? $done : ticking)
+            }
+        }
     }
 
     /// Takes a section's tick without showing another section's undo row in it.

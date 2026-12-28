@@ -8,12 +8,13 @@ struct HealthCheckpointsPage: View {
     @State private var showingRestart = false
 
     var body: some View {
+        let overview = HealthOverview(store: store, now: Date())
+        let workspace = overview.workspace
         HubCategoryPage("Checkpoints", area: .health) {
-            let overview = HealthOverview(store: store, now: Date())
-            let workspace = overview.workspace
             sprintStart(overview)
             group(HubSectionTitle.comingUp, overview.upcoming, in: workspace)
             group("Earlier, not yet marked", overview.overdue, in: workspace)
+        } secondary: {
             group("Date not set", workspace.milestones.filter { !$0.completed && HealthEngine.scheduledDate(for: $0, in: workspace) == nil },
                   in: workspace)
             group("Recorded", workspace.milestones.filter(\.completed).sorted {
@@ -33,6 +34,7 @@ struct HealthCheckpointsPage: View {
             ], sources: workspace.sourceTitle.isEmpty ? [] : [workspace.sourceTitle])
             HealthProvenanceFootnote()
         }
+        .columnsOnPadOnly()
         .sheet(isPresented: $showingRestart) { HealthRestartSheet() }
     }
 

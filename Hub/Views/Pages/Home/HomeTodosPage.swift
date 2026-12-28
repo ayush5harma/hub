@@ -22,6 +22,7 @@ struct HomeTodosPage: View {
                 group("Overdue", tasks: model.overdueTasks, model: model)
             }
             group("Upcoming", tasks: model.datedOpenTasks, model: model, empty: "Nothing dated ahead.")
+        } secondary: {
             if !model.undatedOpenTasks.isEmpty {
                 group("No date", tasks: model.undatedOpenTasks, model: model)
             }
@@ -29,6 +30,7 @@ struct HomeTodosPage: View {
             dropped(model)
             HubAboutSection(howTo: HubPageHelp.lines(for: HubCategory.todos), paragraphs: ["A tick is your own record that a to-do is done; it is not proof by itself."])
         }
+        .columnsOnPadOnly()
         .accessibilityIdentifier("home.todos")
         .sheet(isPresented: $adding) { HomeTodoForm(stage: HomeTodoForm.stage(for: store.data.homeStatus)) }
     }

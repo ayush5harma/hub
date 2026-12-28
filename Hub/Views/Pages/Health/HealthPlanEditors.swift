@@ -101,6 +101,7 @@ struct HealthPlanEditPage: View {
                                identifier: "health.block.add", tap: .action { sheet = .block(nil) })
                 }
             }
+        } secondary: {
             HubPageSection("Checkpoints") {
                 HubRowGroup {
                     ForEach(workspace.milestones) { milestone in
@@ -113,6 +114,7 @@ struct HealthPlanEditPage: View {
                 }
             }
         }
+        .columnsOnPadOnly()
         .sheet(item: $sheet) { which in
             switch which {
             case .length: HealthSprintSheet()

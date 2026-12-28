@@ -32,15 +32,18 @@ struct HubTodoDetailPage: View {
 
     var body: some View {
         ScrollView {
-            HubPageColumn {
+            // A wide iPad puts the act and the links beside what the to-do says.
+            HubPageColumns {
                 summary
                 ForEach(paragraphs, id: \.title) { paragraph in
                     text(paragraph.title, paragraph.body)
                 }
                 if !steps.isEmpty { stepList }
+            } secondary: {
                 if isOpen { act } else { closed }
                 links
             }
+            .columnsOnPadOnly()
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("To do")
