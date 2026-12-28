@@ -16,6 +16,16 @@
       "category": "lifestyle",
       "versions": [
         {
+          "version": "3.8",
+          "buildVersion": "53",
+          "date": "2026-12-28",
+          "localizedDescription": "iPad: the full to-do list shows the chosen to-do beside it; Today shows up to ten to-dos on a wide screen. Undo on Home's to-dos, readable move-in buttons.",
+          "downloadURL": "https://github.com/ayush5harma/hub/releases/download/v3.8/Hub-3.8.ipa",
+          "size": 12518622,
+          "sha256": "85a56ef31db9397bc9f8d0b0ec26d6bc88ccab578d94c16e4d4fd0c21d109250",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "3.7",
           "buildVersion": "52",
           "date": "2026-12-28",
