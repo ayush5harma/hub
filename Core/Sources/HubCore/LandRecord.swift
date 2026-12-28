@@ -38,7 +38,7 @@ public struct LandRecordQuery: Codable, Sendable, Equatable {
     /// allows no comma or space, so "_" separates them.
     public var reference: String { surveys.map(\.surveyNo).joined(separator: "_") }
 
-    /// The survey numbers for a person to read: "65/2, 65/1/2".
+    /// The survey numbers for a person to read: "412/3, 412/1/3".
     public var surveysText: String { surveys.map(\.surveyNo).joined(separator: ", ") }
 
     public static func isValidSurveyNo(_ text: String) -> Bool {

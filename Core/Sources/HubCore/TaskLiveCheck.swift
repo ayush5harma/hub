@@ -193,7 +193,7 @@ public struct TaskLiveCheckResult: Codable, Sendable, Equatable {
     public var detailUnread: Bool?
     /// Land record: whether one of the looked-for spellings is among the owners of any of the surveys.
     public var ownerListed: Bool?
-    /// Land record: only the person's own share, per survey, e.g. "65/2: 9/186".
+    /// Land record: only the person's own share, per survey, e.g. "412/3: 7/120".
     public var ownerShare: String?
     /// Land record: how many owners the record lists, over all the surveys.
     public var ownerCount: Int?
