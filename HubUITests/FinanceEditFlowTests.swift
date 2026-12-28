@@ -1,0 +1,271 @@
+import XCTest
+
+/// Changing what is already in Finance, on the fictional demo seed (scripts/make_demo_rich_seed.py): roadmap
+/// lines and assumptions, a planned prepayment, a holding, a job lead and a payment of held money. Each test
+/// makes the change the way a person does and reads the saved figure back off the screen.
+final class FinanceEditFlowTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor private func launch() -> XCUIApplication {
+        let app = XCUIApplication.hub()
+        app.launchArguments += ["-HubDemoRich", "-HubCardsStubBridge"]
+        app.launch()
+        app.openArea("Finance")
+        return app
+    }
+
+    @MainActor private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any)[identifier].firstMatch
+    }
+
+    @MainActor private func tap(_ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.reveal(target, attempts: 16), "\(target) is not on the page", file: file, line: line)
+        app.bringClear(target)
+        target.tap()
+    }
+
+    @MainActor private func open(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(app, element(app, identifier), file: file, line: line)
+    }
+
+    /// Replaces what a field holds: the caret is put at the end and the old text deleted.
+    @MainActor private func type(_ app: XCUIApplication, _ identifier: String, _ text: String,
+                                 file: StaticString = #filePath, line: UInt = #line) {
+        let field = element(app, identifier)
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "No field \(identifier)", file: file, line: line)
+        XCTAssertTrue(app.reveal(field), "\(identifier) cannot be reached", file: file, line: line)
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30), "No keyboard for \(identifier)", file: file, line: line)
+        if let old = field.value as? String, old != field.placeholderValue {
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+        }
+        field.typeText(text)
+    }
+
+    @MainActor private func toggle(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let row = app.switches[identifier].firstMatch
+        XCTAssertTrue(app.reveal(row), "No switch \(identifier)", file: file, line: line)
+        let control = row.switches.firstMatch
+        (control.exists ? control : row).tap()
+    }
+
+    @MainActor private func rows(_ app: XCUIApplication, containing text: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "roadmap.event.", text))
+    }
+
+    @MainActor private func assertCount(_ query: XCUIElementQuery, _ count: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let settled = expectation(for: NSPredicate(format: "count == %d", count), evaluatedWith: query)
+        XCTAssertEqual(XCTWaiter().wait(for: [settled], timeout: 10), .completed, "\(query.count) rows, not \(count)",
+                       file: file, line: line)
+    }
+
+    @MainActor private func openRoadmap(_ app: XCUIApplication) {
+        open(app, "roadmap.card")
+        XCTAssertTrue(app.navigationBars["Money roadmap"].waitForExistence(timeout: 10))
+    }
+
+    /// The editor, from a row's choices: Details and edit, then Edit on the item's page.
+    @MainActor private func edit(_ app: XCUIApplication, _ row: XCUIElement) {
+        tap(app, row)
+        let details = app.buttons["Details and edit"]
+        XCTAssertTrue(details.waitForExistence(timeout: 10))
+        details.tap()
+        let edit = app.navigationBars.buttons["Edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        XCTAssertTrue(element(app, "roadmap.editor.title").waitForExistence(timeout: 10))
+    }
+
+    @MainActor private func saveEditorAndClose(_ app: XCUIApplication) {
+        app.buttons["roadmap.editor.save"].tap()
+        let close = app.buttons["Close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+    }
+
+    @MainActor func testAMonthlyLineIsRepeatedChangedFromOneMonthOnAndDeleted() {
+        let app = launch()
+        openRoadmap(app)
+        app.buttons["roadmap.todo.add"].tap()
+        type(app, "roadmap.editor.title", "Sample dues")
+        type(app, "roadmap.editor.amount", "1500")
+        toggle(app, "roadmap.editor.repeats")
+        let save = app.buttons["roadmap.editor.save"]
+        XCTAssertFalse(save.isEnabled, "How many months is not said yet")
+        type(app, "roadmap.editor.months", "3")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+
+        open(app, "roadmap.options.allData")
+        let dues = rows(app, containing: "Sample dues")
+        assertCount(dues, 3)
+        XCTAssertEqual(rows(app, containing: "1,500").count, 3)
+
+        // From the second month on: the first keeps the old figure.
+        edit(app, dues.element(boundBy: 1))
+        type(app, "roadmap.editor.amount", "1750")
+        tap(app, app.buttons["This and later ones"])
+        saveEditorAndClose(app)
+        assertCount(rows(app, containing: "1,750"), 2)
+        XCTAssertEqual(rows(app, containing: "1,500").count, 1)
+
+        // Note, time and the alert are saved on one line, and the alert can be turned off again.
+        edit(app, dues.element(boundBy: 0))
+        type(app, "roadmap.editor.note", "Sample note")
+        toggle(app, "roadmap.editor.time.on")
+        toggle(app, "roadmap.editor.remind")
+        saveEditorAndClose(app)
+        edit(app, dues.element(boundBy: 0))
+        XCTAssertTrue(app.reveal(app.switches["roadmap.editor.remind"].firstMatch))
+        XCTAssertEqual(app.switches["roadmap.editor.remind"].firstMatch.value as? String, "1")
+        XCTAssertEqual(element(app, "roadmap.editor.note").value as? String, "Sample note")
+        XCTAssertEqual(app.switches["roadmap.editor.time.on"].firstMatch.value as? String, "1")
+        toggle(app, "roadmap.editor.remind")
+        saveEditorAndClose(app)
+        edit(app, dues.element(boundBy: 0))
+        XCTAssertTrue(app.reveal(app.switches["roadmap.editor.remind"].firstMatch))
+        XCTAssertEqual(app.switches["roadmap.editor.remind"].firstMatch.value as? String, "0")
+
+        // Deleted from the editor: asked first, then gone along with its page.
+        open(app, "roadmap.editor.delete")
+        let confirm = app.buttons["roadmap.editor.confirmDelete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        assertCount(dues, 2)
+
+        // And from the row's own choices.
+        tap(app, dues.element(boundBy: 0))
+        app.buttons["Delete"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["Delete"].tap()
+        assertCount(dues, 1)
+    }
+
+    @MainActor func testAnAssumptionIsAddedConfirmedAndDeleted() {
+        let app = launch()
+        openRoadmap(app)
+        open(app, "roadmap.assumption.add")
+        let save = app.buttons["roadmap.assumption.editor.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled, "No text yet")
+        type(app, "roadmap.assumption.editor.text", "Sample assumption text")
+        save.tap()
+
+        let added = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                                     "roadmap.assumption.own-assumption-", "Sample assumption")).firstMatch
+        XCTAssertTrue(app.reveal(added))
+        XCTAssertTrue(added.label.contains("To confirm"), added.label)
+        tap(app, added)
+        let editButton = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier ENDSWITH %@",
+                                                          "roadmap.assumption.own-assumption-", ".edit")).firstMatch
+        tap(app, editButton)
+        open(app, "roadmap.assumption.editor.status")
+        app.buttons["Confirmed"].tap()
+        save.tap()
+        XCTAssertTrue(app.reveal(added))
+        XCTAssertTrue(added.label.contains("Confirmed"), added.label)
+
+        tap(app, editButton)
+        open(app, "roadmap.assumption.editor.delete")
+        let confirm = app.buttons["roadmap.assumption.editor.confirmDelete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(added.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor func testAPlannedPrepaymentIsDeletedAfterAsking() {
+        let app = launch()
+        open(app, "finance.repayment")
+        XCTAssertTrue(app.navigationBars["Home loan"].waitForExistence(timeout: 10))
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT identifier ENDSWITH %@",
+                                                     "loan.todo.demo-prepay", ".done")).firstMatch
+        XCTAssertTrue(app.reveal(first, attempts: 16), "The demo plans prepayments")
+        let row = app.buttons[first.identifier]
+        tap(app, row)
+        app.buttons["Delete"].tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Cancel keeps it")
+        tap(app, row)
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        alert.buttons["Delete"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor func testAHoldingsNameInvestedStatusAndNoteAreChanged() {
+        let app = launch()
+        open(app, "finance.holdings")
+        open(app, "investments.holding.demo-hold-fund")
+        type(app, "investments.edit.name", "Sample renamed fund")
+        type(app, "investments.edit.invested", "")
+        open(app, "investments.edit.status")
+        app.buttons["Document verified"].tap()
+        type(app, "investments.edit.note", "Sample checked")
+        app.buttons["investments.edit.save"].tap()
+
+        let holding = element(app, "investments.holding.demo-hold-fund")
+        XCTAssertTrue(app.reveal(holding))
+        XCTAssertTrue(holding.label.contains("Sample renamed fund"), holding.label)
+        tap(app, holding)
+        XCTAssertTrue(element(app, "investments.edit.name").waitForExistence(timeout: 10))
+        let invested = element(app, "investments.edit.invested")
+        XCTAssertTrue(app.reveal(invested))
+        XCTAssertEqual(invested.value as? String, invested.placeholderValue, "Left empty it stays unknown, not zero")
+        XCTAssertTrue(app.reveal(element(app, "investments.edit.note")))
+        XCTAssertEqual(element(app, "investments.edit.note").value as? String, "Sample checked")
+    }
+
+    @MainActor func testAJobIsTypedCorrectedAndDeleted() {
+        let app = launch()
+        open(app, "finance.jobSwitch.row")
+        open(app, "finance.jobSwitch.add")
+        let save = app.buttons["finance.jobSwitch.add.save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertFalse(save.isEnabled)
+        type(app, "finance.jobSwitch.add.company", "Sample Typed Works")
+        type(app, "finance.jobSwitch.add.role", "Sample Engineer")
+        type(app, "finance.jobSwitch.add.posting", "https://example.com/typed/1")
+        XCTAssertTrue(save.isEnabled)
+        save.tap()
+
+        let added = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sample Typed Works")).firstMatch
+        tap(app, added)
+        type(app, "finance.jobSwitch.detail.company", "Sample Corrected Works")
+        type(app, "finance.jobSwitch.detail.pay", "Sample pay")
+        app.buttons["finance.jobSwitch.detail.save"].tap()
+        let corrected = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sample Corrected Works")).firstMatch
+        XCTAssertTrue(app.reveal(corrected))
+        XCTAssertTrue(corrected.label.contains("Sample pay"), corrected.label)
+
+        tap(app, corrected)
+        open(app, "finance.jobSwitch.detail.delete")
+        let confirm = app.buttons["finance.jobSwitch.detail.confirmDelete"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(corrected.waitForNonExistence(timeout: 10))
+    }
+
+    @MainActor func testAPaymentOfHeldMoneyIsCorrected() {
+        let app = launch()
+        open(app, "finance.card.held")
+        open(app, "held.payment.open")
+        type(app, "held.payment.amount", "50000")
+        app.buttons["held.payment.save"].tap()
+        let paid = element(app, "held.split.paid")
+        XCTAssertTrue(paid.waitForExistence(timeout: 10))
+
+        open(app, "held.payment.open")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "held.payment.row.")).firstMatch
+        tap(app, row)
+        type(app, "held.payment.edit.amount", "40000")
+        app.buttons["held.payment.edit.save"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.label.contains("40,000"), row.label)
+        app.buttons["held.payment.cancel"].tap()
+        XCTAssertTrue(app.reveal(paid))
+        XCTAssertTrue(paid.label.contains("40,000"), paid.label)
+    }
+}
