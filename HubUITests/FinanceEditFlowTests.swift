@@ -375,6 +375,10 @@ final class FinanceEditFlowTests: XCTestCase {
         // A job: the search set up, then one typed in.
         open(app, "finance.jobSwitch.row")
         open(app, "finance.jobSwitch.setUp")
+        // Setting up opens the search's own sheet; nothing is needed from it here.
+        let cancel = app.navigationBars.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        cancel.tap()
         open(app, "finance.jobSwitch.add")
         type(app, "finance.jobSwitch.add.company", "Sample Works")
         type(app, "finance.jobSwitch.add.role", "Sample Engineer")
