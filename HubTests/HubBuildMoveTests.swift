@@ -105,6 +105,19 @@ import HubCore
         try assertArrived(in: new, "export")
     }
 
+    /// A personal build holds in memory what it filled in from its bundle, and a backup copies files.
+    func testAPersonalBuildWritesWhatItHoldsBeforeABackup() throws {
+        let data = try temporaryDirectory()
+        try oldPhone(data)
+        let store = PlanStore(directory: data, policy: .personal)
+        let file = data.appendingPathComponent("plan.json")
+        var older = try PlanData.read(Data(contentsOf: file)).plan
+        older.moveIn = nil
+        try JSONEncoder().encode(older).write(to: file)
+        store.saveBeforeBackup()
+        XCTAssertNotNil(try PlanData.read(Data(contentsOf: file)).plan.moveIn)
+    }
+
     /// The published build carries no update groups; a restored plan must come through its launch as it was.
     func testAPlanFromAnotherBuildIsNeitherPatchedNorRewritten() throws {
         let data = try temporaryDirectory()
