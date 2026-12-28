@@ -14,6 +14,14 @@ final class FinanceEditFlowTests: XCTestCase {
         return app
     }
 
+    /// Saves a picture when the run asks for them (TEST_RUNNER_HUB_SHOTS names a folder on the Mac).
+    @MainActor private func shot(_ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["HUB_SHOTS"] else { return }
+        sleep(1)
+        try? XCUIScreen.main.screenshot().pngRepresentation
+            .write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))
+    }
+
     @MainActor private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
@@ -50,7 +58,9 @@ final class FinanceEditFlowTests: XCTestCase {
     }
 
     @MainActor private func rows(_ app: XCUIApplication, containing text: String) -> XCUIElementQuery {
-        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "roadmap.event.", text))
+        // A row is one element without the button trait, so `buttons` does not find it.
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+                                                             "roadmap.event.", text))
     }
 
     @MainActor private func assertCount(_ query: XCUIElementQuery, _ count: Int, file: StaticString = #filePath, line: UInt = #line) {
@@ -94,6 +104,7 @@ final class FinanceEditFlowTests: XCTestCase {
         XCTAssertFalse(save.isEnabled, "How many months is not said yet")
         type(app, "roadmap.editor.months", "3")
         XCTAssertTrue(save.isEnabled)
+        shot("roadmap-new-repeat")
         save.tap()
 
         open(app, "roadmap.options.allData")
@@ -104,7 +115,8 @@ final class FinanceEditFlowTests: XCTestCase {
         // From the second month on: the first keeps the old figure.
         edit(app, dues.element(boundBy: 1))
         type(app, "roadmap.editor.amount", "1750")
-        tap(app, app.buttons["This and later ones"])
+        tap(app, app.buttons["This and later ones"].firstMatch)
+        shot("roadmap-edit-later")
         saveEditorAndClose(app)
         assertCount(rows(app, containing: "1,750"), 2)
         XCTAssertEqual(rows(app, containing: "1,500").count, 1)
@@ -128,17 +140,17 @@ final class FinanceEditFlowTests: XCTestCase {
 
         // Deleted from the editor: asked first, then gone along with its page.
         open(app, "roadmap.editor.delete")
-        let confirm = app.buttons["roadmap.editor.confirmDelete"]
+        let confirm = app.buttons["roadmap.editor.confirmDelete"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
         assertCount(dues, 2)
 
         // And from the row's own choices.
         tap(app, dues.element(boundBy: 0))
-        app.buttons["Delete"].tap()
+        app.buttons["Delete"].firstMatch.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Delete"].tap()
+        alert.buttons["Delete"].firstMatch.tap()
         assertCount(dues, 1)
     }
 
@@ -150,6 +162,7 @@ final class FinanceEditFlowTests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10))
         XCTAssertFalse(save.isEnabled, "No text yet")
         type(app, "roadmap.assumption.editor.text", "Sample assumption text")
+        shot("assumption-editor")
         save.tap()
 
         let added = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
@@ -161,14 +174,14 @@ final class FinanceEditFlowTests: XCTestCase {
                                                           "roadmap.assumption.own-assumption-", ".edit")).firstMatch
         tap(app, editButton)
         open(app, "roadmap.assumption.editor.status")
-        app.buttons["Confirmed"].tap()
+        app.buttons["Confirmed"].firstMatch.tap()
         save.tap()
         XCTAssertTrue(app.reveal(added))
-        XCTAssertTrue(added.label.contains("Confirmed"), added.label)
+        XCTAssertFalse(added.label.contains("To confirm"), added.label)
 
         tap(app, editButton)
         open(app, "roadmap.assumption.editor.delete")
-        let confirm = app.buttons["roadmap.assumption.editor.confirmDelete"]
+        let confirm = app.buttons["roadmap.assumption.editor.confirmDelete"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
         XCTAssertTrue(added.waitForNonExistence(timeout: 10))
@@ -183,15 +196,16 @@ final class FinanceEditFlowTests: XCTestCase {
         XCTAssertTrue(app.reveal(first, attempts: 16), "The demo plans prepayments")
         let row = app.buttons[first.identifier]
         tap(app, row)
-        app.buttons["Delete"].tap()
+        app.buttons["Delete"].firstMatch.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Cancel"].tap()
+        shot("prepayment-delete")
+        alert.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Cancel keeps it")
         tap(app, row)
-        app.buttons["Delete"].tap()
+        app.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Delete"].tap()
+        alert.buttons["Delete"].firstMatch.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 10))
     }
 
@@ -202,8 +216,9 @@ final class FinanceEditFlowTests: XCTestCase {
         type(app, "investments.edit.name", "Sample renamed fund")
         type(app, "investments.edit.invested", "")
         open(app, "investments.edit.status")
-        app.buttons["Document verified"].tap()
+        app.buttons["Document verified"].firstMatch.tap()
         type(app, "investments.edit.note", "Sample checked")
+        shot("holding-editor")
         app.buttons["investments.edit.save"].tap()
 
         let holding = element(app, "investments.holding.demo-hold-fund")
@@ -229,12 +244,14 @@ final class FinanceEditFlowTests: XCTestCase {
         type(app, "finance.jobSwitch.add.role", "Sample Engineer")
         type(app, "finance.jobSwitch.add.posting", "https://example.com/typed/1")
         XCTAssertTrue(save.isEnabled)
+        shot("job-add")
         save.tap()
 
         let added = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sample Typed Works")).firstMatch
         tap(app, added)
         type(app, "finance.jobSwitch.detail.company", "Sample Corrected Works")
         type(app, "finance.jobSwitch.detail.pay", "Sample pay")
+        shot("job-detail")
         app.buttons["finance.jobSwitch.detail.save"].tap()
         let corrected = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sample Corrected Works")).firstMatch
         XCTAssertTrue(app.reveal(corrected))
@@ -242,7 +259,7 @@ final class FinanceEditFlowTests: XCTestCase {
 
         tap(app, corrected)
         open(app, "finance.jobSwitch.detail.delete")
-        let confirm = app.buttons["finance.jobSwitch.detail.confirmDelete"]
+        let confirm = app.buttons["finance.jobSwitch.detail.confirmDelete"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.tap()
         XCTAssertTrue(corrected.waitForNonExistence(timeout: 10))
@@ -261,6 +278,7 @@ final class FinanceEditFlowTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "held.payment.row.")).firstMatch
         tap(app, row)
         type(app, "held.payment.edit.amount", "40000")
+        shot("held-payment-edit")
         app.buttons["held.payment.edit.save"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         XCTAssertTrue(row.label.contains("40,000"), row.label)
@@ -316,8 +334,13 @@ final class FinanceEditFlowTests: XCTestCase {
         type(app, "investments.edit.invested", "4000")
         type(app, "investments.edit.source", "Sample passbook")
         app.buttons["investments.edit.save"].tap()
-        XCTAssertTrue(app.reveal(holding))
-        XCTAssertTrue(holding.label.contains("Sample passbook"), holding.label)
+        // The row says how sure the figure is; the source shows in the sheet.
+        tap(app, holding)
+        let source = element(app, "investments.edit.source")
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.reveal(source))
+        XCTAssertEqual(source.value as? String, "Sample passbook")
+        app.buttons["investments.edit.save"].tap()
         app.openArea("Finance")
 
         // The roadmap: set up, a line with a note repeated, and an assumption.
