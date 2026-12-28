@@ -117,7 +117,7 @@ struct HealthSprintMovedView: View {
                         Text(item.title)
                         Spacer()
                         Text(item.action).font(.caption.weight(.semibold))
-                            .foregroundStyle(["Conflict", "Remove", "Remove future"].contains(item.action)
+                            .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action)
                                              ? HubTheme.cautionText : HubTheme.secondaryText)
                     }
                     Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)

@@ -473,7 +473,9 @@ final class HubScheduleService {
             // finished reminder does. Without this a moved sprint left its passed checkpoints in conflict.
             let passed = linkedItems.first.map { $0.startDate < now && $0.url == url && !$0.hasRecurrenceRules } ?? false
             let byID = passed ? nil : linkedItems.first
-            if let byID, let markedItem = marked.first, byID.calendarItemIdentifier != markedItem.calendarItemIdentifier {
+            // Against the linked block even when it is past: a future one under the same checkpoint that
+            // this plan did not link may be another device's, and must not be taken over.
+            if let saved = linkedItems.first, let markedItem = marked.first, saved.calendarItemIdentifier != markedItem.calendarItemIdentifier {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Saved identifier and Hub marker identify different events. Both were retained.")); continue
             }
             if let byID, byID.calendar.calendarIdentifier != calendar.calendarIdentifier {
@@ -496,9 +498,17 @@ final class HubScheduleService {
         let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
         var leftovers: [EKEvent] = []
         for event in existing where !event.hasRecurrenceRules {
-            // A linked block is never a leftover by its link, only by its date once the checkpoint is recorded.
-            let unlinked = !linkedEvents.contains(event.eventIdentifier ?? "")
-            guard let why = staleBlock(event, in: workspace) ?? (unlinked ? HealthCalendarPlanner.leftover(event.url, in: workspace)?.reason : nil),
+            let id = event.eventIdentifier ?? ""
+            let stranded = HealthCalendarPlanner.stranded(event.url, eventID: id, eventDay: HealthEngine.dateString(event.startDate),
+                                                          today: HealthEngine.dateString(now), in: workspace)
+            // A linked block is never a leftover by its link, only by the date its checkpoint now has.
+            let left = linkedEvents.contains(id) ? nil : HealthCalendarPlanner.leftover(event.url, in: workspace)?.reason
+            if let stranded, stranded.action == "Check" {
+                rows.append(row("event-check-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", stranded.action,
+                                stranded.reason, revision: stamp(event)))
+                continue
+            }
+            guard let why = stranded?.reason ?? left,
                   !leftovers.contains(where: { $0.calendarItemIdentifier == event.calendarItemIdentifier }) else { continue }
             leftovers.append(event)
             rows.append(row("event-remove-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", "Remove future",
@@ -508,16 +518,6 @@ final class HubScheduleService {
         let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
         preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removals: removals, milestones: milestoneOperations, leftovers: leftovers)
         return preview
-    }
-
-    /// A recorded checkpoint gets no new block, so one of Hub's left on another date (a restart taken
-    /// back) would stay there. Only day-based checkpoints: a fixed date never moves with the sprint.
-    private func staleBlock(_ event: EKEvent, in workspace: HealthWorkspace) -> String? {
-        guard let milestone = workspace.milestones.first(where: { $0.completed && $0.dayOffset != nil && ($0.fixedDate?.isEmpty ?? true)
-                  && marker("milestone", $0.id) == event.url }),
-              let day = HealthEngine.scheduledDate(for: milestone, in: workspace),
-              day != HealthEngine.dateString(event.startDate) else { return nil }
-        return "Its checkpoint is recorded, and this block is on another date."
     }
 
     /// The days a repeating event falls on, for adoption: [] for daily, the listed days for weekly

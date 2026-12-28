@@ -84,6 +84,16 @@ final class HealthChangeTests: XCTestCase {
         XCTAssertFalse(undone.milestones[1].completed)
     }
 
+    func testUndoKeepsANewCalendarLinkAndRestoresAClearedOne() throws {
+        let before = sprint()
+        var after = try HealthEngine.restart(before, startDate: "2030-03-01")
+        let undo = HealthRestartUndo(before: before, after: after)
+        after.milestones[0].calendarEventID = "made-for-the-new-cycle"
+        XCTAssertEqual(try undo.undone(after).milestones[0].calendarEventID, "made-for-the-new-cycle", "or Hub loses its own block")
+        after.milestones[0].calendarEventID = nil
+        XCTAssertEqual(try undo.undone(after).milestones[0].calendarEventID, "e1")
+    }
+
     func testUndoKeepsWhatWasChangedSinceTheRestart() throws {
         let before = sprint()
         var after = try HealthEngine.restart(before, startDate: "2030-03-01")

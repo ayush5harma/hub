@@ -121,6 +121,23 @@ enum HealthCalendarPlanner {
         guard let cycle, workspace.endedCycleKeys.contains(cycle), workspace.milestones.contains(where: { $0.id == id }) else { return nil }
         return Leftover(checkpointID: id, removed: false)
     }
+    /// A checkpoint's own future block left on a date the checkpoint no longer has.
+    struct Stranded: Equatable {
+        /// "Remove future" deletes on Apply; "Check" is only shown.
+        let action: String
+        let reason: String
+    }
+    /// Only a block this plan has linked: another device's block carries the same link, and only the saved
+    /// id tells them apart (29 Dec 2026). Nil for an upcoming checkpoint, whose block is moved instead.
+    static func stranded(_ url: URL?, eventID: String, eventDay: String, today: String, in workspace: HealthWorkspace) -> Stranded? {
+        guard !eventID.isEmpty, let milestone = workspace.milestones.first(where: { $0.calendarEventID == eventID }),
+              milestone.dayOffset != nil, milestone.fixedDate?.isEmpty ?? true, url == marker("milestone", milestone.id),
+              let day = HealthEngine.scheduledDate(for: milestone, in: workspace), day != eventDay else { return nil }
+        if milestone.completed { return Stranded(action: "Remove future", reason: "Its checkpoint is recorded, and this block is on another date.") }
+        // Perhaps moved by hand to make up a missed checkpoint, so it is not Hub's to delete.
+        guard day < today else { return nil }
+        return Stranded(action: "Check", reason: "Its checkpoint's date has passed and this block is still ahead. Delete it in Calendar if it is not wanted.")
+    }
     static func isRoutineMarker(_ url: URL?) -> Bool {
         url?.scheme == "hub" && url?.host == "health" && url?.pathComponents.dropFirst().first == "routine"
     }
@@ -254,8 +271,8 @@ enum HealthCalendarPlanner {
                 guard let first = items.first, !plan.removals.contains(seriesID) else { continue }
                 guard knownSeries.contains(seriesID) else {
                     if unknownSeries.insert(seriesID).inserted {
-                        row("unknown-\(seriesID)", first.title ?? "Hub routine", "Keep",
-                            "Made for a sprint this plan does not know, perhaps on another device. Delete it in Calendar if it is not wanted.",
+                        row("unknown-\(seriesID)", first.title ?? "Hub routine", "Check",
+                            "Made for a sprint this plan does not know, perhaps on another device, so it stays beside this plan's own. Delete it in Calendar if it is a copy.",
                             revision: stamp(seriesID))
                     }
                     continue

@@ -182,7 +182,9 @@ public struct HealthRestartUndo: Equatable, Sendable {
             // Applying after the restart can link a new reminder beside one finished in Apple's app, ticked
             // here or not. Going back to the old link leaves the new one to be offered for removal.
             if !(old.reminderID ?? "").isEmpty { result.milestones[index].reminderID = old.reminderID }
-            if !(old.calendarEventID ?? "").isEmpty { result.milestones[index].calendarEventID = old.calendarEventID }
+            // A calendar block's link has no cycle, so Hub knows its own only by this saved id: a new one
+            // stays linked, to be moved back or removed, and the old one is a past block or the same one.
+            if (result.milestones[index].calendarEventID ?? "").isEmpty { result.milestones[index].calendarEventID = old.calendarEventID }
         }
         if let cycle = after.cycleID { result.retiredCycleIDs = (result.retiredCycleIDs ?? []) + [cycle] }
         try HealthEngine.validate(result)
