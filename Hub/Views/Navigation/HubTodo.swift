@@ -41,6 +41,13 @@ import HubCore
                 estimated: item.estimated && item.kind != .held, ifNotPaid: item.kind == .cardDue)
     }
 
+    /// What a finished item's page says of it. A skipped line was not done.
+    static func closedTitle(_ item: OverdueItem, store: PlanStore) -> String {
+        let skipped = item.kind == .roadmap
+            && store.financeWorkspace.roadmap?.events.first { $0.id == item.sourceID }?.status == .skipped
+        return skipped ? "Skipped" : "Done"
+    }
+
     static func amount(_ item: OverdueItem) -> String? {
         item.amount.map { (item.kind == .held && item.estimated ? "About " : "") + HubFormat.fullRupees($0) }
     }
@@ -128,6 +135,40 @@ private struct OverdueSelectionSheets: ViewModifier {
     }
 }
 
+/// Which to-do the wide list's right column shows. The first row is picked once, as the page opens,
+/// and nothing picks again: after "I paid it" the column keeps that item, closed. Moving on would
+/// put the next item's button under a second tap (design review, 28 Dec 2026).
+struct HubTodoChoice {
+    private(set) var item: OverdueItem?
+    /// Tapped in the two-column list, so a page that narrows pushes it.
+    private var byHand = false
+
+    mutating func open(first: OverdueItem?) {
+        if item == nil { item = first }
+    }
+
+    mutating func pick(_ picked: OverdueItem, inSplit: Bool) {
+        item = picked
+        byHand = inSplit
+    }
+
+    var pushedWhenNarrowed: OverdueItem? { byHand ? item : nil }
+
+    /// The item with its figures as the list has them now; once the list no longer holds it, as it
+    /// was. A card bill and the advance tax come back under the same id a month or a quarter later,
+    /// and that is another bill: 20 days tells it from an estimated day that moved.
+    func shown(in items: [OverdueItem]) -> (item: OverdueItem, listed: Bool)? {
+        guard let item else { return nil }
+        let recurs = item.kind == .cardDue || item.kind == .tax
+        let present = items.first { other in
+            guard other.id == item.id else { return false }
+            guard recurs, other.date != item.date else { return true }
+            return DayWording.days(from: item.date, to: other.date).map { abs($0) < 20 } ?? false
+        }
+        return (present ?? item, present != nil)
+    }
+}
+
 /// What a to-do row opens: its page, except a card bill, which is read and recorded as paid where the card is.
 private struct HubTodoDestination: View {
     let item: OverdueItem
@@ -166,6 +207,10 @@ struct HubTodoRows: View {
     var showsArea = false
     @Binding var selection: OverdueSelection
     @Binding var done: HubDoneTick?
+    /// The row the list's second column is showing.
+    var selectedID: String? = nil
+    /// What a row does instead of pushing its page.
+    var onOpen: ((OverdueItem) -> Void)? = nil
     /// The row whose tick failed; the alert hangs on that row, which is there on the first tick too.
     @State private var failure: (id: String, message: String)?
 
@@ -186,75 +231,155 @@ struct HubTodoRows: View {
         Binding(get: { failure?.id == id }, set: { if !$0 { failure = nil } })
     }
 
+    private func open(_ item: OverdueItem) {
+        if let onOpen { onOpen(item) } else { selection.todo = item }
+    }
+
     private func row(_ item: OverdueItem) -> some View {
         let tick = HubTodo.tick(item, store: store)
         return HubTodoRow(item.title, due: HubTodo.due(item, today: today), amount: HubTodo.amount(item),
                           area: HubTodo.category(item.kind).area, showsArea: showsArea,
                           leading: .tick(done: false) {
-                              guard let tick else { return selection.todo = item }
+                              guard let tick else { return open(item) }
                               do { done = try tick() } catch { failure = (item.id, error.localizedDescription) }
                           },
                           identifier: "\(identifierPrefix).\(item.id)",
                           tickLabel: tick == nil ? "Open to record: \(item.title)" : nil,
-                          tap: .action { selection.todo = item })
+                          selected: item.id == selectedID,
+                          tap: .action { open(item) })
     }
 }
 
 /// Behind Today's "Show all": everything overdue and what is dated in the next two months, by area.
+/// A page wide enough for two columns sets the list on the left and one item's page on the right
+/// (design review, 28 Dec 2026); anything narrower is the list alone, and a row pushes its page.
 struct HubTodoListView: View {
     @Environment(PlanStore.self) private var store
     @Environment(CardsStore.self) private var cards
     /// One area only; nil for all three.
     let section: HubSection?
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var opened = OverdueSelection()
     @State private var done: HubDoneTick?
-    /// Where the right column starts, in the areas' order, fixed when the page opens: recounted on
-    /// every tick it moved a whole section across the page.
-    @State private var boundary: Int?
+    @State private var choice = HubTodoChoice()
+    @State private var width: CGFloat = 0
+    /// The layout in use. It follows the width only while nothing covers the list: switching under
+    /// a pushed page or a sheet would take that page down with it.
+    @State private var wide = false
+    @State private var away = false
+    @State private var presenting = false
+
+    private typealias AreaItems = (area: HubSection, items: [OverdueItem])
+
+    private var fits: Bool { HubIPad.twoColumns(sizeClass, dynamicTypeSize, width: width) }
 
     var body: some View {
         let today = HealthEngine.dateString(Date())
         let items = HubTodo.items(store: store, cards: cards, today: today, days: LedgerAgenda.days)
-        let areas = [HubSection.home, .finance, .health]
-        let groups = areas
+        let groups: [AreaItems] = [HubSection.home, .finance, .health]
             .filter { section == nil || $0 == section }
             .map { section in (section, items.filter { HubTodo.category($0.kind).area == section.area }) }
-            .filter { !$0.1.isEmpty || done?.area == $0.0.area }
-        // A wide iPad sets the areas in two columns, in the same order.
-        let left = HubPageColumnsLayout.leftCount(groups.map { $0.1.count + 1 })
-        let counted = left < groups.count ? areas.firstIndex(of: groups[left].0) ?? areas.count : areas.count
-        let split = boundary ?? counted
-        let leads = { (group: HubSection) in (areas.firstIndex(of: group) ?? 0) < split }
-        ScrollView {
-            HubPageColumns {
-                if titleInColumn { HubColumnTitle(title) }
-            } primary: {
-                if groups.isEmpty {
-                    ContentUnavailableView("Nothing to do", systemImage: "checkmark.circle",
-                                           description: Text("Nothing is overdue or dated in the next two months."))
-                } else {
-                    ForEach(groups.filter { leads($0.0) }, id: \.0) { group, items in rows(group, items, today: today) }
-                }
-            } secondary: {
-                ForEach(groups.filter { !leads($0.0) }, id: \.0) { group, items in rows(group, items, today: today) }
+            .filter { !$0.items.isEmpty || done?.area == $0.area.area }
+        let first = groups.lazy.flatMap(\.items).first
+        let split = wide && choice.item != nil
+        // One container, so that the two layouts are its children and it does not itself come and
+        // go when they change places.
+        ZStack {
+            if split {
+                columns(groups, items: items, today: today)
+            } else {
+                list(groups, today: today)
             }
-            .columnsOnPadOnly()
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .hubColumnTitle(title, inColumn: titleInColumn)
-        .onAppear { if boundary == nil, !groups.isEmpty { boundary = counted } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: fits) { follow() }
+        .onChange(of: presenting) { follow() }
+        .onChange(of: first?.id) { choice.open(first: first) }
+        .onChange(of: split) { was, now in
+            if was && !now, let item = choice.pushedWhenNarrowed { opened.todo = item }
+        }
+        .onAppear {
+            away = false
+            follow()
+            choice.open(first: first)
+        }
+        .onDisappear { away = true }
         .overdueSelection($opened)
+    }
+
+    private func follow() {
+        if !away && !presenting { wide = fits }
     }
 
     private var title: String { section.map { "\($0.area.title) to do" } ?? "To do" }
     private var titleInColumn: Bool { HubIPad.isWide(sizeClass) }
 
-    private func rows(_ group: HubSection, _ items: [OverdueItem], today: String) -> some View {
-        HubPageSection(group.area.title) {
-            HubRowGroup {
-                HubTodoRows(items: items, today: today, identifierPrefix: "todoList", selection: $opened,
-                            done: done?.area == group.area ? $done : ticking)
+    private func list(_ groups: [AreaItems], today: String) -> some View {
+        ScrollView {
+            HubPageColumns {
+                if titleInColumn { HubColumnTitle(title) }
+            } primary: {
+                if groups.isEmpty {
+                    empty
+                } else {
+                    areas(groups, today: today, split: false)
+                }
+            } secondary: {}
+            .columnsOnPadOnly()
+        }
+        .hubColumnTitle(title, inColumn: titleInColumn)
+    }
+
+    /// The list, then the chosen item, each scrolling on its own; VoiceOver reads them in that order.
+    private func columns(_ groups: [AreaItems], items: [OverdueItem], today: String) -> some View {
+        let half = HubPageColumnsLayout.columnGap / 2
+        return HStack(alignment: .top, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: HubTheme.Space.cardGap) {
+                    HubColumnTitle(title)
+                    if groups.isEmpty { empty } else { areas(groups, today: today, split: true) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, HubTheme.Space.margin)
+                .padding(.trailing, half)
+                .padding(.bottom, HubTheme.Space.section)
+            }
+            .hubColumnTitle(title, inColumn: true)
+            .accessibilityElement(children: .contain)
+            .accessibilitySortPriority(2)
+            .accessibilityIdentifier("todoList.column")
+            if let shown = choice.shown(in: items) {
+                HubTodoDetail(item: shown.item, inColumn: true, listed: shown.listed, presenting: $presenting)
+                    // Without it the day typed for one payment carried over to the next item.
+                    .id(shown.item.id)
+                    .accessibilityElement(children: .contain)
+                    .accessibilitySortPriority(1)
+                    .accessibilityIdentifier("todoList.detail")
+            }
+        }
+        .frame(maxWidth: HubPageColumnsLayout.maximumWidth + 2 * HubTheme.Space.margin)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var empty: some View {
+        ContentUnavailableView("Nothing to do", systemImage: "checkmark.circle",
+                               description: Text("Nothing is overdue or dated in the next two months."))
+    }
+
+    private func areas(_ groups: [AreaItems], today: String, split: Bool) -> some View {
+        ForEach(groups, id: \.area) { group in
+            HubPageSection(group.area.area.title) {
+                HubRowGroup {
+                    HubTodoRows(items: group.items, today: today, identifierPrefix: "todoList", selection: $opened,
+                                done: done?.area == group.area.area ? $done : ticking,
+                                selectedID: split ? choice.item?.id : nil,
+                                onOpen: { item in
+                                    choice.pick(item, inSplit: split)
+                                    if !split { opened.todo = item }
+                                })
+                }
             }
         }
     }

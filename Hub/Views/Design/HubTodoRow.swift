@@ -23,6 +23,7 @@ struct HubTodoRow: View {
     private let identifier: String
     private let tickIdentifier: String
     private let tickLabel: String?
+    private let selected: Bool
     private let tap: HubTap
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -34,10 +35,11 @@ struct HubTodoRow: View {
     ///   - tickIdentifier: the tick's own; `identifier` with ".tick" when nil.
     ///   - tickLabel: what VoiceOver says of a circle that opens the item instead of ticking it (a
     ///     date or a payment has to be recorded there).
+    ///   - selected: the list's second column is showing this row.
     ///   - tap: what the words open.
     init(_ title: String, due: DueLine, amount: String? = nil, notes: [String] = [], area: HubTheme.Area, showsArea: Bool = false,
          leading: Leading, hint: String = "Opens the item", identifier: String, tickIdentifier: String? = nil,
-         tickLabel: String? = nil, tap: HubTap) {
+         tickLabel: String? = nil, selected: Bool = false, tap: HubTap) {
         self.title = title
         self.due = due
         self.amount = amount
@@ -49,6 +51,7 @@ struct HubTodoRow: View {
         self.identifier = identifier
         self.tickIdentifier = tickIdentifier ?? identifier + ".tick"
         self.tickLabel = tickLabel
+        self.selected = selected
         self.tap = tap
     }
 
@@ -67,11 +70,14 @@ struct HubTodoRow: View {
                 .buttonStyle(HubCardPressStyle())
                 .accessibilityLabel(Text(spoken))
                 .accessibilityHint(hint)
+                .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier(identifier)
         }
         .padding(.leading, Self.leadingPadding)
         .padding(.trailing, HubTheme.Space.cardPadding)
         .padding(.vertical, 2)
+        // The page's own fill: every text shade here is measured to read on it.
+        .background(selected ? Color(uiColor: .systemGroupedBackground) : .clear)
         .containerValue(\.hubDividerInset, Self.textInset)
     }
 

@@ -169,6 +169,17 @@ extension View {
     static func isWide(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
         UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
     }
+
+    /// A page `width` wide on an iPad that has room for two columns: the rule of HubPageColumns, for
+    /// a page that has to know which it got.
+    static func twoColumns(_ sizeClass: UserInterfaceSizeClass?, _ typeSize: DynamicTypeSize, width: CGFloat) -> Bool {
+        twoColumns(pad: UIDevice.current.userInterfaceIdiom == .pad, regular: sizeClass == .regular,
+                   accessibilitySize: typeSize.isAccessibilitySize, width: width)
+    }
+
+    static func twoColumns(pad: Bool, regular: Bool, accessibilitySize: Bool, width: CGFloat) -> Bool {
+        pad && regular && !accessibilitySize && HubPageColumnsLayout.isWide(width)
+    }
 }
 
 extension HubCategoryPage where Secondary == EmptyView {

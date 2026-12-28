@@ -5,6 +5,12 @@ import XCTest
 final class TodayFlowTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    /// A test that turned the device leaves it upright for the next.
+    override func tearDown() {
+        if XCUIDevice.shared.orientation != .portrait { XCUIDevice.shared.orientation = .portrait }
+        super.tearDown()
+    }
+
     @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication.hub()
         app.launchArguments += ["-HubDemoRich", "-HubPlanEphemeral", "today-" + UUID().uuidString.prefix(8),
@@ -58,6 +64,110 @@ final class TodayFlowTests: XCTestCase {
         act.tap()
         XCTAssertTrue(app.staticTexts["today.headline"].waitForExistence(timeout: 10))
         XCTAssertTrue(row.waitForNonExistence(timeout: 10), "the to-do stays after it is done")
+    }
+
+    /// The full list's rows, without their circles.
+    @MainActor private func listRows(_ app: XCUIApplication) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(
+            format: "identifier BEGINSWITH 'todoList.' AND NOT identifier ENDSWITH '.tick' AND NOT identifier ENDSWITH '.undo'"))
+    }
+
+    @MainActor private func openList(_ app: XCUIApplication) {
+        let all = app.buttons["today.seeAll"]
+        XCTAssertTrue(app.reveal(all))
+        app.bringClear(all)
+        all.tap()
+        XCTAssertTrue(listRows(app).firstMatch.waitForExistence(timeout: 10))
+    }
+
+    /// On a wide iPad the button is still on screen after the act, so a second tap has somewhere to
+    /// land; it must not record the next item. On a narrow page the first tap leaves it.
+    @MainActor func testPayingTwiceRecordsOnePayment() {
+        let app = launch()
+        openList(app)
+        let interest = listRows(app).matching(NSPredicate(format: "label BEGINSWITH 'Loan interest'")).firstMatch
+        XCTAssertTrue(app.reveal(interest))
+        let before = listRows(app).count
+        interest.tap()
+        let act = app.buttons["todo.detail.act"]
+        XCTAssertTrue(act.waitForExistence(timeout: 10))
+        XCTAssertEqual(act.label, "I paid it")
+        act.doubleTap()
+        XCTAssertTrue(interest.waitForNonExistence(timeout: 10), "the interest is still listed")
+        XCTAssertEqual(listRows(app).count, before - 1, "one payment, so one row fewer")
+    }
+
+    /// Wide iPad pages only: a page under the two-column width pushes, as the iPhone does.
+    @MainActor private func openSplit(_ app: XCUIApplication, _ orientation: UIDeviceOrientation) throws {
+        try XCTSkipUnless(XCUIApplication.isPad, "the list and its detail sit side by side on iPad only")
+        XCUIDevice.shared.orientation = orientation
+        openList(app)
+        XCTAssertTrue(app.staticTexts["todo.detail.title"].waitForExistence(timeout: 10), "no second column")
+    }
+
+    @MainActor func testTheFirstRowIsSelectedAndStaysAfterItsAct() throws {
+        try XCTSkipUnless(XCUIApplication.isPad)
+        let app = launch()
+        try openSplit(app, .landscapeLeft)
+        let first = listRows(app).firstMatch
+        let title = app.staticTexts["todo.detail.title"]
+        XCTAssertTrue(first.isSelected)
+        XCTAssertTrue(first.label.hasPrefix(title.label), "\(first.label) is not \(title.label)")
+        let name = title.label
+        app.buttons["todo.detail.act"].tap()
+        XCTAssertTrue(app.staticTexts["todo.detail.closed"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["todo.detail.closed"].label, "Done")
+        XCTAssertEqual(title.label, name, "the column moved on by itself")
+        XCTAssertFalse(app.buttons["todo.detail.act"].exists)
+    }
+
+    @MainActor func testASkippedLineSaysSkipped() throws {
+        try XCTSkipUnless(XCUIApplication.isPad)
+        let app = launch()
+        try openSplit(app, .landscapeLeft)
+        let row = app.buttons["todoList.roadmap:e-premium"]
+        XCTAssertTrue(app.reveal(row))
+        row.tap()
+        XCTAssertTrue(row.isSelected)
+        let skip = app.buttons["todo.detail.skip"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 10))
+        skip.tap()
+        let closed = app.staticTexts["todo.detail.closed"]
+        XCTAssertTrue(closed.waitForExistence(timeout: 10))
+        XCTAssertEqual(closed.label, "Skipped")
+    }
+
+    /// Turning an 11-inch iPad upright leaves one column: a chosen item is pushed, one the page
+    /// chose is not, and turning back keeps it. A 13-inch is two columns either way.
+    @MainActor func testTurningTheDeviceKeepsAChosenItem() throws {
+        try XCTSkipUnless(XCUIApplication.isPad)
+        let app = launch()
+        try openSplit(app, .landscapeLeft)
+        let title = app.staticTexts["todo.detail.title"]
+
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        try XCTSkipIf(app.windows.firstMatch.frame.width >= 864 + 16, "this iPad is wide upright too")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10), "a row nobody chose was pushed")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let row = app.buttons["todoList.roadmap:e-premium"]
+        XCTAssertTrue(app.reveal(row))
+        row.tap()
+        XCTAssertEqual(title.label, "Example insurance premium")
+
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.buttons["todoList.roadmap:e-premium"].waitForNonExistence(timeout: 10), "not pushed")
+        XCTAssertEqual(title.label, "Example insurance premium")
+
+        // Turned while the pushed page covers the list: it stays until the person goes back.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        XCTAssertFalse(app.buttons["todoList.roadmap:e-premium"].isHittable, "the list changed under the page")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(row.isSelected)
+        XCTAssertEqual(title.label, "Example insurance premium")
     }
 
     @MainActor func testTickingOnTodayAndUndoing() {
