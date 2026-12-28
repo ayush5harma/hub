@@ -994,6 +994,7 @@
      "title": "Fridge",
      "status": "toResearch",
      "budgetINR": 30000,
+     "priceINR": 29000,
      "chosenOptionID": "example-option",
      "note": "",
      "options": [
@@ -1724,6 +1725,7 @@
   "/moveIn/items/0/title",
   "/moveIn/items/0/status",
   "/moveIn/items/0/budgetINR",
+  "/moveIn/items/0/priceINR",
   "/moveIn/items/0/chosenOptionID",
   "/moveIn/items/0/note",
   "/moveIn/items/0/options",

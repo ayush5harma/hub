@@ -36,6 +36,23 @@ extension PlanStore {
         updateMoveIn { $0.updatingItem(itemID: itemID, name: name, category: category, budgetINR: budgetINR, needs: needs) }
     }
 
+    func setMoveInPriceAndNote(_ itemID: String, priceINR: Double?, note: String?) {
+        updateMoveIn { $0.settingPriceAndNote(itemID: itemID, priceINR: priceINR, note: note) }
+    }
+
+    /// An option the owner typed, added or changed.
+    func saveMoveInOption(_ itemID: String, option: MoveInOption, today: String) {
+        updateMoveIn { $0.savingOption(itemID: itemID, option: option, today: today) }
+    }
+
+    func endMoveInResearch(_ itemID: String) {
+        updateMoveIn { $0.endingResearch(itemID: itemID) }
+    }
+
+    func removeMoveInOption(_ itemID: String, optionID: String) {
+        updateMoveIn { $0.removingOption(itemID: itemID, optionID: optionID) }
+    }
+
     func removeMoveInItem(_ itemID: String) {
         updateMoveIn { $0.removingItem(itemID: itemID) }
     }
@@ -386,7 +403,12 @@ final class MoveInResearchModel {
 
     /// One item's research. False when the queue should stop: the hub is busy.
     private func run(_ itemID: String, store: PlanStore) async -> Bool {
-        guard let item = store.data.moveIn?.item(itemID), item.status.isStillToBuy, Self.canReplaceOptions(item) else { return true }
+        guard let item = store.data.moveIn?.item(itemID), item.status.isStillToBuy else { return true }
+        guard Self.canReplaceOptions(item) else {
+            // Asked again (Retry) after the owner typed an option: left pending, it would wait for ever.
+            if let research = item.research, research.state == .pending { putBack(itemID, research, store: store) }
+            return true
+        }
         current = Current(itemID: itemID, provider: nil)
         let previous = item.research ?? MoveInResearch(state: .pending)
         if let bridge = await dependencies.hub() {
@@ -419,7 +441,7 @@ final class MoveInResearchModel {
             return true
         } catch HubBridgeError.busy {
             // The hub's own queue is full: leave the item as it was for the next sweep.
-            store.setMoveInResearch(itemID, previous)
+            putBack(itemID, previous, store: store)
             return false
         } catch HubBridgeError.stillRunning(let jobId, _) {
             await bridge.discardJob(jobId)
@@ -448,7 +470,7 @@ final class MoveInResearchModel {
             let suggestion = try await dependencies.suggester.suggest(MoveInSuggestionRequest(item: item, plan: plan))
             guard let now = stillAsked(itemID, asked, previous: previous, store: store) else { return true }
             guard Self.canReplaceOptions(now) else {
-                store.setMoveInResearch(itemID, previous)
+                putBack(itemID, previous, store: store)
                 return true
             }
             store.setMoveInOptions(itemID, options: Self.options(suggestion, itemID: itemID),
@@ -474,8 +496,18 @@ final class MoveInResearchModel {
     }
 
     private func fail(_ itemID: String, source: HubAIProvider?, reason: String, previous: MoveInResearch, store: PlanStore) {
-        store.setMoveInResearch(itemID, MoveInResearch(state: .failed, source: source?.rawValue, on: dependencies.today(),
-                                                       note: Self.clippedNote(reason), failures: previous.failures + 1))
+        putBack(itemID, MoveInResearch(state: .failed, source: source?.rawValue, on: dependencies.today(),
+                                       note: Self.clippedNote(reason), failures: previous.failures + 1), store: store)
+    }
+
+    /// Writes where a run left an item. Once the owner has typed an option no run starts over the item's
+    /// options, so a record that still asks for one (waiting, failed, suggested) is dropped instead.
+    private func putBack(_ itemID: String, _ research: MoveInResearch, store: PlanStore) {
+        if research.state != .checked, store.data.moveIn?.item(itemID)?.options.contains(where: { $0.source == nil }) == true {
+            store.endMoveInResearch(itemID)
+        } else {
+            store.setMoveInResearch(itemID, research)
+        }
     }
 
     static func clippedNote(_ text: String) -> String {

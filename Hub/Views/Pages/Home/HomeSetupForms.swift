@@ -183,15 +183,20 @@ struct HomeSetupForm: View {
     }
 }
 
-/// Where the person is now and the days they know, changed as the purchase moves on.
+/// Where the person is now, the days they know and the line that says where things stand, changed as
+/// the purchase moves on.
 struct HomeStepsForm: View {
     @Environment(PlanStore.self) private var store
     let phases: [HomePhase]
+    private let written: String
     @State private var current: String
     @State private var dates: [String: String]
+    @State private var headline: String
 
-    init(phases: [HomePhase]) {
+    init(phases: [HomePhase], headline: String) {
         self.phases = phases
+        written = headline
+        _headline = State(initialValue: headline)
         _current = State(initialValue: phases.first { $0.status != .done }?.id ?? "")
         _dates = State(initialValue: Dictionary(phases.map { ($0.id, $0.date ?? "") }, uniquingKeysWith: { first, _ in first }))
     }
@@ -218,6 +223,9 @@ struct HomeStepsForm: View {
             } footer: {
                 Text("The day a step finished, or the day you expect it to.")
             }
+            HomeSetupField(reason: "One line at the top of Home, for example where the loan stands. Empty removes it.") {
+                HubTextField(title: "Headline", text: $headline, axis: .vertical, identifier: "home.steps.headline")
+            }
         }
     }
 
@@ -227,7 +235,8 @@ struct HomeStepsForm: View {
         let changed = dates.filter { id, date in date != (phases.first { $0.id == id }?.date ?? "") }
         let today = HealthEngine.dateString(Date())
         try store.applyHomeSetup {
-            try $0.updatingHomePhases(current: current == before ? nil : current, dates: changed, today: today)
+            try $0.updatingHomePhases(current: current == before ? nil : current, dates: changed,
+                                      headline: headline == written ? nil : headline, today: today)
         }
     }
 }

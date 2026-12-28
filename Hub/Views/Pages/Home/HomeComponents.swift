@@ -260,9 +260,14 @@ struct HomeTaskDetail: View {
     let taskID: String
 
     var body: some View {
-        @Bindable var editable = store
-        if let index = store.data.tasks.firstIndex(where: { $0.id == taskID }) {
-            JourneyTaskEditor(task: $editable.data.tasks[index])
+        if let task = store.data.tasks.first(where: { $0.id == taskID }) {
+            // By id, not position: the editor can delete its own to-do, and a binding by position
+            // would then read past the end or the next to-do.
+            JourneyTaskEditor(task: Binding(
+                get: { store.data.tasks.first { $0.id == taskID } ?? task },
+                set: { edited in
+                    if let index = store.data.tasks.firstIndex(where: { $0.id == taskID }) { store.data.tasks[index] = edited }
+                }))
         } else {
             ContentUnavailableView("To-do not found", systemImage: "checklist", description: Text("It is no longer in the plan."))
         }

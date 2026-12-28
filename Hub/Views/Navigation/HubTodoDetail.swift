@@ -125,10 +125,13 @@ struct HubTodoDetail: View {
     // MARK: what it is
 
     @ViewBuilder private var words: some View {
-        ForEach(paragraphs, id: \.title) { paragraph in
-            text(paragraph.title, paragraph.body)
+        // A deleted to-do or question has nothing left to say or do.
+        if !deleted {
+            ForEach(paragraphs, id: \.title) { paragraph in
+                text(paragraph.title, paragraph.body)
+            }
+            if !steps.isEmpty { stepList }
         }
-        if !steps.isEmpty { stepList }
     }
 
     @ViewBuilder private var actOrClosed: some View {
@@ -137,15 +140,25 @@ struct HubTodoDetail: View {
 
     /// The date line; in the column a finished item is no longer late, and a skipped one has none.
     private var dueLine: DueLine? {
+        if deleted { return nil }
         guard inColumn, !isOpen else { return HubTodo.due(drawn, today: today) }
         guard HubTodo.closedTitle(item, store: store) != "Skipped" else { return nil }
         return DueLine(day: item.date.isEmpty ? nil : item.date, today: today, done: true)
     }
 
+    /// The record's own words: the row this page was opened from may be from before a rename.
+    private var title: String {
+        switch item.kind {
+        case .task: task?.title ?? item.title
+        case .question: question?.title ?? item.title
+        default: item.title
+        }
+    }
+
     private var summary: some View {
         let area = HubTodo.category(item.kind).area
         return VStack(alignment: .leading, spacing: 6) {
-            Text(item.title)
+            Text(title)
                 .font(.title2.weight(.bold))
                 .accessibilityIdentifier("todo.detail.title")
             if let due = dueLine {
@@ -277,6 +290,16 @@ struct HubTodoDetail: View {
 
     // MARK: the one act
 
+    /// The record was deleted, from its own editor or page, while this one was still up. Without this
+    /// it read as Done.
+    private var deleted: Bool {
+        switch item.kind {
+        case .task: task == nil
+        case .question: question == nil
+        default: false
+        }
+    }
+
     /// False once done here or elsewhere, so the button is not offered twice.
     private var isOpen: Bool {
         switch item.kind {
@@ -377,8 +400,9 @@ struct HubTodoDetail: View {
     private var closed: some View {
         VStack(spacing: HubTheme.Space.inner) {
             // The iPhone keeps the word it has always used (28 Dec 2026).
-            let title = UIDevice.current.userInterfaceIdiom == .pad ? HubTodo.closedTitle(item, store: store) : "Done"
-            Label(title, systemImage: title == "Skipped" ? "minus.circle.fill" : "checkmark.circle.fill")
+            let title = deleted ? "Deleted"
+                : UIDevice.current.userInterfaceIdiom == .pad ? HubTodo.closedTitle(item, store: store) : "Done"
+            Label(title, systemImage: deleted ? "trash.fill" : title == "Skipped" ? "minus.circle.fill" : "checkmark.circle.fill")
                 .font(.headline)
                 // As tall as the button it replaces, so a second tap does not land on the way back.
                 .frame(minHeight: inColumn ? 56 : nil)
@@ -451,8 +475,10 @@ struct HubTodoDetail: View {
         HubRowGroup {
             switch item.kind {
             case .task:
-                HubListRow("Open the full to-do", symbol: "checklist", area: .home, identifier: "todo.detail.open",
-                           tap: .push { HomeTaskDetail(taskID: item.sourceID) })
+                if !deleted {
+                    HubListRow("Edit to-do", symbol: "pencil", area: .home, hint: "Changes its title, details, notes and day, or deletes it",
+                               identifier: "todo.detail.open", tap: .push { HomeTaskDetail(taskID: item.sourceID) })
+                }
                 if let link = task?.link, let url = URL(string: link.url) {
                     web(link.title.isEmpty ? "Open the page" : link.title, url)
                 }

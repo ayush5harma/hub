@@ -1,14 +1,17 @@
 import SwiftUI
+import PhotosUI
 import UniformTypeIdentifiers
 import HubCore
 
-/// Adds, edits or deletes a document, with a PDF copy picked in Files if there is one.
+/// Adds, edits or deletes a document, with a copy of it if there is one: a PDF or picture picked in
+/// Files, or a photo from Photos.
 struct HomeDocumentForm: View {
     @Environment(PlanStore.self) private var store
     private let isNew: Bool
     @State private var document: HomeDocument
     @State private var picked: PickedPDF?
     @State private var picking = false
+    @State private var photo: PhotosPickerItem?
     @State private var reading = false
     @State private var refusal: String?
 
@@ -60,18 +63,58 @@ struct HomeDocumentForm: View {
                 Label(name, systemImage: "doc.richtext.fill")
                     .accessibilityIdentifier("home.document.form.file")
             }
-            Button(picked == nil && document.bundledFile == nil ? "Attach a PDF" : "Attach a different PDF") { attach() }
+            Button(picked == nil && document.bundledFile == nil ? "Attach a file" : "Attach a different file") { attach() }
                 .disabled(reading)
                 .accessibilityIdentifier("home.document.form.attach")
-                .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf]) { result in
+                .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image]) { result in
                     switch result {
                     case .success(let url): read(url)
                     case .failure(let error): refusal = error.localizedDescription
                     }
                 }
+            photoButton
         } footer: {
-            Text(refusal ?? (reading ? "Reading the file" : "Hub keeps its own copy, so it opens here and is in your backup."))
+            Text(refusal ?? (reading ? "Reading the file"
+                             : "A PDF or a picture of the paper. Hub keeps its own copy, so it opens here and is in your backup."))
         }
+    }
+
+    @ViewBuilder private var photoButton: some View {
+        #if DEBUG
+        // A UI test cannot drive the photo picker either.
+        if let encoded = ProcessInfo.processInfo.environment["HubTestPickedImageBase64"], let bytes = Data(base64Encoded: encoded) {
+            Button("Choose a photo") { take(Result { try PickedPDF(photo: bytes, named: "") }, names: false) }
+                .accessibilityIdentifier("home.document.form.photo")
+        } else {
+            libraryButton
+        }
+        #else
+        libraryButton
+        #endif
+    }
+
+    /// The system picker hands over only what is chosen, so Hub asks for no access to Photos.
+    private var libraryButton: some View {
+        PhotosPicker("Choose a photo", selection: $photo, matching: .images)
+            .disabled(reading)
+            .accessibilityIdentifier("home.document.form.photo")
+            .onChange(of: photo) { _, chosen in
+                guard let chosen else { return }
+                refusal = nil
+                reading = true
+                Task {
+                    var loaded: Result<PickedPDF, any Error> = .failure(PickedPDF.Refusal.notPhoto)
+                    if let bytes = try? await chosen.loadTransferable(type: Data.self) {
+                        loaded = await Task.detached(priority: .userInitiated) {
+                            Result { try PickedPDF(photo: bytes, named: "") }
+                        }.value
+                    }
+                    reading = false
+                    // Cleared so the same photo can be picked again after a refusal.
+                    photo = nil
+                    take(loaded, names: false)
+                }
+            }
     }
 
     /// The statuses a person picks from, plus the one an imported document already has.
@@ -105,17 +148,25 @@ struct HomeDocumentForm: View {
         }
     }
 
-    private func take(_ loaded: Result<PickedPDF, any Error>) {
+    /// `names` is false for a photo from the library, whose file name says nothing about the paper.
+    private func take(_ loaded: Result<PickedPDF, any Error>, names: Bool = true) {
         switch loaded {
         case .success(let file):
             picked = file
-            if document.title.isEmpty { document.title = String(file.name.dropLast(file.name.lowercased().hasSuffix(".pdf") ? 4 : 0)) }
+            refusal = nil
+            if names, document.title.isEmpty { document.title = String(file.name.dropLast(file.name.lowercased().hasSuffix(".pdf") ? 4 : 0)) }
         case .failure(let error):
             refusal = error.localizedDescription
         }
     }
 
     private func save() throws {
+        // A photo still coming from iCloud takes seconds; saving then would keep the paper without it.
+        if reading { throw StillReading() }
         try store.saveHomeDocument(document, picked: picked, today: HealthEngine.dateString(Date()))
+    }
+
+    private struct StillReading: LocalizedError {
+        var errorDescription: String? { "The file is still being read. Save again in a moment." }
     }
 }

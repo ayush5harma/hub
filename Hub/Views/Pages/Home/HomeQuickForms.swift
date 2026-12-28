@@ -51,18 +51,72 @@ struct HomeTodoForm: View {
     }
 }
 
-/// "Start a shopping list": the month of the move, which the list's prices are asked for.
-struct HomeShoppingStartForm: View {
+/// Adds an open question, or changes or deletes one. Whether it is answered is the circle on the page.
+struct HomeQuestionForm: View {
     @Environment(PlanStore.self) private var store
-    @State private var month = ""
-    @State private var city = ""
+    private let isNew: Bool
+    @State private var question: HomeQuestion
+
+    init(question: HomeQuestion?) {
+        isNew = question == nil
+        _question = State(initialValue: question ?? HomeQuestion(id: PlanStore.newHomeID("question"), title: ""))
+    }
 
     var body: some View {
-        HomeSetupSheet(title: "Shopping List", id: "movein.start.form", save: save) {
+        HomeSetupSheet(title: isNew ? "Add Question" : "Edit Question", id: "home.question.form", save: save) {
+            HomeSetupField(reason: "What is still to settle, with a person or a paper.") {
+                HubTextField(title: "Question", text: $question.title, axis: .vertical, identifier: "home.question.form.title")
+            }
+            HomeSetupField(reason: "Anything you will want beside it.") {
+                HubTextField(title: "Details", text: $question.detail, axis: .vertical, identifier: "home.question.form.detail")
+            }
+            HomeSetupField(reason: "Optional. Hub lists it as due, and overdue after that day.") {
+                HubDateField("Due", iso: $question.dueDate, identifier: "home.question.form.due", clearable: true)
+            }
+            if !isNew {
+                HomeSetupRemoveSection(title: "Delete question", message: "It leaves the plan and every list, and cannot be brought back.",
+                                       identifier: "home.question.form.delete") {
+                    try store.applyHomeSetup { try $0.removingQuestion(id: question.id, today: HealthEngine.dateString(Date())) }
+                }
+            }
+        }
+    }
+
+    private func save() throws {
+        var edited = question
+        // The tick may have been set on the page behind while the form was open.
+        if let now = store.data.homeStatus?.questions.first(where: { $0.id == question.id }) { edited.resolved = now.resolved }
+        try store.applyHomeSetup { try $0.savingQuestion(edited, today: HealthEngine.dateString(Date())) }
+    }
+}
+
+/// "Start a shopping list", and later the same two answers changed: the month of the move, which the
+/// list's prices are asked for, and the city.
+struct HomeShoppingStartForm: View {
+    @Environment(PlanStore.self) private var store
+    private let existing: MoveInPlan?
+    @State private var month: String
+    @State private var city: String
+
+    init(existing: MoveInPlan? = nil) {
+        self.existing = existing
+        _month = State(initialValue: existing?.month ?? "")
+        _city = State(initialValue: existing?.city ?? "")
+    }
+
+    /// A list whose month has passed still shows it: without its own entry the picker drew blank.
+    private var choices: [String] {
+        let ahead = Self.months(from: Date())
+        guard let set = existing?.month, !set.isEmpty, !ahead.contains(set) else { return ahead }
+        return [set] + ahead
+    }
+
+    var body: some View {
+        HomeSetupSheet(title: existing == nil ? "Shopping List" : "Month and City", id: "movein.start.form", save: save) {
             HomeSetupField(reason: "When you expect to move in. Prices are compared for that month.") {
                 Picker("Move-in month", selection: $month) {
                     Text(HubMetricValue.notSet).tag("")
-                    ForEach(Self.months(from: Date()), id: \.self) { Text(HubFormat.monthYear($0)).tag($0) }
+                    ForEach(choices, id: \.self) { Text(HubFormat.monthYear($0)).tag($0) }
                 }
                 .accessibilityIdentifier("movein.start.form.month")
             }
@@ -81,6 +135,8 @@ struct HomeShoppingStartForm: View {
 
     private func save() throws {
         if month.isEmpty { throw HomeSetupError.badDate("move-in month") }
-        try store.applyHomeSetup { try $0.startingShoppingList(month: month, city: city) }
+        try store.applyHomeSetup {
+            try existing == nil ? $0.startingShoppingList(month: month, city: city) : $0.changingShoppingList(month: month, city: city)
+        }
     }
 }

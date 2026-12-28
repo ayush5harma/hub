@@ -185,6 +185,9 @@ public struct HomeConstructionEntry: Equatable, Sendable {
     public var targetDate = ""
     public var durationNote = ""
     public var signedByAllParties = false
+    /// The latest word from the site and the day it was given; "" for either when there is none.
+    public var lastProgress = ""
+    public var lastProgressDate = ""
 
     public init() {}
 
@@ -195,6 +198,8 @@ public struct HomeConstructionEntry: Equatable, Sendable {
         targetDate = construction.targetDate ?? ""
         durationNote = construction.durationNote
         signedByAllParties = construction.signedByAllParties
+        lastProgress = construction.lastProgress ?? ""
+        lastProgressDate = construction.lastProgressDate ?? ""
     }
 }
 
@@ -262,7 +267,8 @@ public extension PlanData {
 
     /// Moves the person to another step and records the days they know. `current` nil leaves the
     /// steps' marks alone and "" marks them all done; an empty date removes that step's date.
-    func updatingHomePhases(current: String?, dates: [String: String], today: String)
+    /// `headline` nil leaves the line at the top of Home as it is.
+    func updatingHomePhases(current: String?, dates: [String: String], headline: String? = nil, today: String)
         throws(HomeSetupError) -> PlanData {
         guard var status = homeStatus, !status.phases.isEmpty else { throw .noHome }
         guard HealthEngine.date(today) != nil else { throw .badDate("today") }
@@ -280,6 +286,7 @@ public extension PlanData {
             guard let date = dates[status.phases[position].id] else { continue }
             status.phases[position].date = date.isEmpty ? nil : date
         }
+        if let headline { status.headline = headline.trimmed }
         status.asOf = today
         var plan = self
         plan.homeStatus = status
@@ -333,6 +340,10 @@ public extension PlanData {
         guard HealthEngine.date(entry.agreementDate) != nil else { throw .badDate("agreement date") }
         guard entry.targetDate.isEmpty || HealthEngine.date(entry.targetDate) != nil else { throw .badDate("target date") }
         if let amount = entry.contractAmount, !(amount.isFinite && amount >= 0) { throw .badAmount("contract amount") }
+        let progress = entry.lastProgress.trimmedOrNil
+        // A day with no words says nothing, so it goes with them.
+        let progressDate = progress == nil || entry.lastProgressDate.isEmpty ? nil : entry.lastProgressDate
+        if let progressDate, HealthEngine.date(progressDate) == nil { throw .badDate("progress date") }
         var construction = homeStatus?.construction
             ?? HomeConstruction(builder: builder, agreementDate: entry.agreementDate, contractAmount: 0)
         construction.builder = builder
@@ -341,6 +352,8 @@ public extension PlanData {
         construction.targetDate = entry.targetDate.isEmpty ? nil : entry.targetDate
         construction.durationNote = entry.durationNote.trimmed
         construction.signedByAllParties = entry.signedByAllParties
+        construction.lastProgress = progress
+        construction.lastProgressDate = progressDate
         return try editingHome(today: today) { status throws(HomeSetupError) in status.construction = construction }
     }
 
@@ -381,6 +394,59 @@ public extension PlanData {
         return plan
     }
 
+    // MARK: Payments
+
+    /// Adds or replaces a payment without counting it against a construction agreement: one made before
+    /// there is an agreement (a token, the plot) is still a payment.
+    func savingPayment(_ payment: PaymentMilestone, today: String) throws(HomeSetupError) -> PlanData {
+        guard HealthEngine.date(today) != nil else { throw .badDate("today") }
+        guard payment.grossAmount.isFinite, payment.grossAmount > 0 else { throw .badAmount("amount") }
+        var plan = self
+        plan.payments.replaceOrAppend(payment)
+        return plan
+    }
+
+    /// Counts a payment against the construction agreement, or stops counting it: a token paid to the
+    /// builder before the agreement was entered is part of what was paid. Nothing without an agreement.
+    func countingPayment(id: String, againstAgreement counted: Bool, today: String) throws(HomeSetupError) -> PlanData {
+        guard HealthEngine.date(today) != nil else { throw .badDate("today") }
+        guard payments.contains(where: { $0.id == id }) else { throw .notFound }
+        var plan = self
+        guard var ids = plan.homeStatus?.construction?.paymentIDs, ids.contains(id) != counted else { return plan }
+        if counted { ids.append(id) } else { ids.removeAll { $0 == id } }
+        plan.homeStatus?.construction?.paymentIDs = ids
+        return plan
+    }
+
+    /// Takes a payment off the plan and off the agreement's count, so no total still adds it.
+    func removingPayment(id: String, today: String) throws(HomeSetupError) -> PlanData {
+        guard HealthEngine.date(today) != nil else { throw .badDate("today") }
+        guard payments.contains(where: { $0.id == id }) else { throw .notFound }
+        var plan = self
+        plan.payments.removeAll { $0.id == id }
+        plan.homeStatus?.construction?.paymentIDs.removeAll { $0 == id }
+        return plan
+    }
+
+    // MARK: Open questions
+
+    /// Adds a question or replaces the one with its id. Whether it is answered and the draw it asks
+    /// about come with `question`, so changing its words keeps them.
+    func savingQuestion(_ question: HomeQuestion, today: String) throws(HomeSetupError) -> PlanData {
+        var question = question
+        question.title = question.title.trimmed
+        question.detail = question.detail.trimmed
+        question.dueDate = question.dueDate?.trimmedOrNil
+        guard !question.title.isEmpty else { throw .missing("question") }
+        if let due = question.dueDate, HealthEngine.date(due) == nil { throw .badDate("due date") }
+        return try editingHome(today: today) { status throws(HomeSetupError) in status.questions.replaceOrAppend(question) }
+    }
+
+    func removingQuestion(id: String, today: String) throws(HomeSetupError) -> PlanData {
+        guard homeStatus?.questions.contains(where: { $0.id == id }) == true else { throw .notFound }
+        return try editingHome(today: today) { status throws(HomeSetupError) in status.questions.removeAll { $0.id == id } }
+    }
+
     // MARK: Documents
 
     func savingDocument(_ document: HomeDocument, today: String) throws(HomeSetupError) -> PlanData {
@@ -402,6 +468,15 @@ public extension PlanData {
 
     // MARK: To-dos and shopping
 
+    /// Takes a to-do off the plan for good, one the person typed or one the plan came with. "No longer
+    /// applies" is the other way out and keeps the record. A linked reminder is left in Reminders.
+    func removingTask(id: String) throws(HomeSetupError) -> PlanData {
+        guard tasks.contains(where: { $0.id == id }) else { throw .notFound }
+        var plan = self
+        plan.tasks.removeAll { $0.id == id }
+        return plan
+    }
+
     func addingTask(id: String, title: String, detail: String, stage: PurchaseStage, dueDate: String)
         throws(HomeSetupError) -> PlanData {
         let title = title.trimmed
@@ -420,6 +495,17 @@ public extension PlanData {
         guard month.count == 7, HealthEngine.date(month + "-01") != nil else { throw .badDate("month") }
         var plan = self
         plan.moveIn = MoveInPlan(month: month, city: city.trimmed)
+        return plan
+    }
+
+    /// The month and city prices are asked for; the items stay.
+    func changingShoppingList(month: String, city: String) throws(HomeSetupError) -> PlanData {
+        guard var list = moveIn else { throw .notFound }
+        guard month.count == 7, HealthEngine.date(month + "-01") != nil else { throw .badDate("month") }
+        list.month = month
+        list.city = city.trimmed
+        var plan = self
+        plan.moveIn = list
         return plan
     }
 

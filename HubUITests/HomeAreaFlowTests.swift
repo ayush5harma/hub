@@ -172,7 +172,7 @@ final class HomeAreaFlowTests: XCTestCase {
         XCTAssertTrue(app.reveal(full))
         full.tap()
         XCTAssertTrue(app.navigationBars["To-do"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["home.todo.title"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["home.todo.title"].exists)
 
         app.open(URL(string: "hub://today")!)
         XCTAssertTrue(app.reveal(all))
