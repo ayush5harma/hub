@@ -914,6 +914,8 @@ The Health area: a plan of a number of days.
 | `logs` | list of [`HealthLog`](#healthlog) | yes | measurements saved by builds before 3.1 |  |
 | `referenceSections` | list of [`HealthReferenceSection`](#healthreferencesection) | yes |  |  |
 | `archivedCycles` | list of [`HealthCycleArchive`](#healthcyclearchive) | yes | earlier runs, written by the app |  |
+| `removedCheckpointIDs` | list; each is text |  | checkpoints removed by hand, written by the app | `["example-checkpoint"]` |
+| `retiredCycleIDs` | list; each is text |  | cycles taken back with Undo, written by the app | `["example-cycle"]` |
 
 ## HealthHabit
 

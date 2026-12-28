@@ -32,7 +32,7 @@ enum HubPageHelp {
         switch category {
         case .status:
             ["Phases shows each step from purchase to repayment and which one is current. Key dates lists the dates that matter.",
-             "Open questions lists what is still to settle. Tap a question's circle once it is answered; Resolved shows the answered ones."]
+             "Open questions lists what is still to settle. Tap Add to write one, a question to edit or delete it, and its circle once it is answered; Resolved shows the answered ones."]
         case .ownership:
             ["Ownership lists the property facts. Documents lists each paper with its status and where the original is kept.",
              "A document marked In Hub opens here: a PDF to read or a video to play. One marked Not in Hub is only listed, with where its original is kept.",
@@ -48,7 +48,7 @@ enum HubPageHelp {
              "Tap a stage's status to change it as the site moves on. Tap a payment to edit it.",
              "Planned payments are drawn lighter and are not added to Paid."]
         case .todos:
-            ["Open to-dos are listed by due date. Tap the circle to tick one done; tap the row to change its date or add notes.",
+            ["Open to-dos are listed by due date. Tap the circle to tick one done; open one to change its title, day or notes, or to delete it.",
              "Done to-dos are folded away. Tap Show done to-dos to see them again.",
              "A to-do with a website shows it under Website: a button opens the page, and Copy copies its note for the page's search box.",
              "A tick is your own record that something is done, not proof by itself."]
@@ -90,7 +90,7 @@ enum HubPageHelp {
              "Add a payment when you pay some back, or upload a bank statement to keep the record up to date."]
         case .jobSwitch:
             ["Job switch keeps your current pay, the roles you are chasing and where each one stands.",
-             "Add a role, then update it as you apply and interview.",
+             "Add a role by typing it, or paste a listing or search for jobs; then update it as you apply and interview.",
              "Your résumé is at the top: share it, or have your hub update it. Nothing is kept until you say.",
              "Tap the button that sends your résumé to see how well each open job fits, and why."]
         case .today:
@@ -99,10 +99,10 @@ enum HubPageHelp {
              "Clinical items carry a reminder to confirm them with your clinician."]
         case .checkpoints:
             ["Checkpoints lists the sprint's milestones by group. Tick one when it is done.",
-             "Tap Sprint start to restart the sprint on a new day. The new cycle keeps your checkpoint history."]
+             "Tap Sprint start to begin a new cycle or to fix a mistyped date. Earlier cycles keeps what each one had ticked."]
         case .planApps:
             ["Open buttons go to Fitness, Health, your nutrition app and Reminders, when they are installed.",
-             "Plan holds the reference for meals, training and care from your imported plan.",
+             "Plan holds your notes on meals, training and care. Add a note there, or open one and tap Edit to change or delete it.",
              "Reminders & calendars opens Connections, where Hub previews changes before it writes them."]
         }
     }
@@ -190,7 +190,7 @@ enum HubGuide {
     static func topic(_ id: String) -> HubGuideTopic? { topics.first { $0.id == id } }
 
     static let topics: [HubGuideTopic] = gettingAround + askHub + areaTopics(.home) + homeExtras + areaTopics(.finance)
-        + areaTopics(.health) + healthExtras + financeExtras + iphoneApps + privacy
+        + areaTopics(.health) + healthExtras + financeExtras + changes + iphoneApps + privacy
 
     private static func topic(_ id: String, _ chapter: HubGuideChapter, _ title: String, symbol: String,
                               keywords: [String] = [], opens: HubRoute? = nil, _ lines: [String]) -> HubGuideTopic {
@@ -230,6 +230,11 @@ enum HubGuide {
                "There you set the name behind the avatar, open Connections and Hub connection, and back up or restore Hub. This Guide and the tour are under Help.",
                "Back up now saves one file with everything in Hub. Keep it in iCloud Drive: after \(HubDevice.aPhone) reset, choose Restore from a backup.",
                "Updates: Hub asks GitHub once a day whether a newer version is out and says so on Today; switch that off, or check by hand, here."]),
+        topic("your-plan", .gettingAround, "Your plan is a file", symbol: "doc.text",
+              keywords: ["profile", "folder", "export", "plan file", "private", "own data"],
+              ["The published app holds nobody's own data. Yours is in the plan on this \(HubDevice.phone) and, if you keep one, in a profile folder outside the app.",
+               "A profile folder holds your plan, cards, documents, videos and pictures, résumé and hub address. Bring it in under Settings, Backup & restore, Import a profile folder; nothing changes until you tap Import.",
+               "Plan file and reset, on the same page, shares the plan alone as a file and imports one. Hub does not write a profile folder back out; Back up now saves everything."]),
     ]
 
     /// Ask Hub and Siri. The answer badges are read from HubAIProvider, so the Guide names them as
@@ -347,6 +352,39 @@ enum HubGuide {
               ["Refresh rules asks your hub to read each issuer's published terms.",
                "Each proposed change waits for you: tap Approve or Reject. Undo sets a refreshed card back.",
                "Cards with no published source are listed as skipped."]),
+    ]
+
+    /// Every basic change to a plan is made in the app: where each one is.
+    private static let changes: [HubGuideTopic] = [
+        topic("home-change", .home, "Change things yourself", symbol: "pencil",
+              keywords: ["edit", "delete", "add", "remove", "to-do", "phase", "stage", "draw", "document", "furniture", "question", "payment"],
+              opens: .area(.home),
+              ["To add a to-do, open To-dos from All of Home and tap Add to-do. Open a to-do to change its title, details, day or notes, to mark it No longer applies, or to delete it.",
+               "In House status, Change under Phases sets where you are, the dates you know and the headline. Open questions can be added, edited and deleted.",
+               "Construction & payments holds the agreement, its stages and your payments; Loan & draws holds the loan, its draws and each month's interest. Add them there, and open or edit one to change or delete it.",
+               "In Ownership & documents, Add under Documents keeps a paper with a PDF or a photo; Edit deletes it. In Handover, add furniture and repairs, and touch and hold one to delete it.",
+               "In Move-in shopping, add, edit or delete items, give one a price and a note, add an option you found yourself, and change the month and city."]),
+        topic("finance-change", .finance, "Change things yourself", symbol: "pencil",
+              keywords: ["edit", "delete", "add", "remove", "roadmap", "floor", "prepayment", "assumption", "card", "holding", "role", "held"],
+              opens: .area(.finance),
+              ["In Money roadmap, Add something to do adds a line, once or repeated monthly. Open a line to change or delete it; for a monthly one, choose Only this one or This and later ones.",
+               "Update in Money roadmap sets the starting balance and the amount to keep in the bank. Assumptions can be added, edited and deleted.",
+               "In Home loan, add a prepayment or delete a planned one. In Cards & rewards, tap Add a card; open a card and tap Edit to change or remove it.",
+               "In Investments, Update adds a holding; tap one to change its value, name, invested amount or source, or to remove it.",
+               "In Job switch, add a role by hand, edit its company, role, pay or link, or delete it. In Held for others, record a payment, tap it to change it, or swipe to delete it."]),
+        topic("health-start", .health, "Moving the sprint start", symbol: "calendar.badge.clock",
+              keywords: ["sprint start", "restart", "start date", "new cycle", "fix the date", "undo", "reminders", "calendar"],
+              opens: .category(.checkpoints),
+              ["Tap Sprint start under Checkpoints, or the first day's row under Edit sprint.",
+               "Start a new cycle unticks the sprint checkpoints and keeps the old cycle under Earlier cycles. Fix the date is for a day entered wrongly: dates move and ticks stay.",
+               "After saving, Hub compares the reminders and calendar blocks it made with the new dates, and lists those of removed checkpoints for removal. Nothing is written until you tap Apply these changes.",
+               "Undo the new cycle takes a restart back, once, until Hub is closed."]),
+        topic("health-change", .health, "Change things yourself", symbol: "pencil",
+              keywords: ["edit", "delete", "add", "remove", "sprint", "block", "category", "checkpoint", "length", "notes", "plan reference"],
+              opens: .category(.planApps),
+              ["Edit sprint, on the Health page, changes the length and adds, edits and removes blocks and checkpoints. A block has a name, time, length, category, days and notes.",
+               "In Plan & apps, tap Add a note, or open a note and tap Edit to change or delete it.",
+               "A reminder or calendar block already made for a removed checkpoint stays until you apply changes under Reminders & calendars."]),
     ]
 
     private static let iphoneApps: [HubGuideTopic] = [

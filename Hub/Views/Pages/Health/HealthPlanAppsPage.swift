@@ -7,6 +7,7 @@ import HubCore
 struct HealthPlanAppsPage: View {
     @Environment(PlanStore.self) private var store
     @State private var apps: [(link: HealthAppLink, url: URL)] = []
+    @State private var adding = false
 
     var body: some View {
         let workspace = store.healthWorkspace
@@ -26,14 +27,17 @@ struct HealthPlanAppsPage: View {
             HubPageSection("Plan") {
                 HubRowGroup {
                     if workspace.referenceSections.isEmpty {
-                        HealthInfoRow(title: "Plan reference", subtitle: "Meals, training and care notes come with an imported plan.",
+                        HealthInfoRow(title: "Plan reference", subtitle: "Meals, training and care notes, imported or typed here.",
                                       symbol: "text.book.closed", trailing: HubMetricValue.notSet)
                     } else {
                         ForEach(workspace.referenceSections) { section in
                             HubListRow(section.title, symbol: "text.book.closed", area: .health,
-                                       hint: "Opens the imported note", tap: .push { HealthReferenceTextPage(section: section) })
+                                       hint: "Opens the note", identifier: "health.note.\(section.id)",
+                                       tap: .push { HealthReferenceTextPage(sectionID: section.id) })
                         }
                     }
+                    HubListRow("Add a note", subtitle: "A title and the text to keep", symbol: "plus", area: .health,
+                               identifier: "health.note.add", tap: .action { adding = true })
                 }
             }
         } secondary: {
@@ -51,6 +55,7 @@ struct HealthPlanAppsPage: View {
             HealthProvenanceFootnote()
         }
         .onAppear { apps = installedHealthApps() }
+        .sheet(isPresented: $adding) { HealthNoteEditor(section: nil) }
     }
 
     private func source(_ workspace: HealthWorkspace) -> String {
@@ -60,23 +65,100 @@ struct HealthPlanAppsPage: View {
     }
 }
 
-/// One imported reference section, as text.
+/// One reference section, as text, with its editor. It reads the section from the plan by id, so it
+/// shows what was just saved and leaves when the section is deleted.
 struct HealthReferenceTextPage: View {
-    let section: HealthReferenceSection
+    let sectionID: String
+
+    @Environment(PlanStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing = false
 
     var body: some View {
+        let section = store.healthWorkspace.referenceSections.first { $0.id == sectionID }
         ScrollView {
             HubPageColumn {
-                Text(section.body)
-                    .font(.body)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .hubCardSurface()
+                if let section {
+                    Text(section.body.isEmpty ? "No text yet." : section.body)
+                        .font(.body)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hubCardSurface()
+                        .accessibilityIdentifier("health.note.body")
+                }
             }
             .padding(.top, HubTheme.Space.inner)
         }
         .background(Color(uiColor: .systemGroupedBackground))
-        .navigationTitle(section.title)
+        .navigationTitle(section?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit") { editing = true }
+                    .accessibilityIdentifier("health.note.edit")
+            }
+        }
+        .sheet(isPresented: $editing) { if let section { HealthNoteEditor(section: section) } }
+        .onChange(of: section == nil) { _, gone in if gone { dismiss() } }
+    }
+}
+
+/// Adds, changes or deletes one reference section.
+struct HealthNoteEditor: View {
+    @Environment(PlanStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    private let isNew: Bool
+    @State private var draft: HealthReferenceSection
+    @State private var error: String?
+    @State private var confirmingDelete = false
+
+    init(section: HealthReferenceSection?) {
+        isNew = section == nil
+        _draft = State(initialValue: section ?? HealthReferenceSection(title: "", body: ""))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HubTextField(title: "Title", text: $draft.title, identifier: "health.note.title")
+                    HubTextField(title: "Text", text: $draft.body, axis: .vertical, identifier: "health.note.text")
+                }
+                if !isNew {
+                    Section {
+                        Button("Delete this note", role: .destructive) { confirmingDelete = true }
+                            .accessibilityIdentifier("health.note.delete")
+                            .confirmationDialog("Delete \(draft.title)?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                                Button("Delete note", role: .destructive) { save { try $0.removingReferenceSection(id: draft.id) } }
+                            } message: {
+                                Text("Its text goes with it.")
+                            }
+                    }
+                }
+                if let error {
+                    Section { HubCaution(text: error).accessibilityIdentifier("health.note.error") }
+                }
+            }
+            .navigationTitle(isNew ? "Add a note" : "Edit note")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save { try $0.savingReferenceSection(draft) } }
+                        .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("health.note.save")
+                }
+            }
+        }
+        .tint(HubTheme.Area.health.tint)
+    }
+
+    private func save(_ edit: (HealthWorkspace) throws -> HealthWorkspace) {
+        do {
+            store.healthWorkspace = try edit(store.healthWorkspace)
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 }

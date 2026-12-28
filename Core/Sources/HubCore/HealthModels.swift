@@ -12,6 +12,11 @@ public struct HealthWorkspace: Codable, Equatable, Sendable {
     public var logs: [HealthLog]
     public var referenceSections: [HealthReferenceSection]
     public var archivedCycles: [HealthCycleArchive]
+    /// Checkpoints removed by hand, so a reminder or block made for one can still be recognised and
+    /// offered for removal. Nil until one is removed.
+    public var removedCheckpointIDs: [String]?
+    /// Cycles taken back with Undo: their reminders are left over, and nothing else remembers them.
+    public var retiredCycleIDs: [String]?
     public init(cycleID: String? = nil, startDate: String = "", durationDays: Int = 100, sourceTitle: String = "", sourceDate: String = "", sourceNotes: String = "", habits: [HealthHabit] = [], milestones: [HealthMilestone] = [], logs: [HealthLog] = [], referenceSections: [HealthReferenceSection] = [], archivedCycles: [HealthCycleArchive] = []) {
         self.cycleID=cycleID; self.startDate=startDate; self.durationDays=durationDays; self.sourceTitle=sourceTitle; self.sourceDate=sourceDate; self.sourceNotes=sourceNotes; self.habits=habits; self.milestones=milestones; self.logs=logs; self.referenceSections=referenceSections; self.archivedCycles=archivedCycles
     }

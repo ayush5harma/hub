@@ -75,6 +75,15 @@ class PlanCheckTests(unittest.TestCase):
         self.plan["schemaVersion"] = 1
         self.assertEqual(self.check(self.plan).returncode, 0)
 
+    def test_the_sprint_keys_the_app_writes_are_checked(self) -> None:
+        health = self.plan["healthWorkspace"]
+        health["removedCheckpointIDs"], health["retiredCycleIDs"] = ["example-checkpoint"], ["example-cycle"]
+        self.assertEqual(self.check(self.plan).returncode, 0)
+        for key in ("removedCheckpointIDs", "retiredCycleIDs"):
+            health[key] = "not a list"
+            self.assertRefused(self.plan, f"healthWorkspace.{key}")
+            health[key] = []
+
     def test_covers_is_accepted_and_its_shape_checked(self) -> None:
         event = self.plan["financeWorkspace"]["roadmap"]["events"][1]
         event["covers"] = [{"kind": "loanInterest", "sourceID": "sample-interest-dec"}]

@@ -20,7 +20,7 @@ struct HubSchedulePreview: Identifiable {
     let destination: String
     let rows: [HubSchedulePreviewRow]
     let createdAt: Date
-    var writableCount: Int { rows.filter { ["Create", "Update", "Replace future", "Remove future", "Complete"].contains($0.action) }.count }
+    var writableCount: Int { rows.filter { ["Create", "Update", "Replace future", "Remove future", "Remove", "Complete"].contains($0.action) }.count }
 }
 
 enum HubScheduleError: LocalizedError {
@@ -62,6 +62,8 @@ final class HubScheduleService {
         let resolvedID: String?
         let clinicalConfirmed: Bool
         let operations: [ReminderOperation]
+        /// Open reminders of removed checkpoints or earlier start dates.
+        let removals: [EKReminder]
     }
     private struct RoadmapOperation {
         let reminder: RoadmapReminder
@@ -87,6 +89,8 @@ final class HubScheduleService {
         let additions: [HealthCalendarPlanner.RoutineAddition]
         let removals: [EKEvent]
         let milestones: [(HealthMilestone, EKEvent?, Date)]
+        /// Future checkpoint blocks of removed checkpoints.
+        let leftovers: [EKEvent]
     }
 
     func loadReminderDestinations(store: PlanStore) async throws {
@@ -338,8 +342,27 @@ final class HubScheduleService {
             rows.append(previewRow)
             operations.append(ReminderOperation(milestoneID: milestone.id, existing: existing, due: due, row: previewRow))
         }
+        // In a fixed order, so the check before writing compares the same list.
+        let linked = Set(workspace.milestones.compactMap(\.reminderID))
+        let kept = Set(operations.compactMap { $0.existing?.calendarItemIdentifier })
+        // An old reminder goes only where its checkpoint has another, gets one now, or is done: a skipped
+        // or conflicting checkpoint may have nothing but the old one.
+        let settled = Set(operations.map(\.milestoneID))
+            .union(rows.filter { $0.action == "Keep completed" }.map(\.id))
+            .union(workspace.milestones.filter(\.completed).map(\.id))
+        let removals = reminders.filter { reminder in
+            guard !reminder.isCompleted && !reminder.hasRecurrenceRules && !kept.contains(reminder.calendarItemIdentifier)
+                    && !linked.contains(reminder.calendarItemIdentifier) && !linked.contains(reminder.calendarItemExternalIdentifier ?? ""),
+                  let left = HealthCalendarPlanner.leftover(reminder.url, in: workspace) else { return false }
+            return left.removed || settled.contains(left.checkpointID)
+        }.sorted { $0.calendarItemIdentifier < $1.calendarItemIdentifier }
+        for reminder in removals {
+            let why = HealthCalendarPlanner.leftover(reminder.url, in: workspace)?.reason ?? ""
+            rows.append(row("remove-\(reminder.calendarItemIdentifier)", reminder.title ?? "Checkpoint", "Remove",
+                            "\(why) The reminder is deleted.", revision: stamp(reminder)))
+        }
         let preview = HubSchedulePreview(kind: "Reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: Date())
-        preparedReminders = ReminderPlan(preview: preview, workspace: workspace, selectedID: store.connections.reminderListID, resolvedID: calendar?.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, operations: operations)
+        preparedReminders = ReminderPlan(preview: preview, workspace: workspace, selectedID: store.connections.reminderListID, resolvedID: calendar?.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, operations: operations, removals: removals)
         return preview
     }
 
@@ -354,7 +377,7 @@ final class HubScheduleService {
             throw HubScheduleError.message("Reminders or the destination changed since the preview. Review a fresh preview before applying.")
         }
         plan = refreshedPlan
-        let backup = try saveBackup(kind: "reminders", records: plan.operations.compactMap(\.existing))
+        let backup = try saveBackup(kind: "reminders", records: plan.operations.compactMap(\.existing) + plan.removals)
         var next = store.healthWorkspace
         var saved: [(String, EKReminder)] = []
         var created = 0
@@ -375,6 +398,7 @@ final class HubScheduleService {
                 try events.save(reminder, commit: false)
                 saved.append((milestone.id, reminder))
             }
+            for reminder in plan.removals { try events.remove(reminder, commit: false) }
             try events.commit()
             for (id, reminder) in saved {
                 if let index = next.milestones.firstIndex(where: { $0.id == id }) { next.milestones[index].reminderID = reminder.calendarItemIdentifier }
@@ -384,8 +408,9 @@ final class HubScheduleService {
             store.connections.lastReminderSync = ISO8601DateFormatter().string(from: Date())
         } catch { events.reset(); preparedReminders = nil; throw error }
         preparedReminders = nil
-        let skipped = plan.preview.rows.count - saved.count
-        let message = "Saved \(saved.count) reminders (\(created) created, \(saved.count - created) updated); \(skipped) retained, skipped or conflicted. Backup: \(backup.lastPathComponent)."
+        let skipped = plan.preview.rows.count - saved.count - plan.removals.count
+        let removed = plan.removals.isEmpty ? "" : ", \(plan.removals.count) removed"
+        let message = "Saved \(saved.count) reminders (\(created) created, \(saved.count - created) updated)\(removed); \(skipped) retained, skipped or conflicted. Backup: \(backup.lastPathComponent)."
         store.connections.syncNote = message
         return message
     }
@@ -444,8 +469,13 @@ final class HubScheduleService {
             if linkedItems.count > 1 {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "The stored identifier matches several calendar events.")); continue
             }
-            let byID = linkedItems.first
-            if let byID, let markedItem = marked.first, byID.calendarItemIdentifier != markedItem.calendarItemIdentifier {
+            // Hub's own block already in the past stays as history, and the new date gets a new one, as a
+            // finished reminder does. Without this a moved sprint left its passed checkpoints in conflict.
+            let passed = linkedItems.first.map { $0.startDate < now && $0.url == url && !$0.hasRecurrenceRules } ?? false
+            let byID = passed ? nil : linkedItems.first
+            // Against the linked block even when it is past: a future one under the same checkpoint that
+            // this plan did not link may be another device's, and must not be taken over.
+            if let saved = linkedItems.first, let markedItem = marked.first, saved.calendarItemIdentifier != markedItem.calendarItemIdentifier {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Saved identifier and Hub marker identify different events. Both were retained.")); continue
             }
             if let byID, byID.calendar.calendarIdentifier != calendar.calendarIdentifier {
@@ -455,18 +485,38 @@ final class HubScheduleService {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Several owned events match this milestone.")); continue
             }
             let match = byID ?? marked.first
-            if let id = milestone.calendarEventID, !id.isEmpty, match == nil {
+            if let id = milestone.calendarEventID, !id.isEmpty, match == nil, !passed {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Legacy event identifier not found. Skipped to avoid a duplicate.")); continue
             }
             if let match, match.startDate < now || (match.url != nil && match.url != url) || match.hasRecurrenceRules {
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Linked event is past, recurring, or has another owner URL. It was retained.")); continue
             }
-            rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", HealthCalendarPlanner.milestoneDetail(day: day), revision: match.map(stamp) ?? ""))
+            let detail = HealthCalendarPlanner.milestoneDetail(day: day) + (passed ? " The past block is kept." : "")
+            rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", detail, revision: match.map(stamp) ?? ""))
             milestoneOperations.append((milestone, match, due))
+        }
+        let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
+        var leftovers: [EKEvent] = []
+        for event in existing where !event.hasRecurrenceRules {
+            let id = event.eventIdentifier ?? ""
+            let stranded = HealthCalendarPlanner.stranded(event.url, eventID: id, eventDay: HealthEngine.dateString(event.startDate),
+                                                          today: HealthEngine.dateString(now), in: workspace)
+            // A linked block is never a leftover by its link, only by the date its checkpoint now has.
+            let left = linkedEvents.contains(id) ? nil : HealthCalendarPlanner.leftover(event.url, in: workspace)?.reason
+            if let stranded, stranded.action == "Check" {
+                rows.append(row("event-check-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", stranded.action,
+                                stranded.reason, revision: stamp(event)))
+                continue
+            }
+            guard let why = stranded?.reason ?? left,
+                  !leftovers.contains(where: { $0.calendarItemIdentifier == event.calendarItemIdentifier }) else { continue }
+            leftovers.append(event)
+            rows.append(row("event-remove-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", "Remove future",
+                            "\(why) The block is deleted.", revision: stamp(event)))
         }
         rows.sort { $0.id < $1.id }
         let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
-        preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removals: removals, milestones: milestoneOperations)
+        preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removals: removals, milestones: milestoneOperations, leftovers: leftovers)
         return preview
     }
 
@@ -496,12 +546,18 @@ final class HubScheduleService {
             throw HubScheduleError.message("Calendar or the destination changed since the preview. Review a fresh preview before applying.")
         }
         plan = refreshedPlan
-        let backup = try saveBackup(kind: "calendar", records: plan.removals + plan.milestones.compactMap { $0.1 })
+        let backup = try saveBackup(kind: "calendar", records: plan.removals + plan.leftovers + plan.milestones.compactMap { $0.1 })
         var next = store.healthWorkspace
         var savedMilestones: [(String, EKEvent)] = []
         do {
             let calendar = try destination(.event, resolvedID: plan.resolvedID)
             for old in plan.removals { try events.remove(old, span: .futureEvents, commit: false) }
+            let gone = Set(plan.leftovers.compactMap(\.eventIdentifier))
+            for old in plan.leftovers { try events.remove(old, span: .thisEvent, commit: false) }
+            for index in next.milestones.indices where gone.contains(next.milestones[index].calendarEventID ?? "") {
+                // A link to a deleted block would read as a conflict if the checkpoint were unticked later.
+                next.milestones[index].calendarEventID = nil
+            }
             for operation in plan.additions {
                 let event = EKEvent(eventStore: events)
                 event.calendar = calendar
@@ -540,8 +596,9 @@ final class HubScheduleService {
             store.connections.lastCalendarSync = ISO8601DateFormatter().string(from: Date())
         } catch { events.reset(); preparedCalendar = nil; throw error }
         preparedCalendar = nil
-        let count = plan.additions.count + plan.removals.count + savedMilestones.count
-        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removals.count) future series removed, \(savedMilestones.count) checkpoint blocks. Backup: \(backup.lastPathComponent)."
+        let count = plan.additions.count + plan.removals.count + plan.leftovers.count + savedMilestones.count
+        let old = plan.leftovers.isEmpty ? "" : ", \(plan.leftovers.count) old checkpoint blocks removed"
+        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removals.count) future series removed, \(savedMilestones.count) checkpoint blocks\(old). Backup: \(backup.lastPathComponent)."
         store.connections.syncNote = message
         return message
     }

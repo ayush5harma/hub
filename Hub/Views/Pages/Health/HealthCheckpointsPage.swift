@@ -6,6 +6,7 @@ import HubCore
 struct HealthCheckpointsPage: View {
     @Environment(PlanStore.self) private var store
     @State private var showingRestart = false
+    @State private var confirmingUndo = false
 
     var body: some View {
         let overview = HealthOverview(store: store, now: Date())
@@ -20,6 +21,7 @@ struct HealthCheckpointsPage: View {
             group("Recorded", workspace.milestones.filter(\.completed).sorted {
                 (HealthEngine.scheduledDate(for: $0, in: workspace) ?? "") > (HealthEngine.scheduledDate(for: $1, in: workspace) ?? "")
             }, in: workspace)
+            earlierCycles(workspace)
             if workspace.milestones.isEmpty {
                 HubPageSection(HubSectionTitle.notSetUp) {
                     HubRowGroup {
@@ -36,6 +38,7 @@ struct HealthCheckpointsPage: View {
         }
         .columnsOnPadOnly()
         .sheet(isPresented: $showingRestart) { HealthRestartSheet() }
+        .healthUndoRestart(confirming: $confirmingUndo)
     }
 
     private func sprintStart(_ overview: HealthOverview) -> some View {
@@ -50,8 +53,32 @@ struct HealthCheckpointsPage: View {
                            trailing: set ? HubFormat.weekdayDate(workspace.startDate) : HubMetricValue.notSet,
                            hint: "Changes the day the sprint starts", identifier: "health.restart",
                            tap: .action { showingRestart = true })
+                if let previous = SprintUndoSlot.shared.previousStart(for: workspace) {
+                    HealthUndoRestartRow(previous: previous, confirming: $confirmingUndo)
+                }
             }
         }
+    }
+
+    /// What each earlier cycle had ticked, newest first. A restart keeps them; nothing else showed them.
+    @ViewBuilder private func earlierCycles(_ workspace: HealthWorkspace) -> some View {
+        if !workspace.archivedCycles.isEmpty {
+            HubPageSection("Earlier cycles") {
+                HubRowGroup {
+                    ForEach(workspace.archivedCycles.reversed()) { cycle in
+                        HubListRow("Started \(HubFormat.date(cycle.startDate))", subtitle: Self.caption(cycle),
+                                   symbol: "clock.arrow.circlepath", area: .health, identifier: "health.cycle.\(cycle.id)",
+                                   tap: .push { HealthEarlierCyclePage(cycle: cycle) })
+                    }
+                }
+            }
+        }
+    }
+
+    private static func caption(_ cycle: HealthCycleArchive) -> String {
+        let ticked = cycle.milestones.filter(\.completed).count
+        let planned = cycle.endDate.map { "Planned to \(HubFormat.date($0))" }
+        return [planned, "\(ticked) of \(cycle.milestones.count) ticked"].compactMap { $0 }.joined(separator: " · ")
     }
 
     @ViewBuilder private func group(_ title: String, _ milestones: [HealthMilestone], in workspace: HealthWorkspace) -> some View {
@@ -122,5 +149,44 @@ private struct HealthCheckpointRow: View {
         .accessibilityAddTraits(.isToggle)
         .accessibilityHint(Text(milestone.completed ? "Marks it not recorded" : "Marks it recorded"))
         .accessibilityIdentifier("health.checkpoint.\(milestone.id)")
+    }
+}
+
+/// One earlier cycle as it stood when the next one started: read only.
+struct HealthEarlierCyclePage: View {
+    let cycle: HealthCycleArchive
+
+    var body: some View {
+        ScrollView {
+            HubPageColumn {
+                group("Ticked", cycle.milestones.filter(\.completed), symbol: "checkmark.circle.fill")
+                group("Not ticked", cycle.milestones.filter { !$0.completed }, symbol: "circle")
+                if cycle.milestones.isEmpty {
+                    HubRowGroup {
+                        HealthInfoRow(title: "No checkpoints", subtitle: "This cycle had none.", symbol: "flag.checkered")
+                    }
+                }
+            }
+            .padding(.top, HubTheme.Space.inner)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Started \(HubFormat.date(cycle.startDate))")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func group(_ title: String, _ milestones: [HealthMilestone], symbol: String) -> some View {
+        if !milestones.isEmpty {
+            let workspace = HealthWorkspace(startDate: cycle.startDate, durationDays: cycle.durationDays)
+            HubPageSection(title) {
+                HubRowGroup {
+                    ForEach(milestones) { milestone in
+                        HealthInfoRow(title: milestone.title,
+                                      subtitle: HealthEngine.scheduledDate(for: milestone, in: workspace).map(HubFormat.weekdayDate) ?? "Date not set",
+                                      symbol: symbol)
+                            .accessibilityIdentifier("health.cycle.checkpoint.\(milestone.id)")
+                    }
+                }
+            }
+        }
     }
 }
