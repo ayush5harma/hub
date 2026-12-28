@@ -180,6 +180,7 @@ public enum PlanValidation {
                 throw FinanceError.invalidInput("moveIn.item.id")
             }
             try optionalAmount(item.budgetINR, "moveIn.item.budgetINR")
+            try optionalAmount(item.priceINR, "moveIn.item.priceINR")
             var optionIDs = Set<String>()
             for option in item.options {
                 guard !option.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, optionIDs.insert(option.id).inserted else {

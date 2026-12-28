@@ -426,6 +426,7 @@ public enum HubAssistantDigest {
                 // An item the house already has has no budget or price to tell; the walkthrough note says why.
                 var text = "- \(clean(item.title, limit: 60)): \(item.status == .inHouse ? "already in the house" : item.status.rawValue)"
                 if item.status != .inHouse, let budget = item.budgetINR { text += ", budget \(rupees(budget))" }
+                if item.status != .inHouse, let price = item.priceINR { text += ", price \(rupees(price))" }
                 if item.status == .inHouse {
                     // No price tells anything for what the house already has.
                 } else if let chosen = item.chosenOption {

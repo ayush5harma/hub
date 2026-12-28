@@ -112,6 +112,9 @@ public struct MoveInItem: Identifiable, Codable, Equatable, Sendable {
     public var title: String
     public var status: MoveInStatus
     public var budgetINR: Double?
+    /// What the person says it costs them: quoted or paid, typed by hand. It counts in place of the chosen
+    /// option's price. Absent in plans saved before it existed.
+    public var priceINR: Double?
     public var chosenOptionID: String?
     public var note: String?
     public var options: [MoveInOption]
@@ -127,14 +130,15 @@ public struct MoveInItem: Identifiable, Codable, Equatable, Sendable {
 
     public init(id: String, category: String, title: String, status: MoveInStatus = .toResearch, budgetINR: Double? = nil,
                 chosenOptionID: String? = nil, note: String? = nil, options: [MoveInOption] = [], needs: String? = nil,
-                research: MoveInResearch? = nil, seenAt: Int? = nil, houseNote: String? = nil) {
+                research: MoveInResearch? = nil, seenAt: Int? = nil, houseNote: String? = nil, priceINR: Double? = nil) {
         self.id = id; self.category = category; self.title = title; self.status = status; self.budgetINR = budgetINR
+        self.priceINR = priceINR
         self.chosenOptionID = chosenOptionID; self.note = note; self.options = options; self.needs = needs
         self.research = research; self.seenAt = seenAt; self.houseNote = houseNote
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, category, title, status, budgetINR, chosenOptionID, note, options, needs, research, seenAt, houseNote
+        case id, category, title, status, budgetINR, priceINR, chosenOptionID, note, options, needs, research, seenAt, houseNote
     }
 
     public init(from decoder: Decoder) throws {
@@ -144,6 +148,7 @@ public struct MoveInItem: Identifiable, Codable, Equatable, Sendable {
         title = try c.value(.title, or: "")
         status = try c.value(.status, or: .toResearch)
         budgetINR = try c.decodeIfPresent(Double.self, forKey: .budgetINR)
+        priceINR = try c.decodeIfPresent(Double.self, forKey: .priceINR)
         chosenOptionID = try c.decodeIfPresent(String.self, forKey: .chosenOptionID)
         note = try c.decodeIfPresent(String.self, forKey: .note)
         options = try c.value(.options, or: [])
@@ -170,6 +175,10 @@ public struct MoveInItem: Identifiable, Codable, Equatable, Sendable {
     }
 
     public var cheapestVerifiedPriceINR: Double? { cheapestVerifiedOption?.priceINR }
+
+    /// The price that counts for what was chosen: the typed one, else the chosen option's; nil when
+    /// neither is known.
+    public var knownPriceINR: Double? { priceINR ?? chosenOption?.priceINR }
 }
 
 /// Items of one category, in the order the category first appears in the list.
@@ -184,7 +193,7 @@ public struct MoveInTotals: Equatable, Sendable {
     public var budgetINR: Double?
     public var itemsWithoutBudget: Int
     public var chosenINR: Double?
-    /// Items with no chosen option, or a chosen option whose price is unknown.
+    /// Items with no typed price and no chosen option with a known price.
     public var itemsWithoutChosenPrice: Int
 }
 
@@ -240,7 +249,7 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     public var totals: MoveInTotals {
         let spending = items.filter { $0.status != .inHouse }
         let budgets = spending.compactMap(\.budgetINR)
-        let chosen = spending.compactMap { $0.chosenOption?.priceINR }
+        let chosen = spending.compactMap(\.knownPriceINR)
         return MoveInTotals(budgetINR: budgets.isEmpty ? nil : budgets.reduce(0, +),
                             itemsWithoutBudget: spending.count - budgets.count,
                             chosenINR: chosen.isEmpty ? nil : chosen.reduce(0, +),
@@ -322,6 +331,39 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
             item.category = category
             item.budgetINR = budgetINR
             item.needs = Self.cleanNeeds(needs)
+        }
+    }
+
+    /// The price and note typed on the item's form; nil or blank removes either. A price below zero or
+    /// past what a plan may hold changes nothing.
+    public func settingPriceAndNote(itemID: String, priceINR: Double?, note: String?) -> MoveInPlan {
+        guard Self.validBudget(priceINR) else { return self }
+        return editing(itemID) { item in
+            item.priceINR = priceINR
+            item.note = Self.cleanNeeds(note)
+        }
+    }
+
+    /// Adds or replaces an option typed by hand. It has no `source`, so research keeps it and only adds
+    /// beside it. An item still waiting for its first research stops waiting: the owner has filled it in,
+    /// and a run would never start over options of the owner's own. A blank name or a price below zero
+    /// changes nothing.
+    public func savingOption(itemID: String, option: MoveInOption) -> MoveInPlan {
+        guard let name = Self.cleanName(option.name), Self.validBudget(option.priceINR) else { return self }
+        var option = option
+        option.name = name
+        option.seller = Self.cleanName(option.seller ?? "")
+        return editing(itemID) { item in
+            if let index = item.options.firstIndex(where: { $0.id == option.id }) { item.options[index] = option }
+            else { item.options.append(option) }
+            if item.research?.state == .pending || item.research?.state == .failed { item.research = nil }
+        }
+    }
+
+    public func removingOption(itemID: String, optionID: String) -> MoveInPlan {
+        editing(itemID) { item in
+            item.options.removeAll { $0.id == optionID }
+            if item.chosenOptionID == optionID { item.chosenOptionID = nil }
         }
     }
 

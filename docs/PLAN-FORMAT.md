@@ -1285,6 +1285,7 @@ One thing to buy.
 | `title` | text |  |  | `"Fridge"` |
 | `status` | one of "toResearch", "shortlisted", "bought", "inHouse" |  | "toResearch" when absent | `"toResearch"` |
 | `budgetINR` | a number, 0 or more |  | rupees | `30000` |
+| `priceINR` | a number, 0 or more |  | what it costs, typed by hand; counts before a chosen option | `29000` |
 | `chosenOptionID` | text |  | the `id` of one of `options` | `"example-option"` |
 | `note` | text |  |  | `""` |
 | `options` | list of [`MoveInOption`](#moveinoption) |  |  |  |
