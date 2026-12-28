@@ -403,7 +403,7 @@ struct JobLeadSheet: View {
 
     /// Only a changed posting is checked: an old record with a link Hub would not take today can still be moved on.
     private var problem: String? {
-        draft == JobLeadDraft(lead) ? nil : draft.problem(among: store.jobLeads)
+        draft.isChanged ? draft.problem(among: store.jobLeads) : nil
     }
 
     var body: some View {
@@ -478,11 +478,11 @@ struct JobLeadSheet: View {
 
     private func save() {
         guard problem == nil else { return }
-        let unchanged = draft == JobLeadDraft(lead) && status == lead.status && note == (lead.note ?? "")
+        let unchanged = !draft.isChanged && status == lead.status && note == (lead.note ?? "")
             && nextDate == (lead.nextDate ?? "")
-        let saved = draft == JobLeadDraft(lead)
-            ? store.updateJobLead(id: lead.id, status: status, note: note, nextDate: nextDate, today: today)
-            : store.saveJobLead(draft, status: status, note: note, nextDate: nextDate, today: today)
+        let saved = draft.isChanged
+            ? store.saveJobLead(draft, status: status, note: note, nextDate: nextDate, today: today)
+            : store.updateJobLead(id: lead.id, status: status, note: note, nextDate: nextDate, today: today)
         if unchanged || saved {
             LedgerModel.shared.scheduleSync()
             dismiss()
@@ -537,7 +537,7 @@ struct JobAddSheet: View {
                     Text("The link is how Hub tells one job from another, so it is needed. Leave the pay empty when the posting gives none.")
                 }
                 // Said once something was typed, not on an untouched form.
-                if draft != JobLeadDraft(), let problem {
+                if draft.isChanged, let problem {
                     Section { HubCaution(text: problem).accessibilityIdentifier("finance.jobSwitch.add.problem") }
                 }
                 if refused {

@@ -63,6 +63,16 @@ struct RoadmapEditsTests {
         #expect(next.events.count == roadmap.events.count)
     }
 
+    @Test("moving a line to another month moves the later ones as far, so no month holds two")
+    func movesTheRunByMonths() {
+        let roadmap = FinanceRoadmap(events: [line("a", "2027-01-31"), line("b", "2027-02-28"), line("c", "2027-03-31")])
+        var edited = roadmap.events[0]
+        edited.date = "2027-02-01"
+        #expect(roadmap.savingThisAndLater(edited).events.map(\.date) == ["2027-02-01", "2027-03-01", "2027-04-01"])
+        edited.date = "2026-12-31"
+        #expect(roadmap.savingThisAndLater(edited).events.map(\.date) == ["2026-12-31", "2027-01-31", "2027-02-28"])
+    }
+
     @Test("this and later changes only what changed, so later amounts that differ are kept")
     func keepsWhatDidNotChange() {
         let roadmap = FinanceRoadmap(events: [line("a", "2027-01-05"), line("b", "2027-02-05", amount: 99)])
@@ -168,7 +178,47 @@ struct JobLeadEditsTests {
         #expect(added?.status == .new)
         #expect(added?.foundOn == today)
         #expect(added?.source == JobLeadDraft.ownerSource)
-        #expect(added?.ownFields == nil)
+        #expect(added?.ownFields == ["company", "role"], "typed, but no pay was, so the sheet may fill that")
+    }
+
+    @Test("a job typed again after deleting is not written over by the row the sheet kept")
+    func retypedBeatsOldRow() throws {
+        let gone = finance([lead()]).removingJobLead(id: "lead-1", today: today)
+        var draft = JobLeadDraft()
+        draft.company = "Sample Typed"
+        draft.role = "Sample typed role"
+        draft.payText = "Sample typed pay"
+        draft.link = "https://example.com/jobs/1"
+        let record = try #require(gone.savingJobLead(draft, today: today).jobSwitch)
+        var state = LedgerState()
+        state.known = [try #require(JobLink.key(draft.link))]
+        let merged = LedgerMerge.apply(LedgerAnswer(leads: [row(draft.link, company: "Sample Old")], inbox: []),
+                                       to: record.leads, state: state, at: today, removed: Set(record.removedLinks ?? []))
+        #expect(merged.leads.map(\.company) == ["Sample Typed"])
+        #expect(merged.leads.map(\.role) == ["Sample typed role"])
+        #expect(merged.leads.map(\.payText) == ["Sample typed pay"])
+    }
+
+    @Test("a job moved to another address takes its marks along")
+    func movedKeepsMarks() {
+        var state = LedgerState()
+        var before = lead()
+        before.note = "Sample note"
+        var after = before
+        after.link = "https://example.com/jobs/9"
+        state.noteLeadEdits(before: [before], after: [after])
+        #expect(state.changes == ["lead-1": [.note, .status]])
+    }
+
+    @Test("saving after a sync changed the job keeps what the sync brought in")
+    func savingKeepsWhatSyncChanged() throws {
+        var draft = JobLeadDraft(lead())
+        draft.payText = "Sample new pay"
+        let synced = finance([lead(company: "Sample Company From Sheet")])
+        let next = try #require(synced.savingJobLead(draft, today: today).jobSwitch?.leads.first)
+        #expect(next.company == "Sample Company From Sheet")
+        #expect(next.payText == "Sample new pay")
+        #expect(next.ownFields == ["pay"])
     }
 
     @Test("a deleted job stays deleted through a sheet sync and a search, and a paste brings it back")

@@ -62,6 +62,16 @@ public enum RoadmapSeries {
         return dayA == dayB || (isMonthEnd(a) && dayB > dayA) || (isMonthEnd(b) && dayA > dayB)
     }
 
+    /// Calendar months from one date's month to the other's; 0 when either cannot be read.
+    static func months(from: String, to: String) -> Int {
+        func index(_ date: String) -> Int? {
+            guard day(date) != nil, let year = Int(date.prefix(4)), let month = Int(date.dropFirst(5).prefix(2)) else { return nil }
+            return year * 12 + month
+        }
+        guard let start = index(from), let end = index(to) else { return 0 }
+        return end - start
+    }
+
     static func day(_ date: String) -> Int? { HeldDay.number(date) == nil ? nil : Int(date.suffix(2)) }
 
     private static func isMonthEnd(_ date: String) -> Bool {
@@ -87,8 +97,9 @@ extension FinanceRoadmap {
         }
     }
 
-    /// Saves `edited` and carries what changed of its amount, title and day of the month to the later lines of
-    /// the run it was in before the change. Each later line keeps its own month, and its other fields.
+    /// Saves `edited` and carries what changed of its amount, title and date to the later lines of the run it
+    /// was in before the change. Each later line takes the new day of the month and moves by as many months as
+    /// this one did, so no month ends up with two; its other fields stay its own.
     public func savingThisAndLater(_ edited: RoadmapEvent) -> FinanceRoadmap {
         guard let index = events.firstIndex(where: { $0.id == edited.id }) else { return self }
         let original = events[index]
@@ -96,11 +107,15 @@ extension FinanceRoadmap {
         var next = self
         next.events[index] = edited
         let day = RoadmapSeries.day(edited.date)
-        let movesDay = day != nil && day != RoadmapSeries.day(original.date)
+        let months = RoadmapSeries.months(from: original.date, to: edited.date)
+        let moves = months != 0 || (day != nil && day != RoadmapSeries.day(original.date))
         for i in next.events.indices where later.contains(next.events[i].id) {
             if edited.amount != original.amount { next.events[i].amount = edited.amount }
             if edited.title != original.title { next.events[i].title = edited.title }
-            if movesDay, let day { next.events[i].date = RoadmapSeries.moving(next.events[i].date, toDay: day) }
+            if moves, let day {
+                let month = LoanPayoffEngine.addingMonths(String(next.events[i].date.prefix(7)) + "-01", months)
+                next.events[i].date = RoadmapSeries.moving(month, toDay: day)
+            }
         }
         return next
     }

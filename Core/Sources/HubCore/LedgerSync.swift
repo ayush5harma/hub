@@ -107,7 +107,13 @@ public struct LedgerState: Codable, Equatable, Sendable {
         let old = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for lead in after {
             guard let was = old[lead.id] else { continue }
-            let changed = LedgerLeadField.allCases.filter { LedgerMerge.value($0, of: was) != LedgerMerge.value($0, of: lead) }
+            // A new address may already have a row with older marks; what is set here goes with the job.
+            let moved = JobLink.key(was.link) != JobLink.key(lead.link)
+            let changed = LedgerLeadField.allCases.filter {
+                let now = LedgerMerge.value($0, of: lead)
+                return LedgerMerge.value($0, of: was) != now
+                    || (moved && !now.isEmpty && !($0 == .status && lead.status == .new))
+            }
             if !changed.isEmpty { changes[lead.id] = Set((changes[lead.id] ?? []) + changed).sorted() }
         }
         // A deleted lead owes the sheet nothing; left here, adding it again would send its old marks.

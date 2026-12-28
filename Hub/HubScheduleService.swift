@@ -625,6 +625,9 @@ final class HubScheduleService {
 // Same Preview then Apply contract as Health, with its own marker kind: only reminders whose URL is
 // hub://finance/roadmap/<event id> are ever edited. Finance dates never go to Calendar.
 extension HubScheduleService {
+    /// Written on a reminder Hub completes, so an alert turned back on can tell it from one the owner completed.
+    private static let completedByHub = "Completed by Hub."
+
     private func roadmapMarker(_ eventID: String) -> URL {
         URL(string: "hub://finance/roadmap")!.appendingPathComponent(eventID)
     }
@@ -655,7 +658,9 @@ extension HubScheduleService {
                 rows.append(row("roadmap-\(item.eventID)", item.title, "Conflict", "Several Hub reminders carry this marker. Resolve the duplicates in Reminders.")); continue
             }
             let existing = matches.first
-            if let existing, existing.isCompleted {
+            // One Hub completed (alert off, done, skipped) is reopened; one the owner completed is left alone.
+            let reopens = existing?.isCompleted == true && existing?.notes?.hasSuffix(Self.completedByHub) == true
+            if let existing, existing.isCompleted, !reopens {
                 rows.append(row("roadmap-\(item.eventID)", item.title, "Keep completed", "Completed in Reminders; retained.", revision: stamp(existing))); continue
             }
             if let existing {
@@ -665,7 +670,8 @@ extension HubScheduleService {
                 }
             }
             rows.append(row("roadmap-\(item.eventID)", item.title, existing == nil ? "Create" : "Update",
-                            "\(when) · alert at that time.", revision: existing.map(stamp) ?? ""))
+                            "\(when) · alert at that time." + (reopens ? " Reopens the reminder Hub completed." : ""),
+                            revision: existing.map(stamp) ?? ""))
             operations.append(RoadmapOperation(reminder: item, existing: existing))
         }
         let wanted = Set(candidates.map(\.eventID))
@@ -704,6 +710,7 @@ extension HubScheduleService {
                 guard let event = fresh.roadmap.events.first(where: { $0.id == operation.reminder.eventID }) else { continue }
                 let reminder = operation.existing ?? EKReminder(eventStore: events)
                 if operation.existing == nil { reminder.calendar = calendar; created += 1 } else { updated += 1 }
+                reminder.isCompleted = false
                 reminder.title = roadmapTitle(event)
                 reminder.url = roadmapMarker(event.id)
                 reminder.notes = "Hub money roadmap · \(event.direction.rawValue) · \(event.status == .toConfirm ? "to confirm" : "planned"). A planning date, not a payment instruction." + (event.note.map { "\n" + $0 } ?? "")
@@ -715,6 +722,7 @@ extension HubScheduleService {
             }
             for reminder in fresh.completions {
                 reminder.isCompleted = true
+                reminder.notes = [reminder.notes, Self.completedByHub].compactMap { $0 }.joined(separator: "\n")
                 try events.save(reminder, commit: false)
             }
             try events.commit()

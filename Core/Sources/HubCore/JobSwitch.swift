@@ -259,11 +259,21 @@ public struct JobLeadDraft: Equatable, Sendable {
     public var payText: String
     public var link: String
     public static let ownerSource = "Added by you"
+    /// The four as the editor opened with them.
+    private let opened: [String]
 
-    public init() { leadID = nil; company = ""; role = ""; payText = ""; link = "" }
+    public init() { leadID = nil; company = ""; role = ""; payText = ""; link = ""; opened = ["", "", "", ""] }
 
     public init(_ lead: JobLead) {
         leadID = lead.id; company = lead.company; role = lead.role; payText = lead.payText ?? ""; link = lead.link
+        opened = [lead.company, lead.role, lead.payText ?? "", lead.link]
+    }
+
+    public var isChanged: Bool { [company, role, payText, link] != opened }
+
+    func changed(_ field: KeyPath<JobLeadDraft, String>) -> Bool {
+        let fields: [KeyPath<JobLeadDraft, String>] = [\.company, \.role, \.payText, \.link]
+        return fields.firstIndex(of: field).map { self[keyPath: field] != opened[$0] } ?? false
     }
 
     var trimmedCompany: String { LedgerText.shown(company, max: 200) }
@@ -282,7 +292,10 @@ public struct JobLeadDraft: Equatable, Sendable {
         guard trimmedLink.count <= 2000, JobLink.url(trimmedLink) != nil, let key = JobLink.key(trimmedLink) else {
             return "That is not a full web address."
         }
-        if leads.contains(where: { $0.id != leadID && JobLink.key($0.link) == key }) { return "That job is already in your list." }
+        // Two rows an older sync left with one address can still be corrected.
+        if changed(\.link), leads.contains(where: { $0.id != leadID && JobLink.key($0.link) == key }) {
+            return "That job is already in your list."
+        }
         return nil
     }
 
@@ -293,8 +306,10 @@ public struct JobLeadDraft: Equatable, Sendable {
             id = "\(base)-\(number)"
             number += 1
         }
+        // Typed, so a row the sheet already has for this address does not write over it.
         return JobLead(id: id, company: trimmedCompany, role: trimmedRole, payText: trimmedPay, link: trimmedLink,
-                       source: Self.ownerSource, foundOn: today)
+                       source: Self.ownerSource, foundOn: today,
+                       ownFields: trimmedPay == nil ? ["company", "role"] : ["company", "pay", "role"])
     }
 }
 
@@ -371,10 +386,15 @@ extension FinanceWorkspace {
             guard let index = record.leads.firstIndex(where: { $0.id == id }) else { return }
             var lead = record.leads[index]
             var own = Set(lead.ownFields ?? [])
-            if draft.trimmedCompany != lead.company { lead.company = draft.trimmedCompany; own.insert("company"); lead.fit = nil }
-            if draft.trimmedRole != lead.role { lead.role = draft.trimmedRole; own.insert("role"); lead.fit = nil }
-            if draft.trimmedPay != lead.payText { lead.payText = draft.trimmedPay; own.insert("pay") }
-            if draft.trimmedLink != lead.link {
+            // Only what was typed over: a sync may have changed the rest while the job was open.
+            if draft.changed(\.company), draft.trimmedCompany != lead.company {
+                lead.company = draft.trimmedCompany; own.insert("company"); lead.fit = nil
+            }
+            if draft.changed(\.role), draft.trimmedRole != lead.role {
+                lead.role = draft.trimmedRole; own.insert("role"); lead.fit = nil
+            }
+            if draft.changed(\.payText), draft.trimmedPay != lead.payText { lead.payText = draft.trimmedPay; own.insert("pay") }
+            if draft.changed(\.link), draft.trimmedLink != lead.link {
                 let old = JobLink.key(lead.link)
                 if old != key {
                     // The sheet still has a row for the old address, which would come back as another job.
