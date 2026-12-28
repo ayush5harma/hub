@@ -388,6 +388,9 @@
        "link": "https://example.com/pay"
       }
      }
+    ],
+    "deletedEventIDs": [
+     "example-deleted-line"
     ]
    },
    "heldMoney": [
@@ -586,7 +589,10 @@
        "summary": "",
        "ratedOn": "2027-01-15",
        "resumeStamp": "example"
-      }
+      },
+      "ownFields": [
+       "pay"
+      ]
      }
     ],
     "updatedOn": "2027-01-15",
@@ -596,7 +602,10 @@
      "remarks": [
       "Example"
      ]
-    }
+    },
+    "removedLinks": [
+     "https://example.com/jobs/9"
+    ]
    }
   },
   "ledger": {
@@ -1345,6 +1354,7 @@
   "/financeWorkspace/roadmap/events/0/action/why",
   "/financeWorkspace/roadmap/events/0/action/steps",
   "/financeWorkspace/roadmap/events/0/action/link",
+  "/financeWorkspace/roadmap/deletedEventIDs",
   "/financeWorkspace/heldMoney",
   "/financeWorkspace/heldMoney/0/id",
   "/financeWorkspace/heldMoney/0/person",
@@ -1471,11 +1481,13 @@
   "/financeWorkspace/jobSwitch/leads/0/fit/summary",
   "/financeWorkspace/jobSwitch/leads/0/fit/ratedOn",
   "/financeWorkspace/jobSwitch/leads/0/fit/resumeStamp",
+  "/financeWorkspace/jobSwitch/leads/0/ownFields",
   "/financeWorkspace/jobSwitch/updatedOn",
   "/financeWorkspace/jobSwitch/lastSearch",
   "/financeWorkspace/jobSwitch/lastSearch/at",
   "/financeWorkspace/jobSwitch/lastSearch/added",
   "/financeWorkspace/jobSwitch/lastSearch/remarks",
+  "/financeWorkspace/jobSwitch/removedLinks",
   "/ledger",
   "/ledger/changes",
   "/ledger/known",

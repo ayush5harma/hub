@@ -1,0 +1,331 @@
+import Foundation
+import Testing
+@testable import HubCore
+
+/// Changes a person makes by hand on the Finance pages. Invented values only.
+@Suite("Roadmap edits")
+struct RoadmapEditsTests {
+    private func line(_ id: String, _ date: String, title: String = "Sample rent", kind: RoadmapKind = .bill,
+                      amount: Double? = 10_000, status: RoadmapStatus = .planned, remind: Bool = false) -> RoadmapEvent {
+        RoadmapEvent(id: id, date: date, title: title, kind: kind, direction: .outflow, amount: amount, status: status,
+                     note: "Sample note \(id)", remind: remind)
+    }
+
+    @Test("repeating monthly takes every day from the first one, so a short month does not shift the rest")
+    func repeatsMonthly() {
+        var number = 0
+        let made = RoadmapSeries.monthly(line("a", "2027-01-31", remind: true), months: 4) { number += 1; return "n\(number)" }
+        #expect(made.map(\.date) == ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"])
+        #expect(made.map(\.id) == ["a", "n1", "n2", "n3"])
+        #expect(made.allSatisfy { $0.title == "Sample rent" && $0.amount == 10_000 && $0.remind })
+        #expect(RoadmapSeries.monthly(line("a", "2027-01-31"), months: 1) { "x" }.count == 1)
+        #expect(RoadmapSeries.monthly(line("a", "2027-01-05"), months: 9_999) { UUID().uuidString }.count == 120)
+    }
+
+    @Test("a run is the same title and kind on the same day of later months, still open")
+    func findsTheRun() {
+        let roadmap = FinanceRoadmap(events: [
+            line("before", "2026-12-31"), line("anchor", "2027-01-31"), line("feb", "2027-02-28"),
+            line("mar", "2027-03-31", status: .toConfirm), line("paid", "2027-04-30", status: .done),
+            line("skipped", "2027-05-31", status: .skipped), line("otherDay", "2027-06-15"),
+            line("otherTitle", "2027-06-30", title: "Sample water"), line("otherKind", "2027-07-31", kind: .emi),
+            line("jul", "2027-07-31"),
+        ])
+        #expect(roadmap.laterInSeries(of: roadmap.events[1]).map(\.id) == ["feb", "mar", "jul"])
+    }
+
+    @Test("this and later carries amount, title and day, and never a paid or skipped line")
+    func changesThisAndLater() throws {
+        let roadmap = FinanceRoadmap(events: [
+            line("a", "2027-01-05"), line("b", "2027-02-05"), line("paid", "2027-03-05", status: .done),
+            line("skipped", "2027-04-05", status: .skipped), line("c", "2027-05-05"), line("before", "2026-12-05"),
+        ])
+        var edited = roadmap.events[0]
+        edited.amount = 12_000
+        edited.title = "Sample rent, new flat"
+        edited.date = "2027-01-31"
+        edited.note = "Only here"
+        edited.kind = .other
+        let next = roadmap.savingThisAndLater(edited)
+        let byID = Dictionary(uniqueKeysWithValues: next.events.map { ($0.id, $0) })
+        #expect(byID["a"] == edited)
+        #expect(byID["b"]?.date == "2027-02-28")
+        #expect(byID["c"]?.date == "2027-05-31")
+        for id in ["b", "c"] {
+            #expect(byID[id]?.amount == 12_000)
+            #expect(byID[id]?.title == "Sample rent, new flat")
+            #expect(byID[id]?.note == "Sample note \(id)", "other fields stay this line's own")
+            #expect(byID[id]?.kind == .bill)
+        }
+        for id in ["paid", "skipped", "before"] {
+            #expect(byID[id] == roadmap.events.first { $0.id == id })
+        }
+        #expect(next.events.count == roadmap.events.count)
+    }
+
+    @Test("this and later changes only what changed, so later amounts that differ are kept")
+    func keepsWhatDidNotChange() {
+        let roadmap = FinanceRoadmap(events: [line("a", "2027-01-05"), line("b", "2027-02-05", amount: 99)])
+        var edited = roadmap.events[0]
+        edited.title = "Sample new title"
+        let next = roadmap.savingThisAndLater(edited)
+        #expect(next.events[1].amount == 99)
+        #expect(next.events[1].title == "Sample new title")
+        #expect(next.events[1].date == "2027-02-05")
+        #expect(roadmap.savingThisAndLater(line("gone", "2027-01-05")) == roadmap)
+    }
+
+    @Test("a deleted line leaves, and only it has its reminder completed")
+    func deletes() {
+        let roadmap = FinanceRoadmap(events: [line("a", "2027-01-05", remind: true), line("b", "2027-02-05", remind: true)])
+        let next = roadmap.removingEvent(id: "a")
+        #expect(next.events.map(\.id) == ["b"])
+        #expect(next.retiredReminder(eventID: "a") == .deleted)
+        #expect(next.retiredReminder(eventID: "never-here") == nil)
+        #expect(next.retiredReminder(eventID: "b") == nil)
+        #expect(next.removingEvent(id: "a") == next)
+    }
+
+    @Test("a reminder is completed once its line is done, skipped or has its alert off")
+    func retiresReminders() {
+        let roadmap = FinanceRoadmap(events: [
+            line("done", "2027-01-05", status: .done, remind: true), line("skipped", "2027-01-05", status: .skipped, remind: true),
+            line("off", "2027-01-05"), line("late", "2020-01-05", remind: true),
+        ])
+        #expect(roadmap.retiredReminder(eventID: "done") == .done)
+        #expect(roadmap.retiredReminder(eventID: "skipped") == .skipped)
+        #expect(roadmap.retiredReminder(eventID: "off") == .alertOff)
+        #expect(roadmap.retiredReminder(eventID: "late") == nil, "overdue but still asking for it")
+    }
+
+    @Test("an assumption is added, changed in place and deleted")
+    func assumptions() {
+        let roadmap = FinanceRoadmap(assumptions: [RoadmapAssumption(id: "a", text: "Sample one"),
+                                                   RoadmapAssumption(id: "b", text: "Sample two")])
+        var changed = roadmap.savingAssumption(RoadmapAssumption(id: "a", text: "Sample new", status: .confirmed))
+        #expect(changed.assumptions.map(\.text) == ["Sample new", "Sample two"])
+        #expect(changed.assumptions[0].status == .confirmed)
+        changed = changed.savingAssumption(RoadmapAssumption(id: "c", text: "Sample three"))
+        #expect(changed.assumptions.map(\.id) == ["a", "b", "c"])
+        #expect(changed.removingAssumption(id: "b").assumptions.map(\.id) == ["a", "c"])
+    }
+
+    @Test("a roadmap saved before deletions were kept still loads")
+    func olderRoadmapLoads() throws {
+        let data = Data(#"{"asOf":"","title":"Money roadmap","assumptions":[],"events":[]}"#.utf8)
+        let roadmap = try JSONDecoder().decode(FinanceRoadmap.self, from: data)
+        #expect(roadmap.deletedEventIDs == nil)
+        #expect(roadmap.retiredReminder(eventID: "x") == nil)
+    }
+}
+
+@Suite("Job lead edits")
+struct JobLeadEditsTests {
+    private let today = "2027-01-15"
+
+    private func lead(_ id: String = "lead-1", company: String = "Sample Company", link: String = "https://example.com/jobs/1") -> JobLead {
+        JobLead(id: id, company: company, role: "Sample role", payText: "Sample pay", link: link, foundOn: "2027-01-10",
+                status: .shortlisted)
+    }
+
+    private func finance(_ leads: [JobLead]) -> FinanceWorkspace {
+        var finance = FinanceWorkspace()
+        finance.jobSwitch = JobSwitchWorkspace(leads: leads)
+        return finance
+    }
+
+    private func row(_ link: String, company: String = "Sample Company") -> LedgerLead {
+        LedgerLead(link: link, company: company, role: "Sheet role", pay: "Sheet pay", status: "new")
+    }
+
+    @Test("a typed job needs a company, a role and a new web address")
+    func draftProblems() {
+        var draft = JobLeadDraft()
+        #expect(draft.problem(among: []) == "Enter the company.")
+        draft.company = "Sample Company"
+        #expect(draft.problem(among: []) == "Enter the role.")
+        draft.role = "Sample role"
+        #expect(draft.problem(among: []) == "Enter the posting's link.")
+        draft.link = "not a link"
+        #expect(draft.problem(among: []) == "That is not a full web address.")
+        draft.link = "https://www.example.com/jobs/1/"
+        #expect(draft.problem(among: [lead()]) == "That job is already in your list.")
+        #expect(draft.problem(among: []) == nil)
+        #expect(JobLeadDraft(lead()).problem(among: [lead()]) == nil, "its own address is not a duplicate")
+    }
+
+    @Test("adding by hand files a new job, and pay left empty stays unknown")
+    func adds() {
+        var draft = JobLeadDraft()
+        draft.company = " Sample Company "
+        draft.role = "Sample role"
+        draft.link = "https://example.com/jobs/2"
+        let next = finance([lead()]).savingJobLead(draft, today: today)
+        let added = next.jobSwitch?.leads.last
+        #expect(next.jobSwitch?.leads.count == 2)
+        #expect(added?.company == "Sample Company")
+        #expect(added?.payText == nil)
+        #expect(added?.status == .new)
+        #expect(added?.foundOn == today)
+        #expect(added?.source == JobLeadDraft.ownerSource)
+        #expect(added?.ownFields == nil)
+    }
+
+    @Test("a deleted job stays deleted through a sheet sync and a search, and a paste brings it back")
+    func deletedStaysDeleted() throws {
+        let record = finance([lead()]).removingJobLead(id: "lead-1", today: today)
+        #expect(record.jobSwitch?.leads == [])
+        let removed = Set(record.jobSwitch?.removedLinks ?? [])
+        #expect(removed == [try #require(JobLink.key("https://example.com/jobs/1"))])
+
+        let answer = LedgerAnswer(leads: [row("https://www.example.com/jobs/1/?utm_source=x")], inbox: [])
+        let merged = LedgerMerge.apply(answer, to: [], state: LedgerState(), at: today, removed: removed)
+        #expect(merged.leads == [])
+        #expect(LedgerMerge.apply(answer, to: [], state: LedgerState(), at: today).leads.count == 1,
+                "without the mark it would have come back")
+
+        let posting = JobFoundLead(company: "Sample Company", role: "Sample role", link: "https://example.com/jobs/1")
+        #expect(record.recordingJobSearch([posting], remarks: [], at: "2027-01-15T04:30:00Z", today: today).jobSwitch?.leads == [])
+
+        let pasted = record.addingJobLeads([lead()], today: today)
+        #expect(pasted.jobSwitch?.leads.map(\.id) == ["lead-1"])
+        #expect(pasted.jobSwitch?.removedLinks == nil)
+    }
+
+    @Test("deleting a lead forgets what it owed the sheet")
+    func deletingClearsOwedMarks() {
+        var state = LedgerState()
+        state.changes = ["lead-1": [.status], "lead-2": [.note]]
+        state.noteLeadEdits(before: [lead(), lead("lead-2", link: "https://example.com/jobs/2")],
+                            after: [lead("lead-2", link: "https://example.com/jobs/2")])
+        #expect(state.changes == ["lead-2": [.note]])
+    }
+
+    @Test("company, role and pay changed on the phone survive a sync, the rest is the sheet's")
+    func ownFieldsSurviveSync() throws {
+        var draft = JobLeadDraft(lead())
+        draft.company = "Sample Company Renamed"
+        draft.payText = ""
+        let edited = try #require(finance([lead()]).savingJobLead(draft, today: today).jobSwitch?.leads.first)
+        #expect(edited.ownFields == ["company", "pay"])
+        var state = LedgerState()
+        state.known = [try #require(JobLink.key(edited.link))]
+        let merged = LedgerMerge.apply(LedgerAnswer(leads: [row(edited.link)], inbox: []), to: [edited], state: state, at: today)
+        let after = try #require(merged.leads.first)
+        #expect(merged.leads.count == 1)
+        #expect(after.company == "Sample Company Renamed")
+        #expect(after.payText == nil)
+        #expect(after.role == "Sheet role", "not changed here, so the sheet's")
+        #expect(after.ownFields == ["company", "pay"])
+    }
+
+    @Test("a changed link does not leave the old row to come back as a second job")
+    func changedLink() throws {
+        var draft = JobLeadDraft(lead())
+        draft.link = "https://example.com/jobs/9"
+        let record = try #require(finance([lead()]).savingJobLead(draft, today: today).jobSwitch)
+        #expect(record.leads.map(\.link) == ["https://example.com/jobs/9"])
+        #expect(record.leads.map(\.id) == ["lead-1"])
+        let merged = LedgerMerge.apply(LedgerAnswer(leads: [row("https://example.com/jobs/1")], inbox: []),
+                                       to: record.leads, state: LedgerState(), at: today,
+                                       removed: Set(record.removedLinks ?? []))
+        #expect(merged.leads.map(\.link) == ["https://example.com/jobs/9"])
+    }
+
+    @Test("a save with a problem, or that changes nothing, leaves the record")
+    func refusedAndUnchanged() {
+        let before = finance([lead()])
+        var draft = JobLeadDraft(lead())
+        #expect(before.savingJobLead(draft, today: today) == before)
+        draft.role = " "
+        #expect(before.savingJobLead(draft, today: today) == before)
+    }
+
+    @Test("a job record saved before deletions were kept still loads")
+    func olderRecordLoads() throws {
+        let data = Data(#"{"leads":[{"id":"a","company":"Sample","role":"Sample","link":"https://example.com/1"}]}"#.utf8)
+        let record = try JSONDecoder().decode(JobSwitchWorkspace.self, from: data)
+        #expect(record.removedLinks == nil)
+        #expect(record.leads.first?.ownFields == nil)
+    }
+}
+
+@Suite("Holding edits")
+struct HoldingEditsTests {
+    private let today = "2027-01-15"
+    private let holding = HoldingSnapshot(id: "h", name: "Sample fund", value: 1_000, invested: 900, asOf: "2026-12-01",
+                                          status: .providerSnapshot, source: "Sample statement", note: "Sample note")
+
+    @Test("name, invested, status, source and note can be changed, and unknown invested is not zero")
+    func edits() throws {
+        var draft = HoldingDraft(holding)
+        draft.name = " Sample fund two "
+        draft.invested = nil
+        draft.note = ""
+        draft.setStatus(.documentVerified)
+        draft.setSource("Sample passbook")
+        let next = try #require(draft.applied(to: [holding]).first)
+        #expect(next.name == "Sample fund two")
+        #expect(next.invested == nil)
+        #expect(next.note == "")
+        #expect(next.status == .documentVerified)
+        #expect(next.source == "Sample passbook")
+        #expect(next.value == 1_000)
+        #expect(next.asOf == "2026-12-01")
+    }
+
+    @Test("renaming alone leaves where the figure came from")
+    func renameKeepsSource() throws {
+        var draft = HoldingDraft(holding)
+        draft.name = "Sample other"
+        let next = try #require(draft.applied(to: [holding]).first)
+        #expect(next.status == .providerSnapshot)
+        #expect(next.source == "Sample statement")
+    }
+
+    @Test("a new figure is the owner's in the sheet before Save, unless they chose otherwise")
+    func newFigure() throws {
+        var draft = HoldingDraft(holding)
+        draft.setValue(2_000, today: today)
+        #expect(draft.status == .reported)
+        #expect(draft.source == HoldingSnapshot.ownerSource)
+        draft.setValue(1_000, today: today)
+        #expect(draft.status == .providerSnapshot, "typed back, so it is the statement's again")
+        #expect(draft.source == "Sample statement")
+        draft.setStatus(.scenario)
+        draft.setValue(3_000, today: today)
+        #expect(draft.status == .scenario)
+        #expect(draft.source == HoldingSnapshot.ownerSource)
+    }
+
+    @Test("a new holding keeps what was typed for it")
+    func newHolding() throws {
+        var draft = HoldingDraft(today: today)
+        draft.name = "Sample bond"
+        draft.setValue(5, today: today)
+        draft.invested = 4
+        draft.note = "Sample"
+        let made = try #require(draft.applied(to: [], newID: "n").first)
+        #expect(made.invested == 4)
+        #expect(made.note == "Sample")
+        #expect(made.status == .reported)
+        #expect(made.source == HoldingSnapshot.ownerSource)
+        draft.invested = .infinity
+        #expect(draft.problem == "That invested amount is too large.")
+    }
+}
+
+@Suite("Held money payment edits")
+struct HeldPaymentEditsTests {
+    @Test("saving a payment under its id changes it in place and keeps the list in date order")
+    func editsPayment() {
+        let entry = HeldMoney(id: "h", person: "Sample", accountLabel: "Savings", principal: 1_000, heldFrom: "2027-01-01",
+                              taxRatePercent: 31.2, payments: [
+                                  HeldMoneyPayment(id: "p1", date: "2027-01-05", amount: 10),
+                                  HeldMoneyPayment(id: "p2", date: "2027-01-10", amount: 20, note: "Sample"),
+                              ])
+        let next = entry.recordingPayment(HeldMoneyPayment(id: "p1", date: "2027-01-20", amount: 15))
+        #expect(next.payments.map(\.id) == ["p2", "p1"])
+        #expect(next.payments.map(\.amount) == [20, 15])
+    }
+}

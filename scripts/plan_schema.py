@@ -391,6 +391,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         text("reserveNote"),
         many("assumptions", "RoadmapAssumption"),
         many("events", "RoadmapEvent"),
+        texts("deletedEventIDs", "written by the app: lines deleted here, so their reminders can be completed",
+              ["example-deleted-line"]),
     ]),
     "RoadmapBalance": ("The starting balance as plans saved it before `financeWorkspace.bankCash`.", [
         number("amount", "rupees", 400000, required=True, low=-1e12, high=1e12), day("asOf", required=True),
@@ -525,6 +527,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
     "JobSwitchWorkspace": ("The search for a new job.", [
         one("profile", "JobSearchProfile"), one("current", "JobCurrentPackage"), many("leads", "JobLead"),
         day("updatedOn"), one("lastSearch", "JobSearchRun", "written by the app"),
+        texts("removedLinks", "written by the app: postings deleted here, so a sync or search does not bring them back",
+              ["https://example.com/jobs/9"]),
     ]),
     "JobSearchProfile": ("What to look for. Pay is fixed cash, rupees a year.", [
         texts("roles", example=["Sample role"]), texts("skills"), money("minFixedAnnual", high=1e12),
@@ -546,6 +550,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         F("link", "joblink", "the listing, http or https", "https://example.com/jobs/1", required=True),
         text("source"), day("foundOn"), word("status", LEAD_STATUS, "\"new\" when absent"), text("note"),
         day("nextDate"), one("fit", "JobFit", "written by the app; dropped if any required key is missing"),
+        texts("ownFields", "written by the app: which of company, role and pay were changed here and a sync keeps",
+              ["pay"]),
     ]),
     "JobFit": ("How well an opening fits the résumé; written by the app.", [
         whole("score", "0 to 100", 70, required=True, low=0, high=100),

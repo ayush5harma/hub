@@ -256,7 +256,10 @@ extension FinanceWorkspace {
             if posting.source?.contains(".") != true { posting.source = nil }
             return posting
         }
+        // A search is not the owner asking again, so what they deleted stays deleted.
+        let removed = Set(record.removedLinks ?? [])
         let fresh = record.newLeads(from: attributed, today: today)
+            .filter { lead in JobLink.key(lead.link).map { !removed.contains($0) } ?? true }
         record.leads += fresh
         let said = remarks.map { LedgerText.shown($0, max: 200) }.filter { !$0.isEmpty }.prefix(3)
         record.lastSearch = JobSearchRun(at: at, added: fresh.count, remarks: said.isEmpty ? nil : Array(said))

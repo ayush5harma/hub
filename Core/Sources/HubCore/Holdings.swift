@@ -96,22 +96,34 @@ public struct HoldingDraft: Equatable, Identifiable, Sendable {
     public var access: HoldingAccess?
     public var availableOn: String
     public var plannedUse: String
+    /// What was paid; nil is not known, which is not the same as nothing.
+    public var invested: Double?
+    public var note: String
+    public private(set) var status: EvidenceStatus
+    public private(set) var source: String
     private let originalValue: Double?
     private let originalAsOf: String
+    private let originalStatus: EvidenceStatus
+    private let originalSource: String
     private var dateChosen = false
+    private var statusChosen = false
+    private var sourceChosen = false
 
     public var id: String { holdingID ?? "new" }
     public var isNew: Bool { holdingID == nil }
 
     public init(today: String) {
         holdingID = nil; name = ""; value = nil; asOf = today; access = nil; availableOn = ""; plannedUse = ""
-        originalValue = nil; originalAsOf = today
+        invested = nil; note = ""; status = .reported; source = HoldingSnapshot.ownerSource
+        originalValue = nil; originalAsOf = today; originalStatus = .reported; originalSource = HoldingSnapshot.ownerSource
     }
 
     public init(_ holding: HoldingSnapshot) {
         holdingID = holding.id; name = holding.name; value = holding.value; asOf = holding.asOf
         access = holding.access; availableOn = holding.availableOn ?? ""; plannedUse = holding.plannedUse ?? ""
+        invested = holding.invested; note = holding.note; status = holding.status; source = holding.source
         originalValue = holding.value; originalAsOf = holding.asOf
+        originalStatus = holding.status; originalSource = holding.source
     }
 
     /// A new figure is today's unless the owner picked its date: the old date would misdate it. The change
@@ -119,12 +131,32 @@ public struct HoldingDraft: Equatable, Identifiable, Sendable {
     public mutating func setValue(_ new: Double?, today: String) {
         value = new
         if !dateChosen { asOf = new == originalValue ? originalAsOf : today }
+        refreshEvidence()
     }
 
     public mutating func setDate(_ day: String) {
         guard day != asOf else { return }
         asOf = day
         dateChosen = true
+        refreshEvidence()
+    }
+
+    public mutating func setStatus(_ new: EvidenceStatus) {
+        guard new != status else { return }
+        status = new
+        statusChosen = true
+    }
+
+    public mutating func setSource(_ new: String) {
+        guard new != source else { return }
+        source = new
+        sourceChosen = true
+    }
+
+    /// A changed figure is the owner's word unless they say otherwise, and the sheet shows that before Save.
+    private mutating func refreshEvidence() {
+        if !statusChosen { status = figureChanged ? .reported : originalStatus }
+        if !sourceChosen { source = figureChanged ? HoldingSnapshot.ownerSource : originalSource }
     }
 
     private var figureChanged: Bool { value != originalValue || asOf != originalAsOf }
@@ -133,6 +165,7 @@ public struct HoldingDraft: Equatable, Identifiable, Sendable {
     public var problem: String? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Enter a name." }
         guard let value, value.isFinite, value >= 0, value <= 1e12 else { return "Enter the value." }
+        if let invested, !(invested.isFinite && invested >= 0 && invested <= 1e12) { return "That invested amount is too large." }
         if figureChanged || isNew, HeldDay.number(asOf) == nil { return "Pick the date the value is from." }
         return nil
     }
@@ -144,15 +177,18 @@ public struct HoldingDraft: Equatable, Identifiable, Sendable {
         let index = holdingID.flatMap { id in holdings.firstIndex { $0.id == id } }
         var holding = index.map { holdings[$0] } ?? HoldingSnapshot(
             id: newID, name: name.trimmingCharacters(in: .whitespacesAndNewlines), value: value, asOf: asOf,
-            status: .reported, source: HoldingSnapshot.ownerSource)
+            status: status, source: source)
         // A holding removed while its sheet was open stays removed.
         if index == nil, !isNew { return holdings }
+        holding.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         if figureChanged {
             holding.value = value
             holding.asOf = asOf
-            holding.status = .reported
-            holding.source = HoldingSnapshot.ownerSource
         }
+        holding.status = status
+        holding.source = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        holding.invested = invested
+        holding.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         holding.access = access
         holding.availableOn = access == .locked && !availableOn.isEmpty ? availableOn : nil
         holding.plannedUse = use.isEmpty ? nil : use
