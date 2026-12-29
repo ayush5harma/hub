@@ -71,6 +71,8 @@ taught it, so read the code it points at before altering that behaviour.
   defects it found; `EventKitSyncLiveTests` works in a list of its own name.
   Measured (iOS 27.0): an occurrence changed by hand has no recurrence rule and its own identifier, so
   group a series by external identifier without "/RID=" and remove those one by one; compare dates by field.
+  Calendar and list names are plan settings (`HubCalendarRules`): absent fields keep a saved plan's old
+  names, `PlanData.blank` writes generic ones. No calendar or list name is a default for a new person.
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows
@@ -78,9 +80,8 @@ taught it, so read the code it points at before altering that behaviour.
 
 ## The to-do list
 
-- There is one list: `TodoList.items` on `Overdue` (`Core/Sources/HubCore/TodoList.swift`,
-  `DueItems.swift`). Every screen, count, widget line and the assistants' agenda
-  reads it. Do not build a second list or a second "late" rule.
+- There is one list: `TodoList.items` on `Overdue` (`Core/Sources/HubCore/TodoList.swift`, `DueItems.swift`). Every
+  screen, count, widget line and the assistants' agenda reads it. Do not build a second list or a second "late" rule.
 - Some rows are derived from records (advance tax from the tax year, loan
   interest from the loan account). A money roadmap line may name the rows it
   stands for in `covers`; while that line is open the derived row is not listed,
@@ -121,8 +122,7 @@ taught it, so read the code it points at before altering that behaviour.
   screens already show: never documents, account or card numbers, addresses,
   body measurements or medication names
   (`Core/Sources/HubCore/LedgerSnapshot.swift`).
-- Report a vulnerability privately (`SECURITY.md`); private reporting is on for
-  the repository.
+- Report a vulnerability privately (`SECURITY.md`); private reporting is on for the repository.
 
 ## iPad layout (28 Dec 2026)
 

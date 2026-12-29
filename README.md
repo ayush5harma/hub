@@ -306,13 +306,12 @@ going there.
   you make yourself are not imported.
 - **A plan update can undo a delete.** One that adds an item you have deleted
   brings it back.
-- **Hub looks for calendars and lists by name.** New events from Ask Hub
-  and Siri go to the iCloud calendar named **Calendar**, and Health blocks do too unless you
-  pick another under **Connections**. A calendar named **Family** is never
-  written. Reminders go to the list you pick there; else to the one list with
-  "Master Plan" in its name (with several,
-  Hub asks you to choose); else to a list named **Hub Health**, which Hub makes
-  when needed (a reminder added by Ask Hub goes to your default list instead).
+- **Which calendar and list Hub uses** is set under **Connections**. New events
+  go to the calendar you choose, else the device's default; reminders to the list
+  you choose, else your default list; a calendar listed under **Calendars to
+  leave alone** is never written. A plan from an earlier Hub keeps what it did,
+  by name: the iCloud calendar **Calendar**, **Family** left alone, and the list
+  with "Master Plan" in its name or one named **Hub Health**.
 
 [docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
 changing it takes.
