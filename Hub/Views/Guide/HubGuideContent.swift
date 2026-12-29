@@ -466,7 +466,7 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.10-55"
+    static let edition = "3.11-56"
     /// The version the list is named after on screen: the edition's own. `version` stopped being a name anyone
     /// should read once releases moved on without the tour (28 Dec 2026: 3.6 opened on "What's New in Hub 3.2").
     static var shown: String { String(edition.prefix { $0 != "-" }) }
@@ -480,6 +480,8 @@ enum HubWhatsNew {
     }
 
     static let items: [Item] = [
+        Item(symbol: "arrow.triangle.2.circlepath", title: "Reminders and Calendar, both ways",
+             detail: "Move or tick one of Hub's reminders or calendar blocks in Apple's apps and Hub follows; change it in Hub and Apple's apps follow. Nothing moves either way until you say yes once on this device, and Today names each change with an Undo. Repeating items and time zones are never changed for you."),
         Item(symbol: "cross.case.fill", title: "Insurance, side by side",
              detail: "Health keeps your health covers and Home keeps the term cover for the loan. Type in the quotes you were given and compare them fact by fact, with what is not known shown as not known. The term cover says whether it is assigned to the lender and whether it reaches what the loan could come to."),
         Item(symbol: "square.and.pencil", title: "Change it yourself",
@@ -496,8 +498,6 @@ enum HubWhatsNew {
              detail: "A payment you have already planned on the Money roadmap, such as advance tax or loan interest, now stands in for Hub's own reminder of it, so it is listed once, on the day you chose."),
         Item(symbol: "arrow.down.circle.fill", title: "Update check",
              detail: "When you open Hub it asks GitHub, at most once a day, whether a newer version is out, and shows a banner on Today if one is. Switch it off in Settings."),
-        Item(symbol: "doc.text.fill", title: "Résumé and job fit",
-             detail: "Job switch keeps your résumé: preview it, share it, or tell your hub what to change and see the new page before you keep it. On your tap it sends the résumé to your hub, and each open job shows how well it fits and what is missing."),
     ]
 
     /// Under UI tests the sheet would cover the screens they drive, so a DEBUG launch can skip it

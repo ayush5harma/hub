@@ -57,20 +57,20 @@ taught it, so read the code it points at before altering that behaviour.
   (28 Dec 2026: 35 of 39 skipped on a second device). Refresh the base from the
   phone's own `plan.json` now and then (drop `ledger`, keep `appliedPatches`,
   carry `pendingPatches` over); `hub_profile.py check` skips recorded groups.
-- Reminders and Calendar (29 Dec 2026): Hub knows its own items by their
-  `hub://health/...` link or by the identifier it saved when it linked one,
-  never by title or notes. Whether one is moved,
+- Reminders and Calendar (29 Dec 2026): Hub knows its own items by their `hub://health/...` link or by the
+  identifier it saved when it linked one, never by title or notes. Whether one is moved,
   removed or only shown as "Check" is decided by the pure functions in
   `Hub/HealthRecordRules.swift`, which the EventKit code calls; change a rule
-  there with a test per case, and never add a delete that skips them. Nothing
-  is changed before the person sees the list and taps Apply. No test may touch
-  the real Reminders or Calendar; `EventKitLiveFlowTests` runs the real
-  framework on a simulator only, when `TEST_RUNNER_HUB_EVENTKIT_LIVE=1`. Run it
-  after any change to these rules: the fakes missed four defects it found.
-  Measured there (iOS 27.0 local store): an occurrence changed by hand has no
-  recurrence rule and its own identifier, so group a series by external
-  identifier without "/RID=" and remove such occurrences one by one; compare
-  dates read back by field, never with `==`.
+  there with a test per case, and never add a delete that skips them. Creating,
+  removing, series replacement and restarts wait for Apply. Linked items
+  (`LinkedSync`) move neither way before this device's one-time yes
+  (`AppleSync.agreed`); after it, both ways. Never change an item's time zone,
+  or write or take in a repeating one (routine series aside); "Removed" needs
+  two looks 30 s apart while its list can be seen. No test may touch a person's
+  own lists: `EventKitLiveFlowTests` is simulator only and the fakes missed four
+  defects it found; `EventKitSyncLiveTests` works in a list of its own name.
+  Measured (iOS 27.0): an occurrence changed by hand has no recurrence rule and its own identifier, so
+  group a series by external identifier without "/RID=" and remove those one by one; compare dates by field.
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows
