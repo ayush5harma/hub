@@ -4,10 +4,10 @@ import HubCore
 @testable import Hub
 
 /// Importing a profile folder into a data folder of the test's own. The folder imported is a copy of
-/// template/profile, which is invented; the simulator reads it straight from the repository on this Mac.
+/// template/profile, which is invented; a simulator reads it straight from the repository on this Mac, and a
+/// device, which cannot, skips these tests (SourceTree).
 @MainActor final class HubProfileImportTests: XCTestCase {
-    private let template = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("../template/profile").standardizedFileURL
+    private var template: URL { get throws { try SourceTree.url("template/profile") } }
     private let today = "2027-01-05"
 
     private func temporaryDirectory() throws -> URL {
@@ -150,7 +150,8 @@ import HubCore
         // A file where the résumé folder has to be: the documents are copied first, then this fails.
         try Data("x".utf8).write(to: directory.appendingPathComponent("Resume"))
 
-        XCTAssertThrowsError(try target.apply(try stagedTemplate()))
+        let profile = try stagedTemplate()
+        XCTAssertThrowsError(try target.apply(profile))
 
         XCTAssertFalse(exists(directory, "Documents/Sample loan letter.pdf"))
         XCTAssertFalse(exists(directory, "cards.json"))
@@ -164,7 +165,8 @@ import HubCore
         // A folder where plan.json has to be written: everything before the plan succeeds.
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("plan.json/blocked"),
                                                 withIntermediateDirectories: true)
-        XCTAssertThrowsError(try target.apply(try stagedTemplate()))
+        let profile = try stagedTemplate()
+        XCTAssertThrowsError(try target.apply(profile))
         XCTAssertFalse(exists(directory, "cards.json"))
         XCTAssertFalse(exists(directory, "Documents/Sample loan letter.pdf"))
         XCTAssertFalse(exists(directory, "Resume/resume.tex"))

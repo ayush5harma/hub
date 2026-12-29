@@ -112,6 +112,13 @@ class GenerateProjectTests(unittest.TestCase):
         for word in ("app-extension", "Embed App Extensions", "name = HubWidgets;", "W.swift"):
             self.assertNotIn(word, project)
 
+    def test_the_app_finds_the_frameworks_inside_itself(self):
+        # A Debug build links the package as a framework in the app; with no run path to that folder the app
+        # ran on a simulator and died at launch on a device (29 Dec 2026).
+        self.assertEqual(self.tree.run().returncode, 0)
+        self.assertIn("$(inherited) @executable_path/Frameworks",
+                      settings(self.tree.project(), "LD_RUNPATH_SEARCH_PATHS"))
+
     def test_no_config_gives_the_public_project_only(self):
         output = self.ok()
         self.assertPublic(self.tree.project())

@@ -8,8 +8,9 @@ import HubCore
 /// "Update from files" on the phone: PDFs and workbooks read through PDFKit and the readers, passwords, and
 /// the one save Apply makes. Every file is made here or is a fictional fixture.
 @MainActor final class TaxImportModelTests: XCTestCase {
-    private static let statement = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Core/Tests/HubCoreTests/Fixtures/ExampleTaxBankStatement.xlsx")
+    private static var statement: URL {
+        get throws { try SourceTree.url("Core/Tests/HubCoreTests/Fixtures/ExampleTaxBankStatement.xlsx") }
+    }
 
     private static let payslipLines = [
         "EXAMPLE SOFTWARE PRIVATE LIMITED", "Payslip for the month of Nov 2026", "Name: Example Person",
@@ -131,7 +132,7 @@ import HubCore
 
     func testAPickedFileIsReadFromWhereItIs() async throws {
         let model = TaxImportModel(year: "2026-27")
-        model.pick([Self.statement, URL(fileURLWithPath: "/nowhere/missing.pdf")])
+        model.pick([try Self.statement, URL(fileURLWithPath: "/nowhere/missing.pdf")])
         XCTAssertTrue(model.isBusy)
         await model.settle()
         XCTAssertEqual(model.files.documents.map(\.fileName), ["ExampleTaxBankStatement.xlsx"])

@@ -284,6 +284,11 @@ def generate(project: Path, who: Identity, private_files: list[Path]) -> None:
         "INFOPLIST_FILE": "Hub/Info.plist",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.finance",
         "INFOPLIST_KEY_UIApplicationSupportsDocumentBrowser": "NO",
+        # A Debug build links HubCore as a framework inside the app. Without this run path the app found it
+        # only at the build folder's own path, so it ran on a simulator and died at launch on a device
+        # ("Library not loaded: @rpath/HubCore_..._PackageProduct", iPad Pro 11-inch, 29 Dec 2026). A Release
+        # build links the package statically and was never affected.
+        "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
         "PRODUCT_BUNDLE_IDENTIFIER": who.bundle,
         # Info.plist's HubUpdateRepository; empty turns the update check off and hides its settings.
         "HUB_UPDATE_REPOSITORY": who.update_repository,
