@@ -210,6 +210,15 @@ extension PlanData {
         }
     }
 
+    func isTickedInHub(_ item: LinkedItem) -> Bool {
+        item.kind == .todo && tasks.first { $0.id == item.id }?.tickedInHub == true
+    }
+
+    mutating func setTickedInHub(_ ticked: Bool, _ item: LinkedItem) {
+        guard let index = tasks.firstIndex(where: { $0.id == item.id }) else { return }
+        tasks[index].tickedInHub = ticked ? true : nil
+    }
+
     public func linkedDone(_ item: LinkedItem) -> Bool? {
         switch item.kind {
         case .checkpoint: milestone(item.id)?.completed

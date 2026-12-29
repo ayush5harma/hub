@@ -78,6 +78,8 @@ public enum LinkedTasks {
     public static let previewLines = 2
     /// Said where a to-do was ticked in Hub and its repeating reminder was not.
     public static let repeatingNote = "The reminder repeats, so Hub left it as it is"
+    /// Said once it no longer repeats and is still open there.
+    public static let hubTickNote = "Ticked in Hub while the reminder repeated, and still open in Reminders. Tick it there, or untick it here."
 
     /// Live wins: a readable reminder's due date and completion replace the task's. A reminder
     /// without a due date keeps the task's own date (the owner cleared it, or never set one).
@@ -93,8 +95,10 @@ public enum LinkedTasks {
             return LinkedTask(task: task, source: .reminderMissing, note: "Linked reminder not found · showing Hub’s date")
         case .found(let reminder):
             var live = task
-            // One that repeats is ticked in Hub alone, so Hub's own tick is the one shown.
-            live.complete = reminder.repeats ? task.complete : reminder.completed
+            // One that repeats is ticked in Hub alone, so Hub's own tick is the one shown, and it stays shown
+            // when the repeat is turned off.
+            let hubOnly = task.tickedInHub == true && task.complete && !reminder.completed
+            live.complete = reminder.repeats || hubOnly ? task.complete : reminder.completed
             var note: String?
             if let due = reminder.dueDate, !due.isEmpty {
                 live.dueDate = due
@@ -102,6 +106,7 @@ public enum LinkedTasks {
                 note = "The reminder has no date · showing Hub’s date"
             }
             if reminder.repeats && task.complete { note = repeatingNote }
+            else if hubOnly { note = hubTickNote }
             return LinkedTask(task: live, source: .reminder, reminder: reminder,
                               notesPreview: preview(reminder.notes), note: note)
         }

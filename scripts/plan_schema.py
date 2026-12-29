@@ -242,6 +242,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         day("dueDate", "empty when there is none", blank=True), text("notes"),
         flag("retired", "no longer relevant; kept on record", False),
         text("reminderID", "written by the app when the to-do is linked to an Apple Reminder", "example-reminder"),
+        flag("tickedInHub", "written by the app: ticked in Hub while its reminder repeated, so the reminder was not", False),
         one("link", "TaskLink", "a web page the to-do is done on"),
         one("liveCheck", "TaskLiveCheck", "a status page Hub reads by itself"),
     ]),

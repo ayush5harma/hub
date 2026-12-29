@@ -99,7 +99,7 @@ public enum LinkedSync {
     /// takes nothing in and writes nothing, only remembering what agrees and saying what differs; asking moves
     /// nothing either way, and lists what it would write (`pending`) and take in (`incoming`).
     public static func reconcile(_ plan: PlanData, observed: [Observation], today: String,
-                                 mode: AppleSync.Mode? = nil) -> Result {
+                                 mode: AppleSync.Mode? = nil, now: Date = Date()) -> Result {
         var next = plan
         let before = plan.hubConnections?.sync ?? AppleSync()
         var sync = before
@@ -122,7 +122,7 @@ public enum LinkedSync {
         }
         for item in order {
             settle(item, groups[item] ?? [], plan: &next, items: &items, writes: &writes, incoming: &incoming,
-                   today: today, mode: mode)
+                   today: today, mode: mode, now: now)
         }
         sync.items = items.isEmpty ? nil : items
         if sync != before { store(sync, in: &next) }
@@ -221,7 +221,7 @@ public enum LinkedSync {
 
     private static func settle(_ item: LinkedItem, _ observed: [Observation], plan: inout PlanData,
                                items: inout [String: LinkedState], writes: inout [Write],
-                               incoming: inout [Write], today: String, mode: AppleSync.Mode) {
+                               incoming: inout [Write], today: String, mode: AppleSync.Mode, now: Date) {
         var sides: [Side] = []
         for observation in observed {
             let raw = observation.key.raw
@@ -254,6 +254,10 @@ public enum LinkedSync {
             state.removed = nil
             state.check = nil
             if found.repeats {
+                // Hub shows its own tick while it repeats, so it is remembered as Hub's for when it stops.
+                if item.kind == .todo, let done = found.done, let mine = plan.linkedDone(item) {
+                    plan.setTickedInHub(mine && !done, item)
+                }
                 // Nothing agreed is kept, so that once it stops repeating a difference is asked about.
                 var kept = LinkedState(link: found.link, change: state.change, retitle: state.retitle,
                                        place: state.place, tick: state.tick, others: state.others)
@@ -269,7 +273,7 @@ public enum LinkedSync {
                 state.base = earlier
                 moved = true
             }
-            let behind = withoutStale(&found, &state)
+            let behind = withoutStale(&found, &state, now: now)
             var side = Side(observation: observation, found: found, state: state, sprintMoved: moved)
             side.write.key = observation.key
             side.take.key = observation.key
@@ -289,13 +293,22 @@ public enum LinkedSync {
         }
     }
 
+    /// What a write replaced is compared for a day at most: a read that has not caught up by then is not going
+    /// to, and a comparison kept for ever would refuse the person's own return to the old value.
+    private static let staleLimit: TimeInterval = 86_400
+
     /// Takes out of a read what may only be Hub's own last write not yet showing: a value Hub replaced, on an item
-    /// not changed since. One read that has moved past it, or a later change to the item, ends the doubt.
-    private static func withoutStale(_ found: inout Observation.Found, _ state: inout LinkedState) -> Bool {
+    /// not changed since. One read that has moved past it, a later change to the item, or `staleLimit` after the
+    /// write, whichever comes first, ends the doubt.
+    private static func withoutStale(_ found: inout Observation.Found, _ state: inout LinkedState, now: Date) -> Bool {
         guard var last = state.last else { return false }
-        let written = last.at.flatMap { try? Date($0, strategy: .iso8601) }
+        guard let written = last.at.flatMap({ try? Date($0, strategy: .iso8601) }),
+              now.timeIntervalSince(written) < staleLimit else {
+            state.last = nil
+            return false
+        }
         // The instant is kept to the second.
-        let later = written.flatMap { written in found.modified.map { $0.timeIntervalSince(written) > 1 } } ?? false
+        let later = found.modified.map { $0.timeIntervalSince(written) > 1 } ?? false
         var behind = false
         if let old = last.when.flatMap(LinkedMoment.init(text:)), let seen = found.moment {
             if !later, seen.matches(old), state.when.flatMap(LinkedMoment.init(text:))?.matches(seen) != true {
@@ -340,8 +353,12 @@ public enum LinkedSync {
             guard let outside = sides[index].found.done, let mine = plan.linkedDone(item) else { continue }
             if !mine, let status = plan.linkedStatus(item) { sides[index].state.was = status }
             var result = verdict(plan: mine, outside: outside, synced: sides[index].state.done, matches: ==)
+            // A tick only Hub has is neither sent nor taken back: the person says which.
+            let own = plan.isTickedInHub(item)
+            if own && mine && !outside { result = .check }
+            else if own { plan.setTickedInHub(false, item) }
             // Hub already shows a to-do with its reminder's tick, recorded or not.
-            if result == .check && item.kind == .todo { result = .adopt }
+            if result == .check && item.kind == .todo && !(own && mine) { result = .adopt }
             let app = sides[index].app.name
             let differs = outside ? "It is ticked in \(app) and open in Hub." : "It is open in \(app) and ticked in Hub."
             switch result {
@@ -360,7 +377,7 @@ public enum LinkedSync {
                     && !holds(sides[index].state, plan, item).done:
                 sides[index].write.done = mine
             case .adopt: sides[index].checks.append("\(differs) \(off)")
-            case .check: sides[index].checks.append(differs)
+            case .check: sides[index].checks.append(own ? LinkedTasks.hubTickNote : differs)
             default: break
             }
         }

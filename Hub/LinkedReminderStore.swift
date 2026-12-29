@@ -137,6 +137,7 @@ extension PlanStore {
             note = LinkedTasks.repeatingNote
         }
         data.tasks[index].complete = complete
+        data.tasks[index].tickedInHub = note == nil ? nil : true
         return note
     }
 }

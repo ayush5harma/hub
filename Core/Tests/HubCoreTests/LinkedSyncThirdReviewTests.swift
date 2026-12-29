@@ -36,8 +36,9 @@ final class LinkedSyncThirdReviewTests: XCTestCase {
         found.modified = modified
         return .init(key: LinkedKey(app, item), found: found)
     }
-    private func pass(_ plan: PlanData, _ observed: [Rules.Observation], mode: AppleSync.Mode = .on) -> Rules.Result {
-        Rules.reconcile(plan, observed: observed, today: today, mode: mode)
+    private func pass(_ plan: PlanData, _ observed: [Rules.Observation], mode: AppleSync.Mode = .on,
+                      after seconds: TimeInterval = 30) -> Rules.Result {
+        Rules.reconcile(plan, observed: observed, today: today, mode: mode, now: wroteAt.addingTimeInterval(seconds))
     }
     private func state(_ plan: PlanData, _ app: LinkedApp, _ item: LinkedItem) -> LinkedState? { plan.linkedState(app, item) }
     private func record(_ id: String, _ url: String = "", _ moment: String = "2031-03-28 07:00", title: String = "Week 4",
@@ -105,6 +106,95 @@ final class LinkedSyncThirdReviewTests: XCTestCase {
         XCTAssertEqual(stale.plan.financeWorkspace?.roadmap?.events[0].status, .done)
         XCTAssertEqual(stale.plan.linkedTitle(fee), "Fee paid")
         XCTAssertTrue(stale.writes.isEmpty)
+    }
+
+    func testWhatAWriteReplacedIsKeptForADayAtMost() {
+        let old = [seen(.reminders, week4, "2031-03-28 07:00", done: false)]
+        let within = pass(written(), old, after: 86_400 - 60)
+        XCTAssertEqual(time(within.plan), "2031-03-28 08:00")
+        XCTAssertNotNil(state(within.plan, .reminders, week4)?.last)
+        let later = pass(written(), old, after: 86_400 + 60)
+        XCTAssertEqual(time(later.plan), "2031-03-28 07:00")
+        XCTAssertNil(state(later.plan, .reminders, week4)?.last)
+    }
+
+    func testAReadThatShowsTheWriteEndsItAtOnce() {
+        let shown = pass(written(), [seen(.reminders, week4, "2031-03-28 08:00", done: false)], after: 5)
+        XCTAssertNil(state(shown.plan, .reminders, week4)?.last)
+    }
+
+    // MARK: A tick only Hub has
+
+    private func papers(done: Bool, repeats: Bool) -> [Rules.Observation] {
+        let found = Rules.Observation.Found(link: "r-papers", moment: LinkedMoment(text: "2031-06-03"), done: done,
+                                            title: "Collect papers", place: "list", repeats: repeats)
+        return [.init(key: LinkedKey(.reminders, todo), found: found)]
+    }
+
+    private func shown(_ plan: PlanData, reminderDone: Bool, repeats: Bool) -> LinkedTask {
+        let reminder = LinkedReminderSnapshot(identifier: "r-papers", title: "Collect papers", dueDate: "2031-06-03",
+                                              completed: reminderDone, repeats: repeats)
+        return LinkedTasks.merge(plan.tasks[0], source: LinkedReminderTable(hasAccess: true, reminders: ["EXT-9": reminder]))
+    }
+
+    /// Ticked in Hub while the reminder repeats, then the repeat is turned off.
+    private func tickedWhileRepeating() -> PlanData {
+        var ticked = pass(plan(), papers(done: false, repeats: false)).plan
+        ticked.tasks[0].complete = true
+        return pass(ticked, papers(done: false, repeats: true)).plan
+    }
+
+    func testATickOnlyHubHasStaysWhenTheRepeatIsTurnedOff() {
+        let repeating = tickedWhileRepeating()
+        XCTAssertEqual(repeating.tasks[0].tickedInHub, true)
+        for mode in [AppleSync.Mode.on, .ask, .off] {
+            let after = pass(repeating, papers(done: false, repeats: false), mode: mode)
+            XCTAssertTrue(after.plan.tasks[0].complete, "\(mode)")
+            XCTAssertTrue(after.writes.isEmpty && after.incoming.isEmpty && after.pending.isEmpty, "\(mode)")
+            XCTAssertEqual(state(after.plan, .reminders, todo)?.check?.hasPrefix(LinkedTasks.hubTickNote), true, "\(mode)")
+        }
+        let row = shown(repeating, reminderDone: false, repeats: false)
+        XCTAssertTrue(row.task.complete)
+        XCTAssertEqual(row.note, LinkedTasks.hubTickNote)
+    }
+
+    func testATickSetWithoutAPassIsNotSentLaterEither() {
+        var ticked = pass(plan(), papers(done: false, repeats: false)).plan
+        ticked.tasks[0].complete = true
+        ticked.tasks[0].tickedInHub = true
+        let after = pass(ticked, papers(done: false, repeats: false))
+        XCTAssertTrue(after.writes.isEmpty)
+        XCTAssertNotNil(state(after.plan, .reminders, todo)?.check)
+    }
+
+    func testThePersonsOwnAnswerEndsTheQuestion() {
+        let ticked = pass(tickedWhileRepeating(), papers(done: true, repeats: false))
+        XCTAssertNil(ticked.plan.tasks[0].tickedInHub)
+        XCTAssertNil(state(ticked.plan, .reminders, todo)?.check)
+        let reopened = pass(ticked.plan, papers(done: false, repeats: false))
+        XCTAssertFalse(reopened.plan.tasks[0].complete, "an untick made there afterwards is an ordinary one")
+        var unticked = tickedWhileRepeating()
+        unticked.tasks[0].complete = false
+        unticked.tasks[0].tickedInHub = nil
+        let cleared = pass(unticked, papers(done: false, repeats: false))
+        XCTAssertFalse(cleared.plan.tasks[0].complete)
+        XCTAssertNil(state(cleared.plan, .reminders, todo)?.check)
+    }
+
+    // MARK: The zone of a reminder's date
+
+    func testAReminderWithNoZoneOfItsOwnHasItsCalendars() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = london
+        var parts = DateComponents(year: 2031, month: 3, day: 28, hour: 7, minute: 0)
+        XCTAssertNil(Rules.zone(of: parts))
+        parts.calendar = calendar
+        XCTAssertNil(parts.timeZone)
+        XCTAssertEqual(Rules.zone(of: parts), london)
+        XCTAssertEqual(Rules.instant(parts), calendar.date(from: DateComponents(year: 2031, month: 3, day: 28, hour: 7)))
+        parts.timeZone = india
+        XCTAssertEqual(Rules.zone(of: parts), india, "its own comes first")
+        XCTAssertNil(Rules.zone(of: nil))
     }
 
     // MARK: Nothing moves before the yes
@@ -322,5 +412,10 @@ final class LinkedSyncStoredFieldTests: XCTestCase {
         XCTAssertNil(state.others)
         let written = try JSONDecoder().decode(LinkedWrite.self, from: Data("{}".utf8))
         XCTAssertEqual(written, LinkedWrite())
+    }
+
+    func testAToDoSavedBeforeTheHubOnlyTickStillLoads() throws {
+        let task = try JSONDecoder().decode(JourneyTask.self, from: Data(#"{"id":"a","stage":"After purchase","title":"T","detail":"","required":true,"complete":true,"dueDate":"","notes":""}"#.utf8))
+        XCTAssertNil(task.tickedInHub)
     }
 }

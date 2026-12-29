@@ -130,7 +130,7 @@ actor AppleReader {
             url: reminder.url?.absoluteString ?? "", title: reminder.title ?? "",
             moment: moment(reminder.dueDateComponents), done: reminder.isCompleted,
             doneByHub: reminder.isCompleted && reminder.notes?.hasSuffix(HubScheduleService.completedByHub) == true,
-            repeats: reminder.hasRecurrenceRules, zone: reminder.dueDateComponents?.timeZone?.identifier,
+            repeats: reminder.hasRecurrenceRules, zone: LinkedSync.zone(of: reminder.dueDateComponents)?.identifier,
             place: reminder.calendar?.calendarIdentifier ?? "", modified: reminder.lastModifiedDate)
     }
 

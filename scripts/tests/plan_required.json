@@ -126,6 +126,7 @@
     "notes": "",
     "retired": false,
     "reminderID": "example-reminder",
+    "tickedInHub": false,
     "link": {
      "title": "Status page",
      "url": "https://example.com/page",
@@ -1297,6 +1298,7 @@
   "/tasks/0/notes",
   "/tasks/0/retired",
   "/tasks/0/reminderID",
+  "/tasks/0/tickedInHub",
   "/tasks/0/link",
   "/tasks/0/link/title",
   "/tasks/0/link/url",

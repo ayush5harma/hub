@@ -516,10 +516,14 @@ extension LinkedSync {
         return due
     }
 
+    /// The zone a reminder's date is in: its own, else its calendar's. The one place that says so, for what the
+    /// preview compares and for what is read back.
+    public static func zone(of parts: DateComponents?) -> TimeZone? { parts?.timeZone ?? parts?.calendar?.timeZone }
+
     /// The instant of a reminder's date, in its own zone or else this device's.
     public static func instant(_ components: DateComponents) -> Date? {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = components.timeZone ?? HealthEngine.calendar.timeZone
+        calendar.timeZone = zone(of: components) ?? HealthEngine.calendar.timeZone
         return calendar.date(from: DateComponents(year: components.year, month: components.month, day: components.day,
                                                   hour: components.hour, minute: components.minute))
     }

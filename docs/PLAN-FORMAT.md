@@ -199,6 +199,7 @@ One to-do of the purchase.
 | `notes` | text | yes |  | `""` |
 | `retired` | true or false |  | no longer relevant; kept on record | `false` |
 | `reminderID` | text |  | written by the app when the to-do is linked to an Apple Reminder | `"example-reminder"` |
+| `tickedInHub` | true or false |  | written by the app: ticked in Hub while its reminder repeated, so the reminder was not | `false` |
 | `link` | object: [`TaskLink`](#tasklink) |  | a web page the to-do is done on |  |
 | `liveCheck` | object: [`TaskLiveCheck`](#tasklivecheck) |  | a status page Hub reads by itself |  |
 

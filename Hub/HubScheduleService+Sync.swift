@@ -97,7 +97,7 @@ extension HubScheduleService: AppleRecords {
         let shift = new.timeIntervalSince(old)
         if let start = reminder.startDateComponents, let was = LinkedSync.instant(start) {
             reminder.startDateComponents = LinkedSync.dueComponents(
-                AppleReader.planMoment(was.addingTimeInterval(shift), zone: start.timeZone), replacing: start)
+                AppleReader.planMoment(was.addingTimeInterval(shift), zone: LinkedSync.zone(of: start)), replacing: start)
         }
         reminder.alarms = reminder.alarms?.map { alarm in
             guard let at = alarm.absoluteDate else { return alarm }

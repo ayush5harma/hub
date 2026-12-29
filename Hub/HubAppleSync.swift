@@ -118,7 +118,7 @@ final class HubAppleSync {
             let fresh = looked.suspected.keys.contains { suspected[$0] == nil }
             suspected = looked.suspected
             if fresh { lookAgain(store: store) }
-            let result = LinkedSync.reconcile(store.data, observed: looked.observed, today: today)
+            let result = LinkedSync.reconcile(store.data, observed: looked.observed, today: today, now: now)
             pending = result.pending
             incoming = result.incoming
             if result.plan.hubConnections?.sync != store.data.hubConnections?.sync { store.data = result.plan }
