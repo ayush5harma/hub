@@ -178,6 +178,13 @@ public enum PlanValidation {
             try date(cover.dueDate, "insurance.covers.dueDate", required: false)
         }
         try uniqueIDs(plan.quotes.map(\.id), "insurance.quotes.id")
+        // A quote no cover holds is shown nowhere, and two choices for one cover would both read "Chosen".
+        let covers = Set(plan.covers.map(\.id))
+        guard plan.quotes.allSatisfy({ covers.contains($0.coverID) }) else {
+            throw FinanceError.invalidInput("insurance.quotes.coverID")
+        }
+        let chosen = plan.quotes.filter(\.chosen).map(\.coverID)
+        guard Set(chosen).count == chosen.count else { throw FinanceError.invalidInput("insurance.quotes.chosen") }
         for quote in plan.quotes {
             try optionalAmount(quote.coverAmount, "insurance.quotes.coverAmount")
             try optionalAmount(quote.yearlyPremium, "insurance.quotes.yearlyPremium")

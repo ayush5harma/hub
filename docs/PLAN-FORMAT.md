@@ -1374,8 +1374,8 @@ One cover.
 | `status` | one of "toBuy", "applied", "active" |  | "toBuy" when absent | `"toBuy"` |
 | `insurer` | text |  |  | `"Example Insurer"` |
 | `planName` | text |  |  | `"Sample plan"` |
-| `coverAmount` | a number, 0 or more |  | rupees | `1000000` |
-| `yearlyPremium` | a number, 0 or more |  | rupees | `12000` |
+| `coverAmount` | a number, from 0 to 1000000000000 |  | rupees | `1000000` |
+| `yearlyPremium` | a number, from 0 to 1000000000000 |  | rupees | `12000` |
 | `dueDate` | a date written YYYY-MM-DD or empty |  | the day to buy it by, or once `active` its renewal day | `"2027-01-15"` |
 | `policyNote` | text |  |  | `""` |
 | `assignedTo` | text |  | the lender it is assigned to, or is to be | `"Example Bank"` |
@@ -1388,11 +1388,11 @@ One offer for a cover. Leave out what the offer does not say.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `id` | text, not empty | yes | unique within `quotes` | `"example-quote"` |
-| `coverID` | text |  | the `id` of one of `covers` | `"example-cover"` |
+| `coverID` | text |  | the `id` of one of `covers`; a quote without one is refused | `"example-cover"` |
 | `insurer` | text |  |  | `"Example Insurer"` |
 | `planName` | text |  |  | `"Sample plan"` |
-| `coverAmount` | a number, 0 or more |  | rupees | `1000000` |
-| `yearlyPremium` | a number, 0 or more |  | rupees | `12000` |
+| `coverAmount` | a number, from 0 to 1000000000000 |  | rupees | `1000000` |
+| `yearlyPremium` | a number, from 0 to 1000000000000 |  | rupees | `12000` |
 | `roomRentLimit` | text |  | health: the policy's words, or "No limit" | `"No limit"` |
 | `copayPercent` | a number, from 0 to 100 |  | health: your share of each claim | `0` |
 | `existingIllnessWaitMonths` | a whole number, from 0 to 1200 |  | health | `36` |
@@ -1407,7 +1407,7 @@ One offer for a cover. Leave out what the offer does not say.
 | `source` | text |  | where the figures came from | `"The insurer's brochure"` |
 | `asOf` | a date written YYYY-MM-DD or empty |  | the day of the figures | `"2027-01-15"` |
 | `note` | text |  |  | `""` |
-| `chosen` | true or false |  | the one you picked | `false` |
+| `chosen` | true or false |  | the one you picked; at most one for a cover | `false` |
 
 ## AdvisorCall
 

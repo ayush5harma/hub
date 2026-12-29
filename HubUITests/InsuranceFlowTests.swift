@@ -68,7 +68,7 @@ final class InsuranceFlowTests: XCTestCase {
         XCTAssertTrue(lowest.waitForExistence(timeout: 10))
         XCTAssertTrue(lowest.label.contains("Lowest premium"), lowest.label)
         let check = element("quote.demo-quote-b.check", in: app)
-        XCTAssertTrue(check.label.contains("Room rent is limited"), check.label)
+        XCTAssertTrue(check.label.contains("Check room rent"), check.label)
         XCTAssertTrue(check.label.contains("you pay 10%"), check.label)
         shot("insurance-compare")
 

@@ -5,6 +5,8 @@ import HubCore
 struct CoverSheet: View {
     @Environment(PlanStore.self) private var store
     @State private var draft: InsuranceCover
+    /// Said under the date after a change of status has cleared it.
+    @State private var clearedDate: String?
     private let kinds: [CoverKind]
 
     init(cover: InsuranceCover, kinds: [CoverKind]) {
@@ -24,14 +26,16 @@ struct CoverSheet: View {
                     .accessibilityIdentifier("insurance.cover.kind")
                 }
                 HubTextField(title: "Whose", text: $draft.holder, identifier: "insurance.cover.holder")
-                Picker("Status", selection: $draft.status) {
+                Picker("Status", selection: Binding(get: { draft.status },
+                                                    set: { clearedDate = draft.changeStatus(to: $0) })) {
                     ForEach(CoverStatus.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .accessibilityIdentifier("insurance.cover.status")
                 HubDateField(draft.status == .active ? "Renews on" : "Buy by", iso: $draft.dueDate,
                              identifier: "insurance.cover.due")
             } footer: {
-                Text("A cover to buy by a day, or a renewal within 30 days, shows with your to-dos.")
+                Text([clearedDate, "A cover to buy by a day, or a renewal within 30 days, shows with your to-dos."]
+                    .compactMap { $0 }.joined(separator: " "))
             }
             Section {
                 HubTextField(title: "Insurer", text: $draft.insurer, identifier: "insurance.cover.insurer")

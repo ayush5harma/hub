@@ -98,12 +98,14 @@ struct CompareQuotesPage: View {
                     }
                 }
                 Divider().gridCellUnsizedAxes(.horizontal)
-                GridRow {
-                    label("To check").gridCellColumns(quotes.count)
-                }
-                GridRow {
-                    ForEach(quotes) { quote in
-                        check(quote, kind: kind).frame(width: columnWidth, alignment: .leading)
+                if InsuranceCompare.hasChecks(quotes, kind: kind) {
+                    GridRow {
+                        label("To check").gridCellColumns(quotes.count)
+                    }
+                    GridRow {
+                        ForEach(quotes) { quote in
+                            check(quote, kind: kind).frame(width: columnWidth, alignment: .leading)
+                        }
                     }
                 }
                 GridRow {
@@ -129,8 +131,10 @@ struct CompareQuotesPage: View {
                     value(fact, quote, number: number, among: quotes)
                 }
             }
-            label("To check")
-            check(quote, kind: kind)
+            if InsuranceCompare.hasChecks([quote], kind: kind) {
+                label("To check")
+                check(quote, kind: kind)
+            }
             actions(quote)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -188,8 +192,8 @@ struct CompareQuotesPage: View {
             if let missing {
                 Text(missing).foregroundStyle(HubTheme.secondaryText)
             }
-            if warnings.isEmpty && missing == nil {
-                Text("Nothing flagged")
+            if let clear = InsuranceCompare.clearLine(quote, kind: kind) {
+                Text(clear)
             }
         }
         .font(HubType.supporting)

@@ -47,6 +47,18 @@ public extension InsuranceCover {
         check.isShort || check.isOnlySoFar || assignmentStatus == .planned || isPressing(today: today)
     }
 
+    /// "Buy by" and "Renews on" share one stored day, which means something else once a cover is bought,
+    /// or no longer is. Crossing into or out of Active clears it, and the answer says so for the form
+    /// to show; nil when nothing was cleared.
+    mutating func changeStatus(to new: CoverStatus) -> String? {
+        let crossed = (status == .active) != (new == .active)
+        status = new
+        guard crossed, !dueDate.isEmpty else { return nil }
+        dueDate = ""
+        return new == .active ? "The day to buy by was cleared. Enter the renewal date if you know it."
+            : "The renewal date was cleared. Enter the day to buy it by if you have one."
+    }
+
     /// With a lien planned or done and no lender named, the home loan's lender, for the form to show
     /// before anything is saved.
     func namingLender(_ lender: String?) -> InsuranceCover {
@@ -74,18 +86,24 @@ public extension LoanCoverCheck {
 
     /// What the check was made against, with the statement's date when it is the statement's figure.
     func basisText(today: String) -> String {
-        func outstanding(_ amount: Double, _ asOf: String) -> String {
-            let day = DayWording.short(asOf, today: today).map { " on \($0)" } ?? ""
-            return "Against \(Rupees.text(amount)) outstanding on the loan\(day)"
+        func against(_ loan: Double, _ basis: Basis) -> String {
+            switch basis {
+            case .sanctioned:
+                return "Against \(Rupees.text(loan)) sanctioned"
+            case .outstanding(let asOf, let released):
+                let day = DayWording.short(asOf, today: today).map { " on \($0)" } ?? ""
+                guard released > 0 else { return "Against \(Rupees.text(loan)) outstanding on the loan\(day)" }
+                return "Against \(Rupees.text(loan)) owed: \(Rupees.text(loan - released)) outstanding on the loan\(day) "
+                    + "and \(Rupees.text(released)) drawn or due since"
+            }
         }
         switch self {
         case .covers(let loan, let basis), .short(_, let loan, let basis):
-            switch basis {
-            case .outstanding(let asOf): return outstanding(loan, asOf)
-            case .sanctioned: return "Against \(Rupees.text(loan)) sanctioned"
-            }
-        case .coversSoFar(let balance, let sanctioned, let asOf):
-            return outstanding(balance, asOf) + ". \(Rupees.text(sanctioned)) is sanctioned and more is still to be drawn"
+            return against(loan, basis)
+        case .coversSoFar(let loan, let sanctioned, let basis):
+            let rest = sanctioned.map { "\(Rupees.text($0)) is sanctioned, and Hub has no record that it is all drawn" }
+                ?? "The sanctioned amount is not known, so more may still be drawn"
+            return against(loan, basis) + ". " + rest
         case .unknown:
             return "Needs the cover amount and the home loan"
         }
@@ -224,5 +242,16 @@ public extension InsuranceCompare {
     static func missingLine(_ quote: InsuranceQuote, kind: CoverKind) -> String? {
         let unknown = unknownFacts(quote, kind: kind)
         return unknown.isEmpty ? nil : "Not known: " + unknown.map { $0.lowercased() }.joined(separator: ", ")
+    }
+
+    /// Only a health quote has wordings Hub points out, so only there is "nothing flagged" worth saying.
+    static func clearLine(_ quote: InsuranceQuote, kind: CoverKind) -> String? {
+        guard kind == .health, warnings(quote, kind: kind).isEmpty, missingLine(quote, kind: kind) == nil else { return nil }
+        return "Nothing flagged"
+    }
+
+    /// Whether the "To check" row has anything to say for any of these quotes.
+    static func hasChecks(_ quotes: [InsuranceQuote], kind: CoverKind) -> Bool {
+        kind == .health || quotes.contains { !warnings($0, kind: kind).isEmpty || missingLine($0, kind: kind) != nil }
     }
 }

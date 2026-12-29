@@ -811,7 +811,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         text("holder", "whose it is, in your words", "Self"),
         word("status", ("toBuy", "applied", "active"), "\"toBuy\" when absent"),
         text("insurer", example="Example Insurer"), text("planName", example="Sample plan"),
-        money("coverAmount", "rupees", 1000000), money("yearlyPremium", "rupees", 12000),
+        money("coverAmount", "rupees", 1000000, high=1e12), money("yearlyPremium", "rupees", 12000, high=1e12),
         day("dueDate", "the day to buy it by, or once `active` its renewal day", blank=True),
         text("policyNote"),
         text("assignedTo", "the lender it is assigned to, or is to be", "Example Bank"),
@@ -819,9 +819,9 @@ TYPES: dict[str, tuple[str, list[F]]] = {
     ]),
     "InsuranceQuote": ("One offer for a cover. Leave out what the offer does not say.", [
         ident("example-quote", "unique within `quotes`"),
-        text("coverID", "the `id` of one of `covers`", "example-cover"),
+        text("coverID", "the `id` of one of `covers`; a quote without one is refused", "example-cover"),
         text("insurer", example="Example Insurer"), text("planName", example="Sample plan"),
-        money("coverAmount", "rupees", 1000000), money("yearlyPremium", "rupees", 12000),
+        money("coverAmount", "rupees", 1000000, high=1e12), money("yearlyPremium", "rupees", 12000, high=1e12),
         text("roomRentLimit", "health: the policy's words, or \"No limit\"", "No limit"),
         percent("copayPercent", "health: your share of each claim", 0),
         whole("existingIllnessWaitMonths", "health", 36, low=0, high=1200),
@@ -834,7 +834,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         word("criticalIllnessRider", ("yes", "no", "unknown"), "term", "unknown"),
         text("source", "where the figures came from", "The insurer's brochure"),
         day("asOf", "the day of the figures", blank=True), text("note"),
-        flag("chosen", "the one you picked", False),
+        flag("chosen", "the one you picked; at most one for a cover", False),
     ]),
     "AdvisorCall": ("A call noted so it shows as a to-do until done.", [
         text("who", example="An advisor"), day("date", blank=True), clock("time", blank=True), text("note"),
@@ -1359,6 +1359,16 @@ def check_rules(plan: dict, out: Found) -> None:
 
     insurance = part(plan, "insurance")
     within(insurance, "insurance", out, "covers", "quotes")
+    covers = {c.get("id") for _, c in rows(insurance, "covers") if isinstance(c.get("id"), str)}
+    chosen: set = set()
+    for where, quote in listed(insurance, "quotes", "insurance"):
+        cover = quote.get("coverID")
+        if not (isinstance(cover, str) and cover in covers):
+            out.error(f"{where}.coverID", "is not the id of any of the insurance covers")
+        elif quote.get("chosen") is True:
+            if cover in chosen:
+                out.error(f"{where}.chosen", "is true for a second quote of the same cover")
+            chosen.add(cover)
 
     # The app keeps these and shows nothing for them, so they are pointed out rather than refused.
     def dangling(value: object, ids: set, where: str, of: str) -> None:
@@ -1369,9 +1379,6 @@ def check_rules(plan: dict, out: Found) -> None:
     payments = {p.get("id") for _, p in rows(plan, "payments") if isinstance(p.get("id"), str)}
     for index, value in enumerate(part(home, "construction").get("paymentIDs") or []):
         dangling(value, payments, f"homeStatus.construction.paymentIDs[{index}]", "payments")
-    covers = {c.get("id") for _, c in rows(insurance, "covers") if isinstance(c.get("id"), str)}
-    for where, quote in listed(insurance, "quotes", "insurance"):
-        dangling(quote.get("coverID"), covers, f"{where}.coverID", "the insurance covers")
     draws = {d.get("id") for _, d in rows(loan, "draws") if isinstance(d.get("id"), str)}
     for where, question in listed(home, "questions", "homeStatus"):
         dangling(question.get("drawID"), draws, f"{where}.drawID", "the loan's draws")

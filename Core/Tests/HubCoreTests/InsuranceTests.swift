@@ -33,15 +33,15 @@ struct InsuranceTests {
         #expect(try saved(reading.plan)["insurance"] == nil)
     }
 
-    @Test("every field but an id may be left out")
+    @Test("every field but an id, and the cover a quote is for, may be left out")
     func sparseRows() throws {
         var object = try saved(PlanData())
-        object["insurance"] = ["covers": [["id": "a"]], "quotes": [["id": "q"]], "advisorCall": [String: Any]()]
+        object["insurance"] = ["covers": [["id": "a"]], "quotes": [["id": "q", "coverID": "a"]], "advisorCall": [String: Any]()]
         let data = try JSONSerialization.data(withJSONObject: object)
         let strict = try JSONDecoder().decode(PlanData.self, from: data)
         let insurance = try #require(strict.insurance)
         #expect(insurance.covers == [InsuranceCover(id: "a", kind: .other)])
-        #expect(insurance.quotes == [InsuranceQuote(id: "q")])
+        #expect(insurance.quotes == [InsuranceQuote(id: "q", coverID: "a")])
         #expect(insurance.advisorCall == AdvisorCall())
         try PlanValidation.validate(strict)
         object["insurance"] = [String: Any]()
@@ -103,21 +103,31 @@ struct InsuranceTests {
     @Test("amounts, percentages, days and times out of range are refused")
     func validation() {
         func refuses(_ insurance: InsurancePlan) -> Bool {
+            var insurance = insurance
+            if insurance.covers.isEmpty, !insurance.quotes.isEmpty { insurance.covers = [InsuranceCover(id: "c")] }
             var plan = PlanData()
             plan.insurance = insurance
             return (try? PlanValidation.validate(plan)) == nil
         }
         #expect(!refuses(InsurancePlan(covers: [InsuranceCover(id: "c")])))
+        #expect(!refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "c", chosen: true)])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "gone")])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q")])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "c", chosen: true),
+                                               InsuranceQuote(id: "r", coverID: "c", chosen: true)])))
+        #expect(!refuses(InsurancePlan(covers: [InsuranceCover(id: "c"), InsuranceCover(id: "d")],
+                                       quotes: [InsuranceQuote(id: "q", coverID: "c", chosen: true),
+                                                InsuranceQuote(id: "r", coverID: "d", chosen: true)])))
         #expect(refuses(InsurancePlan(covers: [InsuranceCover(id: "c", coverAmount: .infinity)])))
         #expect(refuses(InsurancePlan(covers: [InsuranceCover(id: "c", yearlyPremium: -1)])))
         #expect(refuses(InsurancePlan(covers: [InsuranceCover(id: "c", coverAmount: 2e12)])))
         #expect(refuses(InsurancePlan(covers: [InsuranceCover(id: "c", dueDate: "2027-02-30")])))
         #expect(refuses(InsurancePlan(covers: [InsuranceCover(id: "c"), InsuranceCover(id: "c")])))
         #expect(refuses(InsurancePlan(covers: [InsuranceCover(id: " ")])))
-        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", copayPercent: 101)])))
-        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", existingIllnessWaitMonths: -1)])))
-        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", claimRatioPercent: .nan)])))
-        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverUntilAge: 900)])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "c", copayPercent: 101)])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "c", existingIllnessWaitMonths: -1)])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "c", claimRatioPercent: .nan)])))
+        #expect(refuses(InsurancePlan(quotes: [InsuranceQuote(id: "q", coverID: "c", coverUntilAge: 900)])))
         #expect(refuses(InsurancePlan(advisorCall: AdvisorCall(date: "soon"))))
         #expect(refuses(InsurancePlan(advisorCall: AdvisorCall(time: "25:00"))))
     }
@@ -127,21 +137,13 @@ struct InsuranceTests {
     @Test("the cover is checked against the balance, else the sanction, and unknown stays unknown")
     func loanCheck() {
         let balance = loan(outstanding: 4_000_000)
-        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: balance) == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
+        // No draw rows: nothing says the loan is all drawn, so meeting the balance is not meeting the loan.
+        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: balance)
+                == .coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: asStated))
+        #expect(LoanCoverCheck.of(coverAmount: 6_000_000, loan: balance) == .covers(loan: 4_000_000, basis: asStated))
         #expect(LoanCoverCheck.of(coverAmount: 3_500_000, loan: balance)
-                == .short(by: 500_000, loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
-        // While a draw is still to come, meeting today's balance is not meeting the loan.
-        var drawing = balance
-        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-05-01", amount: 2_000_000)]
-        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: drawing)
-                == .coversSoFar(outstanding: 4_000_000, sanctioned: 6_000_000, asOf: "2027-03-01"))
-        #expect(LoanCoverCheck.of(coverAmount: 6_000_000, loan: drawing)
-                == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
-        #expect(LoanCoverCheck.of(coverAmount: 3_500_000, loan: drawing)
-                == .short(by: 500_000, loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
-        drawing.draws[0].status = .drawn
-        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: drawing)
-                == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+                == .short(by: 500_000, loan: 4_000_000, basis: asStated))
         #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: loan())
                 == .short(by: 1_000_000, loan: 6_000_000, basis: .sanctioned))
         #expect(LoanCoverCheck.of(coverAmount: nil, loan: balance) == .unknown)
@@ -151,13 +153,45 @@ struct InsuranceTests {
         #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: loan(sanctioned: 0)) == .unknown)
     }
 
-    @Test("the lien line says who, to do, or none")
-    func lien() {
-        #expect(InsuranceCover(id: "c", assignedTo: "Example Bank", assignmentStatus: .done).lienText
-                == "Lien: assigned to Example Bank")
-        #expect(InsuranceCover(id: "c", assignmentStatus: .done).lienText == "Lien: assigned to the lender")
-        #expect(InsuranceCover(id: "c", assignmentStatus: .planned).lienText == "Lien: to do")
-        #expect(InsuranceCover(id: "c", assignedTo: "Example Bank").lienText == "No lien")
+    @Test("a release after the statement is owed, though the statement does not show it yet")
+    func releasedSinceTheStatement() {
+        var drawing = loan(outstanding: 4_000_000)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-03-05", amount: 2_000_000)]
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
+        #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: drawing)
+                == .coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: asStated))
+        let released = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01", releasedSince: 2_000_000)
+        for status in [HomeDrawStatus.drawn, .unconfirmed] {
+            drawing.draws[0].status = status
+            #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: drawing)
+                    == .short(by: 1_500_000, loan: 6_000_000, basis: released))
+        }
+        // The day the bank released it counts, not the day it was planned for.
+        drawing.draws[0] = HomeDraw(id: "d", plannedDate: "2027-02-20", amount: 2_000_000, status: .drawn,
+                                    drawnOn: "2027-03-05")
+        #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: drawing)
+                == .short(by: 1_500_000, loan: 6_000_000, basis: released))
+    }
+
+    @Test("a loan is all drawn only when the draws marked drawn reach the sanction and none is still planned")
+    func allDrawn() {
+        var repaid = loan(outstanding: 4_000_000)
+        repaid.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 6_000_000, status: .drawn)]
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
+        #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: repaid) == .covers(loan: 4_000_000, basis: asStated))
+        repaid.draws.append(HomeDraw(id: "e", plannedDate: "2027-05-01", amount: 500_000))
+        #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: repaid)
+                == .coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: asStated))
+    }
+
+    @Test("with no sanctioned amount recorded, the loan is never said to be met")
+    func unknownSanction() {
+        var drawing = loan(sanctioned: 0, outstanding: 4_000_000)
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
+        let soFar = LoanCoverCheck.coversSoFar(loan: 4_000_000, sanctioned: nil, basis: asStated)
+        #expect(LoanCoverCheck.of(coverAmount: 90_000_000, loan: drawing) == soFar)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-05-01", amount: 2_000_000)]
+        #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: drawing) == soFar)
     }
 
     // MARK: comparison
@@ -187,7 +221,7 @@ struct InsuranceTests {
         let quote = InsuranceQuote(id: "a", roomRentLimit: "Single private room", copayPercent: 20,
                                    existingIllnessWaitMonths: 36)
         #expect(InsuranceCompare.warnings(quote, kind: .health) == [
-            "Room rent is limited: Single private room",
+            "Check room rent: Single private room",
             "Co-pay: you pay 20% of each claim",
             "Long wait: an existing illness is covered after 36 months",
         ])
@@ -195,6 +229,8 @@ struct InsuranceTests {
         #expect(InsuranceCompare.warnings(clean, kind: .health) == [])
         #expect(InsuranceCompare.warnings(quote, kind: .term) == [])
         #expect(!InsuranceCompare.limitsRoomRent(""))
+        #expect(!InsuranceCompare.limitsRoomRent("Unlimited"))
+        #expect(!InsuranceCompare.limitsRoomRent("No limit on room rent."))
     }
 
     @Test("what a quote does not say is named, and no figure stands in for it")
@@ -324,7 +360,7 @@ struct InsuranceTests {
         #expect(insurance.quotes.allSatisfy { $0.insurer.hasPrefix("Example ") })
         let term = try #require(insurance.cover("demo-cover-term"))
         #expect(term.termLine(LoanCoverCheck.of(coverAmount: term.coverAmount, loan: plan.homeStatus?.loan))
-                == "Lien: to do · Short by ₹5,28,537")
+                == "Lien: to do · Short by ₹12,28,537", "the draw after the statement is owed too")
         #expect(InsuranceCompare.warnings(try #require(insurance.quotes.first { $0.id == "demo-quote-b" }), kind: .health).count == 2)
         let ids = TodoList.items(plan: plan, cards: CardsWorkspace(), today: "2026-11-16", days: 60).map(\.id)
         #expect(ids.contains("advisorCall:call"))

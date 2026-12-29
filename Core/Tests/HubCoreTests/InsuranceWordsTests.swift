@@ -52,11 +52,17 @@ struct InsuranceWordsTests {
         #expect(LoanCoverCheck.short(by: 0.4, loan: 10, basis: .outstanding(asOf: "")).words(active: true) == "Short by ₹1")
         #expect(LoanCoverCheck.unknown.words(active: true) == "Loan check not known")
         #expect(LoanCoverCheck.unknown.basisText(today: today) == "Needs the cover amount and the home loan")
-        let soFar = LoanCoverCheck.coversSoFar(outstanding: 4_000_000, sanctioned: 8_000_000, asOf: "2027-03-01")
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
+        let soFar = LoanCoverCheck.coversSoFar(loan: 4_000_000, sanctioned: 8_000_000, basis: asStated)
         #expect(soFar.words(active: true) == "Covers the balance so far")
         #expect(soFar.words(active: false) == "Would cover the balance so far")
         #expect(soFar.basisText(today: today)
-                == "Against ₹40,00,000 outstanding on the loan on 1 Mar. ₹80,00,000 is sanctioned and more is still to be drawn")
+                == "Against ₹40,00,000 outstanding on the loan on 1 Mar. ₹80,00,000 is sanctioned, and Hub has no record that it is all drawn")
+        #expect(LoanCoverCheck.coversSoFar(loan: 4_000_000, sanctioned: nil, basis: asStated).basisText(today: today)
+                == "Against ₹40,00,000 outstanding on the loan on 1 Mar. The sanctioned amount is not known, so more may still be drawn")
+        #expect(LoanCoverCheck.short(by: 1_500_000, loan: 6_000_000,
+                                     basis: .outstanding(asOf: "2027-03-01", releasedSince: 2_000_000)).basisText(today: today)
+                == "Against ₹60,00,000 owed: ₹40,00,000 outstanding on the loan on 1 Mar and ₹20,00,000 drawn or due since")
         #expect(!soFar.isShort)
         let term = InsuranceCover(id: "t", kind: .term, status: .active, assignmentStatus: .planned)
         #expect(term.termLine(short) == "Lien: to do · Short by ₹5,00,000")
@@ -89,6 +95,36 @@ struct InsuranceWordsTests {
         #expect(insurance.covers.count == 2)
         #expect(insurance.healthCovers.map(\.id) == ["h"])
         #expect(insurance.termCovers.map(\.id) == ["t"])
+    }
+
+    @Test("a day to buy by is not carried over as a renewal day, or the other way round")
+    func statusChange() {
+        var bought = cover(.toBuy, "2027-03-12")
+        #expect(bought.changeStatus(to: .applied) == nil)
+        #expect(bought.dueDate == "2027-03-12")
+        #expect(bought.changeStatus(to: .active) == "The day to buy by was cleared. Enter the renewal date if you know it.")
+        #expect(bought.status == .active)
+        #expect(bought.dueDate == "")
+        #expect(bought.changeStatus(to: .toBuy) == nil, "nothing to clear")
+        var lapsed = cover(.active, "2027-04-05")
+        #expect(lapsed.changeStatus(to: .active) == nil)
+        #expect(lapsed.dueDate == "2027-04-05")
+        #expect(lapsed.changeStatus(to: .toBuy) == "The renewal date was cleared. Enter the day to buy it by if you have one.")
+        #expect(lapsed.dueDate == "")
+    }
+
+    @Test("\"Nothing flagged\" is said only where something could have been flagged")
+    func clearLine() {
+        let full = InsuranceQuote(id: "a", coverAmount: 1_000_000, yearlyPremium: 12_000, roomRentLimit: "No limit",
+                                  copayPercent: 0, existingIllnessWaitMonths: 24, restoration: .yes, noClaimBonus: "Yes",
+                                  hospitalsNearby: "Three", claimRatioPercent: 98, claimRatioYear: "2025-26")
+        #expect(InsuranceCompare.clearLine(full, kind: .health) == "Nothing flagged")
+        #expect(InsuranceCompare.hasChecks([full], kind: .health))
+        let accident = InsuranceQuote(id: "b", coverAmount: 1_000_000, yearlyPremium: 1_000)
+        #expect(InsuranceCompare.clearLine(accident, kind: .accident) == nil)
+        #expect(!InsuranceCompare.hasChecks([accident], kind: .accident))
+        #expect(InsuranceCompare.hasChecks([accident, InsuranceQuote(id: "c")], kind: .accident))
+        #expect(InsuranceCompare.clearLine(InsuranceQuote(id: "c"), kind: .health) == nil)
     }
 
     @Test("a call reads as who, when and whether it is done")

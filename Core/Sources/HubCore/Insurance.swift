@@ -294,39 +294,44 @@ enum InsuranceText {
 /// How a term cover stands against the home loan.
 public enum LoanCoverCheck: Equatable, Sendable {
     public enum Basis: Equatable, Sendable {
-        /// The balance on the loan account statement dated `asOf`.
-        case outstanding(asOf: String)
+        /// The balance on the loan account statement dated `asOf`, with what the draws show was released
+        /// after it.
+        case outstanding(asOf: String, releasedSince: Double = 0)
         /// The sanctioned amount, used while no statement is in.
         case sanctioned
     }
 
     case covers(loan: Double, basis: Basis)
-    /// Meets the statement's balance but not the sanctioned amount while draws are still to come, so
-    /// the debt can pass the cover.
-    case coversSoFar(outstanding: Double, sanctioned: Double, asOf: String)
+    /// Meets what is owed now, with no record that nothing more will be drawn, so the debt may pass the
+    /// cover. `sanctioned` is nil when no sanctioned amount is recorded.
+    case coversSoFar(loan: Double, sanctioned: Double?, basis: Basis)
     case short(by: Double, loan: Double, basis: Basis)
     /// The cover amount or the loan figure is missing.
     case unknown
 
     public static func of(coverAmount: Double?, loan: HomeLoanStatus?) -> LoanCoverCheck {
         guard let coverAmount, coverAmount > 0, AmountLimit.holds(coverAmount), let loan else { return .unknown }
-        let figure: Double
-        let basis: Basis
-        if let account = loan.account {
-            figure = account.outstanding
-            basis = .outstanding(asOf: account.asOf)
-        } else {
-            guard loan.sanctionedAmount > 0 else { return .unknown }
-            figure = loan.sanctionedAmount
-            basis = .sanctioned
+        let sanctioned = loan.sanctionedAmount > 0 && AmountLimit.holds(loan.sanctionedAmount) ? loan.sanctionedAmount : nil
+        guard let account = loan.account else {
+            guard let sanctioned else { return .unknown }
+            return coverAmount >= sanctioned ? .covers(loan: sanctioned, basis: .sanctioned)
+                : .short(by: sanctioned - coverAmount, loan: sanctioned, basis: .sanctioned)
         }
-        guard AmountLimit.holds(figure), figure >= 0 else { return .unknown }
-        if let account = loan.account, coverAmount >= figure, coverAmount < loan.sanctionedAmount,
-           AmountLimit.holds(loan.sanctionedAmount), loan.draws.contains(where: { $0.status != .drawn }) {
-            return .coversSoFar(outstanding: figure, sanctioned: loan.sanctionedAmount, asOf: account.asOf)
+        // As LoanPlan.terms counts them: a draw not marked planned, released after the statement's day, is
+        // owed although the statement does not show it (29 Dec 2026).
+        let released = loan.draws.filter { $0.status != .planned && ($0.drawnOn ?? $0.plannedDate) > account.asOf }
+            .reduce(0) { $0 + max($1.amount, 0) }
+        let owed = account.outstanding + released
+        guard AmountLimit.holds(account.outstanding), account.outstanding >= 0, AmountLimit.holds(owed) else { return .unknown }
+        let basis = Basis.outstanding(asOf: account.asOf, releasedSince: released)
+        if coverAmount < owed { return .short(by: owed - coverAmount, loan: owed, basis: basis) }
+        // Met in full only when the cover reaches the whole sanction, or the draws marked drawn do and
+        // none is still planned. A balance alone does not say whether more is coming.
+        let drawn = loan.draws.filter { $0.status == .drawn }.reduce(0) { $0 + max($1.amount, 0) }
+        if let sanctioned, coverAmount >= sanctioned || (drawn >= sanctioned && !loan.draws.contains { $0.status == .planned }) {
+            return .covers(loan: owed, basis: basis)
         }
-        return coverAmount >= figure ? .covers(loan: figure, basis: basis)
-            : .short(by: figure - coverAmount, loan: figure, basis: basis)
+        return .coversSoFar(loan: owed, sanctioned: sanctioned, basis: basis)
     }
 }
 
@@ -368,7 +373,8 @@ public enum InsuranceCompare {
     /// limit to check, in the person's own words.
     private static let noRoomRentLimit: Set<String> = [
         "none", "nil", "no", "no limit", "no cap", "no sub-limit", "no sub limit", "no room rent limit",
-        "no room rent cap", "no room rent capping", "no capping", "any room", "no limits",
+        "no room rent cap", "no room rent capping", "no capping", "any room", "no limits", "unlimited",
+        "no limit on room rent", "no cap on room rent",
     ]
 
     public static func limitsRoomRent(_ text: String) -> Bool {
@@ -382,7 +388,7 @@ public enum InsuranceCompare {
         guard kind == .health else { return [] }
         var result: [String] = []
         if limitsRoomRent(quote.roomRentLimit) {
-            result.append("Room rent is limited: \(quote.roomRentLimit.trimmingCharacters(in: .whitespacesAndNewlines))")
+            result.append("Check room rent: \(quote.roomRentLimit.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
         if let copay = quote.copayPercent, copay > 0 {
             result.append("Co-pay: you pay \(percent(copay)) of each claim")
