@@ -30,10 +30,11 @@ public extension InsuranceCover {
         }
     }
 
-    /// The line under a health cover's name: "Active, renews 5 Apr · 2 quotes".
+    /// The line under a health cover's name: "Super top-up · Active, renews 5 Apr · 2 quotes". The insurer and
+    /// plan lead because a base cover and its top-up otherwise read alike (iPad, 29 Dec 2026).
     func listLine(quotes: Int, today: String) -> String {
         let count = quotes == 0 ? nil : quotes == 1 ? "1 quote" : "\(quotes) quotes"
-        return [stateText(today: today), count].compactMap { $0 }.joined(separator: " · ")
+        return [productName, stateText(today: today), count].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The line under a term cover's name: its lien, then the check against the loan.

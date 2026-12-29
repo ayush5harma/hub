@@ -53,6 +53,13 @@ import HubCore
         for id in HubToolCatalog.removedTools.keys where HubToolCatalog.item(id) == nil {
             XCTAssertNotNil(HubRouter.destination(for: URL(string: "hub://\(id)")!), id)
         }
+        // A page that is its category and has no tool of its own is reached by the category's name
+        // (the two cover pages could not be linked to at all in 3.10).
+        XCTAssertEqual(HubRouter.destination(for: URL(string: "hub://health-cover")!), .tab(.health, [.category(.healthCover)]))
+        XCTAssertEqual(HubRouter.destination(for: URL(string: "hub://term-cover")!), .tab(.home, [.category(.termCover)]))
+        for category in HubCategory.allCases {
+            XCTAssertNotNil(HubRouter.destination(for: URL(string: "hub://\(category.rawValue)")!), category.rawValue)
+        }
         XCTAssertNil(HubToolCatalog.successor(of: "roadmap"), "a tool that still exists is never redirected")
         XCTAssertEqual(HubCategory.history.title, "Purchase record")
         for word in ["TDS", "stamp duty", "furniture", "price paid"] {

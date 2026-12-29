@@ -60,7 +60,9 @@ import Observation
         // Tool ids are camel case ("cardImport"); hosts arrive lowercased from some callers.
         guard let tool = HubToolCatalog.items.first(where: { $0.id.lowercased() == host }) else {
             // A link to a screen that no longer exists opens the page that took its place.
-            return HubToolCatalog.successor(of: host).map { .tab(HubTab($0.area), [.category($0)]) }
+            // Last, a category by its own name: a page with no tool of its own (the two cover pages) has no
+            // other link.
+            return (HubToolCatalog.successor(of: host) ?? HubCategory(rawValue: host)).map { .tab(HubTab($0.area), [.category($0)]) }
         }
         guard let category = tool.category else { return .settings([.tool(tool.id)]) }
         return .tab(HubTab(category.area), tool.isCategoryPage ? [.category(category)] : [.category(category), .tool(tool.id)])
