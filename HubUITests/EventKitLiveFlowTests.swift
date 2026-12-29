@@ -207,28 +207,55 @@ import XCTest
         later.startDate = later.startDate.addingTimeInterval(3600)
         later.endDate = later.endDate.addingTimeInterval(3600)
         try store.save(later, span: .thisEvent, commit: true)
-        let edited = await dump("next and fourth Morning walk moved one hour").events.filter { $0.title == title }
-        XCTAssertEqual(edited.filter(\.detached).count, 2)
+        // One moved to yesterday, though first dated after those above, and one made an appointment.
+        store.reset()
+        let gone = try XCTUnwrap(events(titled: title).dropFirst(6).first)
+        gone.startDate = Date().addingTimeInterval(-86400)
+        gone.endDate = gone.startDate.addingTimeInterval(1800)
+        try store.save(gone, span: .thisEvent, commit: true)
+        store.reset()
+        let second = try XCTUnwrap(events(titled: title).filter { $0.startDate > Date() }.dropFirst().first)
+        second.title = "Doctor instead"
+        try store.save(second, span: .thisEvent, commit: true)
+        let started = text(Date())
+        let start = await dump("two Morning walks moved, one moved to yesterday, one renamed").events
+        let edited = start.filter { $0.title == title }
+        let doctor = start.filter { $0.title == "Doctor instead" }
+        let past = edited.filter { $0.start < started }
+        let moved = edited.filter { $0.detached && $0.start >= started }
+        XCTAssertEqual([doctor.count, past.count, moved.count], [1, 1, 2])
 
         try openConnections()
         let shown = try preview("Calendar")
         XCTAssertEqual(shown.filter { $0.action == "Conflict" }.map(\.summary), [], "one series with changed occurrences is one series")
         XCTAssertEqual(shown.first { $0.id == "routine-h2" }?.action, "Keep")
+        let own = shown.filter { $0.title == "Doctor instead" }
+        XCTAssertEqual(own.map(\.action), ["Check"])
+        XCTAssertTrue(own.first?.detail.contains("You renamed this occurrence; Hub leaves it.") == true, own.first?.detail ?? "")
         try restartToday()
         let moving = try moveRows()
         let ends = moving.filter { $0.detail.hasPrefix("Health · Morning walk, Remove future,") }
         XCTAssertEqual(ends.count, 1, "one row ends the series")
-        XCTAssertTrue(ends.first?.detail.contains("Includes 2 occurrences you changed by hand.") == true, ends.first?.detail ?? "")
+        let named = "Also removes what you moved: " + moved.map { "\($0.day) \(title)" }.joined(separator: ", ") + "."
+        XCTAssertTrue(ends.first?.detail.contains(named) == true, "\(named) in \(ends.first?.detail ?? "")")
+        XCTAssertTrue(moving.contains { $0.detail.hasPrefix("Doctor instead, Check, ") }, "listed, not removed")
         try applyMove()
-        let after = await dump("after restart Apply").events.filter { $0.title == title }
-        // The first new occurrence's day bounds what may remain of the old cycle.
-        let cycles = Set(after.map(\.url))
-        XCTAssertEqual(cycles.count, 1, "one Morning walk cycle is left: \(cycles.sorted())")
-        XCTAssertEqual(Set(after.map(\.day)).count, after.count, "no day holds two Morning walks")
-        XCTAssertEqual(Set(edited.map(\.url)).intersection(cycles), [], "the old cycle's occurrences are gone")
+        let after = await dump("after restart Apply").events
+        XCTAssertEqual(after.filter { $0.title == "Doctor instead" }.map(\.fingerprint), doctor.map(\.fingerprint),
+                       "the appointment survives")
+        let old = Set(edited.map(\.url))
+        XCTAssertEqual(after.filter { old.contains($0.url) && $0.title == title }.map(\.fingerprint), past.map(\.fingerprint),
+                       "of the old walks only the one moved into the past is left")
+        let ahead = after.filter { $0.title == title && $0.start >= started }
+        XCTAssertEqual(Set(ahead.map(\.url)).count, 1, "one Morning walk cycle ahead")
+        XCTAssertEqual(Set(ahead.map(\.day)).count, ahead.count, "no day holds two Morning walks")
         tap("health.move.done")
         try openConnections()
-        try recordSecondPreviews("after restart with a moved occurrence")
+        let again = try preview("Calendar")
+        XCTAssertEqual(again.filter { $0.action == "Conflict" }.map(\.summary), [], "the survivor does not compete with the new series")
+        XCTAssertEqual(again.first { $0.id == "routine-h2" }?.action, "Keep")
+        XCTAssertEqual(again.filter { $0.title == "Doctor instead" }.map(\.action), ["Check"])
+        XCTAssertEqual(again.filter { Self.writingActions.contains($0.action) }.map(\.summary), [], "nothing left to do")
     }
 
     /// Every series a fresh Apply makes starts today or later, so ending one with occurrences behind it
@@ -255,14 +282,35 @@ import XCTest
         try store.save(older, span: .thisEvent, commit: false)
         try store.commit()
         store.reset()
+        // And the Afternoon walk taken over: one occurrence moved, then Hub's link cleared from the series.
+        let other = "Health · Afternoon walk"
+        let third = try XCTUnwrap(events(titled: other).dropFirst(2).first)
+        third.startDate = third.startDate.addingTimeInterval(3600)
+        third.endDate = third.endDate.addingTimeInterval(3600)
+        try store.save(third, span: .thisEvent, commit: true)
+        store.reset()
+        let series = try XCTUnwrap(events(titled: other).first)
+        XCTAssertFalse(series.isDetached)
+        series.url = nil
+        try store.save(series, span: .futureEvents, commit: true)
+        store.reset()
+        let taken = await dump("Afternoon walk link cleared").events.filter { $0.title == other }
+        note("LINKED after clearing: \(taken.filter { !$0.url.isEmpty }.map { "\($0.start) detached \($0.detached)" })")
         let started = Date()
         let past = await dump("Evening walk backdated a week").events.filter { $0.title == title && $0.start < text(started) }
         XCTAssertGreaterThanOrEqual(past.count, 6)
 
         try restartToday()
-        _ = try moveRows()
+        let moving = try moveRows()
+        XCTAssertFalse(moving.contains { $0.detail.hasPrefix("\(other), Remove future,") }, "it is no longer Hub's to end")
+        if taken.contains(where: { !$0.url.isEmpty }) {
+            XCTAssertTrue(moving.contains { $0.detail.hasPrefix("\(other), Check, ") }, "the linked occurrence is pointed out")
+        }
         try applyMove()
-        let after = await dump("after restart Apply").events.filter { $0.title == title }
+        let state = await dump("after restart Apply")
+        let still = Set(state.events.map(\.fingerprint))
+        XCTAssertEqual(taken.filter { !still.contains($0.fingerprint) }.map(\.start), [], "every Afternoon walk taken over stays")
+        let after = state.events.filter { $0.title == title }
         XCTAssertEqual(after.filter { $0.start < text(started) }.map(\.fingerprint), past.map(\.fingerprint), "the past stays as it was")
         XCTAssertEqual(Set(after.filter { $0.start >= text(started) }.map(\.url)).count, 1, "one cycle ahead")
         XCTAssertEqual(Set(after.map(\.day)).count, after.count, "no day holds two Evening walks")

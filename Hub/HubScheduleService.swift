@@ -488,9 +488,17 @@ final class HubScheduleService {
     }
 
     private func futureEvents(in calendar: EKCalendar?, now: Date, through end: Date) -> [EKEvent] {
+        allEvents(in: calendar, from: now, through: end).filter { $0.startDate >= now }
+    }
+    private func allEvents(in calendar: EKCalendar?, from start: Date, through end: Date) -> [EKEvent] {
         guard let calendar else { return [] }
-        return events.events(matching: events.predicateForEvents(withStart: now, end: end, calendars: [calendar]))
-            .filter { $0.startDate >= now }.sorted { $0.startDate < $1.startDate }
+        return events.events(matching: events.predicateForEvents(withStart: start, end: end, calendars: [calendar]))
+            .sorted { $0.startDate < $1.startDate }
+    }
+    private func occurrence(_ event: EKEvent) -> HealthCalendarPlanner.Occurrence {
+        .init(seriesID: seriesKey(event), marker: event.url?.absoluteString ?? "", notes: event.notes, title: event.title,
+              start: event.startDate, weekdays: Self.repeatingWeekdays(event), detached: event.isDetached,
+              id: event.eventIdentifier ?? "")
     }
     func previewHealthCalendar(store: PlanStore) async throws -> HubSchedulePreview {
         try await permission(.event)
@@ -506,19 +514,21 @@ final class HubScheduleService {
         }
         // Include prior cycle tails, while bounding the read to this one selected calendar.
         let horizon = max(end, HealthEngine.calendar.date(byAdding: .day, value: 366, to: now)!)
-        let existing = futureEvents(in: calendar, now: now, through: horizon)
+        // A year back as well: a past occurrence says whose a series is, and one moved into the past
+        // must be stepped around when the series ends.
+        let recent = allEvents(in: calendar, from: HealthEngine.calendar.date(byAdding: .day, value: -366, to: now)!, through: horizon)
+        let existing = recent.filter { $0.startDate >= now }
         // Routine decisions are pure (HealthCalendarPlanner); EventKit objects are only mapped in and out.
         // A changed occurrence has an identifier of its own, so series are told apart by `seriesKey`.
-        let ending = Dictionary(grouping: existing, by: seriesKey).mapValues {
-            HealthCalendarPlanner.seriesRemoval($0, detached: \.isDetached, start: \.startDate, now: now)
+        let ending = Dictionary(grouping: recent, by: seriesKey).mapValues { series in
+            let facts = series.map(occurrence)
+            return HealthCalendarPlanner.seriesRemoval(series, detached: \.isDetached,
+                                                       kept: { HealthCalendarPlanner.keptOccurrenceReason(occurrence($0), in: facts) != nil },
+                                                       start: \.startDate, original: { $0.occurrenceDate ?? $0.startDate }, now: now)
         }
         // Every event is passed in: Hub's own by their marker, and the owner's repeating series so
         // the planner can adopt one that is already the same block instead of adding a copy.
-        let occurrences = existing.map { event in
-            HealthCalendarPlanner.Occurrence(seriesID: seriesKey(event), marker: event.url?.absoluteString ?? "",
-                                                    notes: event.notes, title: event.title, start: event.startDate,
-                                                    weekdays: Self.repeatingWeekdays(event), detached: event.isDetached)
-        }
+        let occurrences = recent.map(occurrence)
         let routinePlan = HealthCalendarPlanner.routines(workspace: workspace, occurrences: occurrences, now: now) { id in
             ending[id].map { $0.map { stamp($0.item) }.joined(separator: ";") } ?? UUID().uuidString
         }
