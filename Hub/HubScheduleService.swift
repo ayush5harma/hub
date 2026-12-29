@@ -755,7 +755,7 @@ extension HubScheduleService {
     private static let completedByHub = "Completed by Hub."
 
     private func roadmapMarker(_ eventID: String) -> URL {
-        URL(string: "hub://finance/roadmap")!.appendingPathComponent(eventID)
+        HubLink.roadmap(eventID)
     }
     private func roadmapEventID(_ url: URL?) -> String? {
         guard let url, url.scheme == "hub", url.host == "finance" else { return nil }

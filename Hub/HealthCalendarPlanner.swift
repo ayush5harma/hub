@@ -96,9 +96,7 @@ enum HealthCalendarPlanner {
     }
 
     static func marker(_ kind: String, _ id: String, cycle: String? = nil) -> URL {
-        var result = URL(string: "hub://health")!.appendingPathComponent(kind).appendingPathComponent(id)
-        if let cycle { result.appendPathComponent(cycle) }
-        return result
+        HubLink.health(kind, id, cycle: cycle)
     }
     static func isRoutineMarker(_ url: URL?) -> Bool {
         url?.scheme == "hub" && url?.host == "health" && url?.pathComponents.dropFirst().first == "routine"
