@@ -82,8 +82,7 @@ final class HeldMoneyStoreTests: XCTestCase {
     /// The import reads and parses away from the main actor (review, Dec 2026: a large workbook inflated and
     /// parsed on it froze the page): `load` is nonisolated and runs here on a detached task.
     func testTheStatementIsReadOffTheMainActor() async throws {
-        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Core/Tests/HubCoreTests/Fixtures/ExampleSavingsStatement.xlsx")
+        let fixture = try SourceTree.url("Core/Tests/HubCoreTests/Fixtures/ExampleSavingsStatement.xlsx")
         let loaded = await Task.detached {
             XCTAssertFalse(Thread.isMainThread)
             return HeldMoneyPage.load(fixture, heldFrom: "2026-05-15", importedOn: "2026-06-21")
