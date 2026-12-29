@@ -146,7 +146,7 @@ private enum HealthWeekday {
 }
 
 /// A time of day that may be left out, stored as "HH:mm".
-private struct HealthTimeField: View {
+struct HealthTimeField: View {
     @Binding var time: String
     let identifier: String
 

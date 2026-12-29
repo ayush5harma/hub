@@ -27,7 +27,7 @@ public struct PlanUpdate: Sendable {
     public var areas: [String] {
         let names = [
             "financeWorkspace": "Finance", "homeStatus": "Home", "healthWorkspace": "Health", "tasks": "To-dos",
-            "moveIn": "Move-in shopping", "snags": "Repairs", "furniture": "Furniture", "payments": "Payments",
+            "moveIn": "Move-in shopping", "insurance": "Insurance", "snags": "Repairs", "furniture": "Furniture", "payments": "Payments",
             "inputs": "Purchase figures",
         ]
         var found: [String] = []

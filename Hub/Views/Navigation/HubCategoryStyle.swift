@@ -17,6 +17,8 @@ extension HubCategory {
         case .moveIn: .green
         // Gray reads as "archive", which Purchase record is.
         case .history: .gray
+        // Health has pink, orange and blue of its own, Home every hue but these: both borrow ones shared already (29 Dec 2026).
+        case .termCover: .orange
         case .roadmap: .indigo
         case .homeLoan: .purple
         case .cards: .orange
@@ -28,6 +30,7 @@ extension HubCategory {
         case .today: .orange
         case .checkpoints: .pink
         case .planApps: .blue
+        case .healthCover: .cyan
         }
     }
 }

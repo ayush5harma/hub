@@ -207,7 +207,7 @@ extension PlanShape {
         root.objects = [
             "inputs": inputs, "decisionWorkspace": decision(inputs: inputs, status: status),
             "financeWorkspace": finance(), "ledger": ledger(), "healthWorkspace": health(),
-            "propertyReview": review(), "homeStatus": home(status: status),
+            "propertyReview": review(), "homeStatus": home(status: status), "insurance": insurance(),
             "meetingPreparation": PlanShape(defaults: template(MeetingPreparation()), lists: [
                 "referenceBrief": reference, "lenderRouteNotes": reference, "liquidityTokenGuidance": reference,
                 "agreementAnnexureDraft": reference, "recommendedSnags": snag]),
@@ -231,6 +231,16 @@ extension PlanShape {
             "appliedPatches": PlanShape(defaults: text("date").merging(["result": .string("skipped")]) { first, _ in first }),
         ]
         return root
+    }
+
+    private static func insurance() -> PlanShape {
+        // An unknown status reads as still to buy, which never claims anyone is covered.
+        let cover = PlanShape(words: ["kind": word(CoverKind.self, .other), "status": word(CoverStatus.self, .toBuy),
+                                      "assignmentStatus": word(AssignmentStatus.self, .none)], freshID: true)
+        let answer = word(PolicyAnswer.self, .unknown)
+        let quote = PlanShape(words: ["restoration": answer, "disabilityWaiver": answer, "criticalIllnessRider": answer],
+                              freshID: true)
+        return PlanShape(lists: ["covers": cover, "quotes": quote])
     }
 
     private static func task(stage: Word) -> PlanShape {

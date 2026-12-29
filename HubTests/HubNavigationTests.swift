@@ -13,9 +13,9 @@ import HubCore
 
     func testCategoriesMatchTheAreaContract() {
         XCTAssertEqual(HubCategory.categories(in: .home).map(\.rawValue),
-                       ["status", "ownership", "loan-draws", "construction", "todos", "handover", "move-in", "history"])
+                       ["status", "ownership", "loan-draws", "construction", "todos", "handover", "move-in", "history", "term-cover"])
         XCTAssertEqual(HubCategory.categories(in: .finance).map(\.rawValue), ["roadmap", "home-loan", "cards", "holdings", "tax", "held", "job-switch"])
-        XCTAssertEqual(HubCategory.categories(in: .health).map(\.rawValue), ["today", "checkpoints", "plan-apps"])
+        XCTAssertEqual(HubCategory.categories(in: .health).map(\.rawValue), ["today", "checkpoints", "plan-apps", "health-cover"])
     }
 
     func testCatalogueHoldsUniqueToolsAndEveryOneIsAnIntentCase() {

@@ -7,16 +7,19 @@ import Foundation
 public enum OverdueKind: String, Equatable, CaseIterable, Sendable {
     case draw, loanInterest, question, constructionTarget, task, repair, roadmap, tax, checkpoint
     /// Today's list only (TodoList): `Overdue` never names these.
-    case cardDue, loanRate, held, jobStep, holdingsSort, holdingsStale
+    case cardDue, loanRate, held, jobStep
+    /// Insurance (Insurance.swift): a call, buying or renewing a cover, and a term cover's lien.
+    case advisorCall, coverDue, termCoverDue, coverLien
+    case holdingsSort, holdingsStale
 
     /// The kinds that belong to the Home area.
     public var isHouse: Bool { area == .home }
 
     public var area: TodoArea {
         switch self {
-        case .draw, .loanInterest, .question, .constructionTarget, .task, .repair, .loanRate: .home
+        case .draw, .loanInterest, .question, .constructionTarget, .task, .repair, .loanRate, .termCoverDue, .coverLien: .home
         case .roadmap, .tax, .cardDue, .held, .jobStep, .holdingsSort, .holdingsStale: .finance
-        case .checkpoint: .health
+        case .checkpoint, .advisorCall, .coverDue: .health
         }
     }
 
@@ -31,6 +34,8 @@ public enum OverdueKind: String, Equatable, CaseIterable, Sendable {
         case .roadmap: "roadmap"
         case .tax: "tax"
         case .checkpoint: "checkpoints"
+        case .advisorCall, .coverDue: "health-cover"
+        case .termCoverDue, .coverLien: "term-cover"
         case .cardDue: "cards"
         case .held: "held"
         case .jobStep: "job-switch"

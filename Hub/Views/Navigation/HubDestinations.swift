@@ -21,6 +21,7 @@ import HubCore
         case .handover: HomeHandoverPage()
         case .moveIn: HomeMoveInPage()
         case .history: PurchaseRecordPage()
+        case .termCover: TermCoverPage()
         case .roadmap: MoneyRoadmapPage()
         case .homeLoan: HomeLoanPage()
         case .cards: CardsRewardsPage()
@@ -31,6 +32,7 @@ import HubCore
         case .today: HealthTodayPage()
         case .checkpoints: HealthCheckpointsPage()
         case .planApps: HealthPlanAppsPage()
+        case .healthCover: HealthCoverPage()
         }
     }
 

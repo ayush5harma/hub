@@ -1,0 +1,156 @@
+import Foundation
+import Testing
+@testable import HubCore
+
+/// The sentences and flags the insurance pages show. Every value here is invented.
+@Suite("Insurance words")
+struct InsuranceWordsTests {
+    private let today = "2027-03-10"
+
+    private func cover(_ status: CoverStatus, _ day: String = "") -> InsuranceCover {
+        InsuranceCover(id: "c", status: status, dueDate: day)
+    }
+
+    @Test("a cover says where it stands, with the year only for another year")
+    func state() {
+        #expect(cover(.toBuy).stateText(today: today) == "To buy")
+        #expect(cover(.toBuy, "2027-03-20").stateText(today: today) == "To buy by 20 Mar")
+        #expect(cover(.toBuy, "2027-03-01").stateText(today: today) == "To buy, was due 1 Mar")
+        #expect(cover(.applied, "2027-03-20").stateText(today: today) == "Applied")
+        #expect(cover(.active, "2027-04-05").stateText(today: today) == "Active, renews 5 Apr")
+        #expect(cover(.active, "2028-03-05").stateText(today: today) == "Active, renews 5 Mar 2028")
+        #expect(cover(.active, "2027-03-05").stateText(today: today) == "Active, renewal date 5 Mar has passed")
+        #expect(cover(.active, "2027-04-05").listLine(quotes: 2, today: today) == "Active, renews 5 Apr · 2 quotes")
+        #expect(cover(.toBuy).listLine(quotes: 0, today: today) == "To buy")
+        #expect(InsuranceCover(id: "c", holder: " Self ").displayTitle == "Health cover · Self")
+        #expect(InsuranceCover(id: "c", kind: .term).displayTitle == "Term life cover")
+    }
+
+    @Test("a renewal presses within 30 days, a cover to buy only once its day has passed")
+    func pressing() {
+        #expect(cover(.active, "2027-04-09").isPressing(today: today))
+        #expect(!cover(.active, "2027-04-10").isPressing(today: today))
+        #expect(cover(.active, "2027-01-01").isPressing(today: today))
+        #expect(!cover(.toBuy, "2027-03-20").isPressing(today: today))
+        #expect(cover(.toBuy, "2027-03-09").isPressing(today: today))
+        #expect(!cover(.applied, "2027-03-09").isPressing(today: today))
+        #expect(!cover(.active).isPressing(today: today))
+    }
+
+    @Test("only an active policy is said to cover the loan, and a shortfall rounds up")
+    func loanWords() {
+        let covers = LoanCoverCheck.covers(loan: 4_000_000, basis: .outstanding)
+        #expect(covers.words(active: true) == "Covers the loan")
+        #expect(covers.words(active: false) == "Would cover the loan")
+        #expect(covers.basisText == "Against ₹40,00,000 outstanding on the loan")
+        #expect(!covers.isShort)
+        let short = LoanCoverCheck.short(by: 500_000, loan: 6_000_000, basis: .sanctioned)
+        #expect(short.words(active: true) == "Short by ₹5,00,000")
+        #expect(short.basisText == "Against ₹60,00,000 sanctioned")
+        #expect(short.isShort)
+        #expect(LoanCoverCheck.short(by: 0.4, loan: 10, basis: .outstanding).words(active: true) == "Short by ₹1")
+        #expect(LoanCoverCheck.unknown.words(active: true) == "Loan check not known")
+        #expect(LoanCoverCheck.unknown.basisText == "Needs the cover amount and the home loan")
+        let term = InsuranceCover(id: "t", kind: .term, status: .active, assignmentStatus: .planned)
+        #expect(term.termLine(short) == "Lien: to do · Short by ₹5,00,000")
+        #expect(term.needsAttention(covers, today: today))
+        #expect(!InsuranceCover(id: "t", kind: .term, status: .active).needsAttention(covers, today: today))
+        #expect(InsuranceCover(id: "t", kind: .term).needsAttention(short, today: today))
+    }
+
+    @Test("a planned or done lien with no lender takes the home loan's, and no other does")
+    func lender() {
+        let planned = InsuranceCover(id: "t", kind: .term, assignmentStatus: .planned)
+        #expect(planned.namingLender("Example Bank").assignedTo == "Example Bank")
+        #expect(planned.namingLender(nil).assignedTo == "")
+        #expect(InsuranceCover(id: "t", assignedTo: "Another", assignmentStatus: .done).namingLender("Example Bank").assignedTo
+                == "Another")
+        #expect(InsuranceCover(id: "t").namingLender("Example Bank").assignedTo == "")
+    }
+
+    @Test("a cover that is not term life is saved without a lien")
+    func saveClearsLien() {
+        var insurance = InsurancePlan()
+        insurance.save(InsuranceCover(id: "h", assignedTo: "Example Bank", assignmentStatus: .planned))
+        insurance.save(InsuranceCover(id: "t", kind: .term, assignmentStatus: .planned))
+        #expect(insurance.cover("h")?.assignmentStatus == AssignmentStatus.none)
+        #expect(insurance.cover("h")?.assignedTo == "")
+        insurance.setAssignment(cover: "t", .done)
+        #expect(insurance.cover("t")?.assignmentStatus == .done)
+        insurance.setAssignment(cover: "missing", .done)
+        #expect(insurance.covers.count == 2)
+        #expect(insurance.healthCovers.map(\.id) == ["h"])
+        #expect(insurance.termCovers.map(\.id) == ["t"])
+    }
+
+    @Test("a call reads as who, when and whether it is done")
+    func call() {
+        #expect(AdvisorCall(who: "An advisor", date: "2027-03-12", time: "18:30").line(today: today)
+                == "An advisor · 12 Mar at 6:30 pm")
+        #expect(AdvisorCall(date: "2027-03-12", done: true).line(today: today) == "12 Mar · Done")
+        #expect(AdvisorCall().line(today: today) == "No day set")
+        #expect(AdvisorCall.clockText("00:05") == "12:05 am")
+        #expect(AdvisorCall.clockText("12:00") == "12:00 pm")
+        #expect(AdvisorCall.clockText("soon") == "soon")
+    }
+
+    @Test("an insurance to-do knows whether it is open, gone, and what to say")
+    func todoWords() {
+        var insurance = InsurancePlan(
+            covers: [InsuranceCover(id: "t", kind: .term, status: .active, insurer: "Example Life", coverAmount: 10_000_000,
+                                    assignmentStatus: .planned)],
+            advisorCall: AdvisorCall(time: "09:00", note: "Ask about riders"))
+        #expect(insurance.isOpen(.advisorCall, "call") == true)
+        #expect(insurance.isOpen(.coverLien, "t") == true)
+        #expect(insurance.isOpen(.coverDue, "t") == nil)
+        #expect(!insurance.isDeleted(.coverLien, "t"))
+        #expect(insurance.isDeleted(.coverDue, "gone"))
+        #expect(!insurance.isDeleted(.task, "gone"))
+        #expect(insurance.todoWhat(.advisorCall, "call") == ["At 9:00 am.", "Ask about riders"])
+        #expect(insurance.todoWhat(.termCoverDue, "t") == ["₹1,00,00,000 of term cover.", "Example Life"])
+        #expect(insurance.todoWhy(.termCoverDue, "t") == "A policy that is not renewed in time can lapse.")
+        #expect(insurance.todoWhy(.coverDue, "gone") == "You set this day to buy it by.")
+        insurance.advisorCall?.done = true
+        insurance.setAssignment(cover: "t", .done)
+        #expect(insurance.isOpen(.advisorCall, "call") == false)
+        #expect(insurance.isOpen(.coverLien, "t") == false)
+        insurance.advisorCall = nil
+        #expect(insurance.isDeleted(.advisorCall, "call"))
+    }
+
+    @Test("an edit is checked before it is written, and an emptied part leaves the plan")
+    func editing() throws {
+        let plan = PlanData()
+        #expect(try plan.editingInsurance { _ in } == nil)
+        let added = try #require(try plan.editingInsurance { $0.save(InsuranceCover(id: "c")) })
+        #expect(added.insurance?.covers.map(\.id) == ["c"])
+        #expect(throws: (any Error).self) {
+            _ = try added.editingInsurance { $0.save(InsuranceCover(id: "c", coverAmount: -1)) }
+        }
+        let emptied = try #require(try added.editingInsurance { $0.removeCover("c") })
+        #expect(emptied.insurance == nil)
+    }
+
+    @Test("a quote's cell, its name and what is missing are worded")
+    func compareWords() {
+        let a = InsuranceQuote(id: "a", insurer: "Example Insurer A", coverAmount: 1_000_000, yearlyPremium: 12_000)
+        let b = InsuranceQuote(id: "b", yearlyPremium: 14_500)
+        #expect(InsuranceCompare.name(a, number: 1) == "Example Insurer A")
+        #expect(InsuranceCompare.name(b, number: 2) == "Quote 2")
+        #expect(InsuranceCompare.mark(.yearlyPremium, a, among: [a, b]) == "Lowest premium")
+        #expect(InsuranceCompare.mark(.yearlyPremium, b, among: [a, b]) == nil)
+        #expect(InsuranceCompare.mark(.coverAmount, a, among: [a, b]) == nil)
+        #expect(InsuranceCompare.spoken(.yearlyPremium, a, number: 1, among: [a, b])
+                == "Example Insurer A, Premium a year: ₹12,000, Lowest premium")
+        #expect(InsuranceCompare.spoken(.premiumPerLakh, b, number: 2, among: [a, b])
+                == "Quote 2, Premium per lakh of cover: Not known")
+        #expect(InsuranceFact.premiumPerLakh.value(of: a) == "₹1,200")
+        #expect(InsuranceCompare.missingLine(InsuranceQuote(id: "c", coverAmount: 1, yearlyPremium: 1), kind: .accident) == nil)
+        #expect(InsuranceCompare.missingLine(b, kind: .accident) == "Not known: cover, premium per lakh of cover")
+        var insurance = InsurancePlan(quotes: (0..<3).map { InsuranceQuote(id: "\($0)", coverID: "c") })
+        #expect(insurance.canAddQuote(for: "c"))
+        insurance.save(InsuranceQuote(id: "3", coverID: "c"))
+        #expect(!insurance.canAddQuote(for: "c"))
+        #expect(insurance.canAddQuote(for: "other"))
+    }
+}

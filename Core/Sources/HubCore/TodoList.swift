@@ -29,13 +29,13 @@ public enum TodoList {
                              days: Int = soonDays) -> [OverdueItem] {
         items(home: plan.homeStatus, tasks: plan.tasks, repairs: plan.snags,
               finance: plan.financeWorkspace ?? FinanceWorkspace(), health: plan.healthWorkspace, cards: cards,
-              holdings: plan.holdings, today: today, days: days)
+              holdings: plan.holdings, insurance: plan.insurance, today: today, days: days)
             .filter { areas.shows(category: $0.kind.category) }
     }
 
     static func items(home: HomeStatus?, tasks: [JourneyTask], repairs: [SnagItem], finance: FinanceWorkspace,
-                      health: HealthWorkspace?, cards: CardsWorkspace, holdings: [HoldingSnapshot] = [], today: String,
-                      days: Int = soonDays) -> [OverdueItem] {
+                      health: HealthWorkspace?, cards: CardsWorkspace, holdings: [HoldingSnapshot] = [],
+                      insurance: InsurancePlan? = nil, today: String, days: Int = soonDays) -> [OverdueItem] {
         guard let start = HealthEngine.date(today),
               let last = HealthEngine.calendar.date(byAdding: .day, value: days, to: start) else { return [] }
         let end = HealthEngine.dateString(last)
@@ -128,6 +128,7 @@ public enum TodoList {
             }
             add(.jobStep, lead.id, title, lead.nextDate, late: true)
         }
+        if let insurance { result += insuranceRows(insurance, today: today, end: end) }
         // The two chores Investments lists. They have no day, so they are never late.
         let unsorted = holdings.filter { $0.access == nil }.count
         if unsorted > 0 {
@@ -144,6 +145,42 @@ public enum TodoList {
         let covered = Overdue.covered(Overdue.merged(result, home: home), roadmap: finance.roadmap)
         return Overdue.sorted(mergingRoadmap(covered.items, finance: finance, covering: covered.lines))
     }
+
+    /// A call not yet done, a cover still to buy by a day, a renewal within 30 days, and a lien planned on
+    /// an active term cover. Past days stay listed until the record changes, since nothing else says it was
+    /// done. A renewal is also held to the window asked for, so Today's "this week" stays true.
+    private static func insuranceRows(_ insurance: InsurancePlan, today: String, end: String) -> [OverdueItem] {
+        var result: [OverdueItem] = []
+        let notice = HealthEngine.date(today)
+            .flatMap { HealthEngine.calendar.date(byAdding: .day, value: InsuranceCover.renewalNoticeDays, to: $0) }
+            .map(HealthEngine.dateString) ?? today
+        func add(_ kind: OverdueKind, _ id: String, _ title: String, _ day: String, _ amount: Double? = nil, by last: String) {
+            guard HealthEngine.date(day) != nil, day <= last else { return }
+            result.append(OverdueItem(kind: kind, sourceID: id, title: title, date: day, amount: amount))
+        }
+        if let call = insurance.advisorCall, !call.done {
+            let who = call.who.trimmingCharacters(in: .whitespacesAndNewlines)
+            add(.advisorCall, advisorCallID, who.isEmpty ? "Advisor call" : "Advisor call with \(who)", call.date, by: end)
+        }
+        for cover in insurance.covers {
+            let holder = cover.holder.trimmingCharacters(in: .whitespacesAndNewlines)
+            let what = cover.kind.phrase + (holder.isEmpty ? "" : " for \(holder)")
+            let kind: OverdueKind = cover.kind.isTerm ? .termCoverDue : .coverDue
+            switch cover.status {
+            case .toBuy: add(kind, cover.id, "Buy \(what)", cover.dueDate, cover.yearlyPremium, by: end)
+            case .active: add(kind, cover.id, "Renew \(what)", cover.dueDate, cover.yearlyPremium, by: min(end, notice))
+            case .applied: break
+            }
+            if cover.kind.isTerm, cover.status == .active, cover.assignmentStatus == .planned {
+                result.append(OverdueItem(kind: .coverLien, sourceID: cover.id,
+                                          title: "Assign \(what) to \(cover.lenderName ?? "the lender")", date: ""))
+            }
+        }
+        return result
+    }
+
+    /// The one advisor call a plan holds, as its to-do names it.
+    public static let advisorCallID = "call"
 
     /// The roadmap often carries a line for a bill that Hub also knows from its own record. They are
     /// one payment: a card bill or the advance tax stays as the roadmap line, which can be ticked, and

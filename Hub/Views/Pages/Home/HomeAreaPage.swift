@@ -32,6 +32,7 @@ struct HomeAreaPage: View {
             LedgerSuggestionsSection()
             // A loan or a paper added before the steps still has its card.
             if let status = model.status { progress(model, status: status) }
+            TermCoverSection()
         } secondary: {
             if model.status != nil {
                 comingUp(model)
