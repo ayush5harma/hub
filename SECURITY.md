@@ -47,6 +47,8 @@ server itself, which has its own repository.
   found jobs, rows in the sheet's Leads tab (with their status and next date,
   which can show on your to-do list), first shopping options, job fit ratings,
   the last answer of a record check, and a loan rate check that found no change.
+- A backup or profile folder cannot redirect where events and reminders go on a
+  device that has a plan; on one without, the preview names the file's choices.
 - The app talks to your hub over https only and follows no redirect from it.
 - Secrets are Keychain items on this device, not synced.
 - A backup with a password is encrypted with AES-256-GCM, with the key derived

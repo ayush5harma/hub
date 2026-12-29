@@ -43,7 +43,8 @@ for a newer version, which is on until you switch it off.
 
 **What Hub reads from Reminders and Calendar.** To find the items it made or
 your plan links to, it reads, on the phone, every reminder list it can write to
-and every such calendar except one named **Family**, in calendars only from
+and every such calendar except those you told Hub to leave alone (**Family** on
+a plan made before 3.12), in calendars only from
 90 days before to 90 days after the dates of your plan's checkpoints and
 routines. For a linked item it cannot find, it also looks by identifier, and
 for a routine's series in every calendar it can see. Nothing about other items is

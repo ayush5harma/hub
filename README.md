@@ -308,10 +308,13 @@ going there.
   brings it back.
 - **Which calendar and list Hub uses** is set under **Connections**. New events
   go to the calendar you choose, else the device's default; reminders to the list
-  you choose, else your default list; a calendar listed under **Calendars to
-  leave alone** is never written. A plan from an earlier Hub keeps what it did,
-  by name: the iCloud calendar **Calendar**, **Family** left alone, and the list
-  with "Master Plan" in its name or one named **Hub Health**.
+  you choose, else your default list (with neither, Hub may create a list named
+  **Hub Health** when you apply); a calendar listed under **Calendars to leave
+  alone** is never written. A plan from an earlier Hub keeps what it did, by
+  name: the iCloud calendar **Calendar**, **Family** left alone, and the list
+  with "Master Plan" in its name or one named **Hub Health**. A backup, a
+  profile folder or a reset does not change these on a device that has a plan;
+  it can only add calendars to leave alone.
 
 [docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
 changing it takes.

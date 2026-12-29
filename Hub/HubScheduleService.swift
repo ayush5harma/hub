@@ -190,9 +190,10 @@ final class HubScheduleService {
             calendars.map(Self.candidate), savedID: connections.eventCalendarID,
             defaultID: events.defaultCalendarForNewEvents?.calendarIdentifier).title
     }
-    /// The calendars' names for Connections, where access is already given.
+    /// The calendars' names for Connections, where access is already given. Not over the sample, whose
+    /// screens are shown to others.
     func readCalendarsIfAllowed() {
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
+        guard Self.refusal(for: .shared) == nil, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
         writableCalendarsRead = writableCalendars(.event).map(Self.destinationRow)
     }
     static func candidate(_ calendar: EKCalendar) -> HubCalendarRules.Candidate {

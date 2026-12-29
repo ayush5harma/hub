@@ -682,5 +682,10 @@
         "options": []
       }
     ]
+  },
+  "hubConnections": {
+    "calendarsLeftAlone": [],
+    "eventCalendarName": "",
+    "reminderListByName": false
   }
 }

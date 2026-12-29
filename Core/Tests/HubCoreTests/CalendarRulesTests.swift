@@ -47,6 +47,15 @@ final class CalendarRulesTests: XCTestCase {
         XCTAssertEqual(plan.calendarRules, new)
     }
 
+    func testTheSamplePlansAreNewOnesToo() throws {
+        let resources = templateProfile.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Hub/Resources")
+        for name in ["ExamplePlan.json", "DemoRichPlan.json"] {
+            let plan = try PlanData.read(Data(contentsOf: resources.appendingPathComponent(name))).plan
+            XCTAssertEqual(plan.calendarRules, new, name)
+        }
+    }
+
     // MARK: the person's choices
 
     func testChoosingACalendarSendsNewEventsThereToo() {

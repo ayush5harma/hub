@@ -2105,6 +2105,11 @@
    ]
   }
  },
+ "hubConnections": {
+  "calendarsLeftAlone": [],
+  "eventCalendarName": "",
+  "reminderListByName": false
+ },
  "propertyReview": {
   "status": "Reviewed",
   "asOf": "2026-10-17",
