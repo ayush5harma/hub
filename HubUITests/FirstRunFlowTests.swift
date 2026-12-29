@@ -90,7 +90,8 @@ final class FirstRunFlowTests: XCTestCase {
     }
 
     /// The profile door: an import that succeeds ends first run on Today.
-    @MainActor func testImportingAProfileEndsOnToday() {
+    @MainActor func testImportingAProfileEndsOnToday() throws {
+        try UISourceTree.require("template/profile")
         let template = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../template/profile").standardizedFileURL
         let app = XCUIApplication.hub()

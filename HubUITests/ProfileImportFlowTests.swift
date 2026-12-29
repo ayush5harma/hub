@@ -4,7 +4,10 @@ import XCTest
 /// reads it straight from the repository on this Mac; `HubTestProfileFolder` and `HubTestPlanUpdate` stand in
 /// for the system pickers, and the sandbox keeps the plan and cards out of the simulator's own.
 final class ProfileImportFlowTests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try UISourceTree.require("template/profile")
+    }
 
     private let template = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("../template/profile").standardizedFileURL
