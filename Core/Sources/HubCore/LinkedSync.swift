@@ -223,7 +223,7 @@ public enum LinkedSync {
             then.startDate = cycle.startDate
             if let milestone = cycle.milestones.first(where: { $0.id == item.id }),
                HealthEngine.scheduledDate(for: milestone, in: then) == outside.day {
-                return "\(cycle.cycleID)|\(cycle.startDate)"
+                return "\(cycle.cycleID ?? cycle.startDate)|\(cycle.startDate)"
             }
         }
         return nil
