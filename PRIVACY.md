@@ -37,9 +37,17 @@ for a newer version, which is on until you switch it off.
 | --- | --- | --- | --- |
 | Apple Intelligence | Nothing leaves: the model on the phone answers. A build can be made to use Apple's Private Cloud Compute; the published one does not | When you ask with no hub | Turn off Apple Intelligence in iOS Settings |
 | Siri and Shortcuts | What you say, handled as your Siri settings say | When you use them | Do not use Hub's shortcuts |
-| Reminders and Calendar | The entries you preview and apply. A tick or untick of a to-do linked to a reminder, written at once with no preview. What you ask Siri or Shortcuts to add, move or complete, and notes you have them add to a reminder. If that list or calendar is in iCloud, Google or another account, all of it syncs there | Only after you grant access, and then when you apply, tick or ask | Do not grant access, or pick a list kept on the phone |
+| Reminders and Calendar | The entries you preview and apply. A tick or untick of a to-do linked to a reminder, written at once with no preview. Unless **Keep in step automatically** is switched off in Connections, also by itself: a date, time or tick you change on a linked item in Hub, and the title of a linked to-do or money plan line, written to its reminder or event. What you ask Siri or Shortcuts to add, move or complete, and notes you have them add to a reminder. If that list or calendar is in iCloud, Google or another account, all of it syncs there | Only after you grant access, and then when you apply, tick or ask; the automatic writes when Hub opens or comes to the front, when Reminders or Calendar change while it is open, and after you change your plan, never in the background | Do not grant access, or pick a list kept on the phone. The switch stops the writes Hub makes by itself |
 | iCloud or computer backup of the whole phone | Hub's files. Keychain items are tied to this device | As your iOS backup settings say | Turn off Hub under iCloud Backup in iOS Settings |
 | Clipboard | A brief, message or price list you copy. Universal Clipboard can offer it to your other Apple devices | When you tap Copy | Do not copy |
+
+**What Hub reads from Reminders and Calendar.** To find the items it made or
+your plan links to, it reads, on the phone, every reminder list it can write to
+and every such calendar except one named **Family**, from a year back to three
+years ahead. Nothing about other items is stored or sent. A date, tick or title
+you change on a linked item is taken into your plan (the title only for to-dos
+and money plan lines), so from then on it goes wherever that part of the plan
+goes: a backup, Ask Hub, the shared sheet.
 
 ## Files and links you send yourself
 
