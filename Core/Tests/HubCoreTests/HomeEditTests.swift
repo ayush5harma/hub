@@ -302,6 +302,16 @@ struct HomeEditTests {
         #expect(typed.settingOptions(itemID: "sofa", options: kept, research: research).item("sofa")?.priceINR == 28_000)
     }
 
+    @Test("a price typed before anything was chosen stays through the first choice")
+    func typedPriceSurvivesTheFirstChoice() throws {
+        let unpriced = MoveInOption(id: "c", name: "Model C", priceINR: nil)
+        let typed = try list().savingOption(itemID: "sofa", option: unpriced, today: today)
+            .settingPriceAndNote(itemID: "sofa", priceINR: 28_000, note: nil)
+        let chosen = typed.choosingOption(itemID: "sofa", optionID: "c")
+        #expect(chosen.item("sofa")?.priceINR == 28_000 && chosen.totals.chosenINR == 28_000)
+        #expect(typed.removingOption(itemID: "sofa", optionID: "c").item("sofa")?.priceINR == 28_000)
+    }
+
     @Test("an edited payment is refused at zero or an absurd amount, the same as a new one", arguments: [0, 1e30])
     func paymentEditRefusals(amount: Double) throws {
         let plan = try built().savingConstructionPayment(payment("first"), today: today)

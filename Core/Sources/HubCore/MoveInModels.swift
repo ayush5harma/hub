@@ -177,11 +177,12 @@ public struct MoveInItem: Identifiable, Codable, Equatable, Sendable {
     public var cheapestVerifiedPriceINR: Double? { cheapestVerifiedOption?.priceINR }
 
     /// The price that counts for what was chosen: the typed one, else the chosen option's; nil when
-    /// Changes which option is chosen, dropping a price typed for the one before.
+    /// Changes which option is chosen, dropping a price typed for the one before. A price typed while
+    /// nothing was chosen is the item's own, and stays through the first choice.
     mutating func choose(_ optionID: String?) {
         guard optionID != chosenOptionID else { return }
+        if chosenOptionID != nil { priceINR = nil }
         chosenOptionID = optionID
-        priceINR = nil
     }
 
     /// neither is known.
@@ -288,8 +289,8 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     }
 
     /// Picks an option (nil clears the pick). An item still being researched becomes shortlisted:
-    /// picking one is shortlisting it. An id the item does not have changes nothing. A typed price was
-    /// quoted for the choice it was typed beside, so it goes when the choice does.
+    /// picking one is shortlisting it. An id the item does not have changes nothing. A price typed
+    /// beside a chosen option was quoted for it, so it goes when that choice does.
     public func choosingOption(itemID: String, optionID: String?) -> MoveInPlan {
         editing(itemID) { item in
             if let optionID, !item.options.contains(where: { $0.id == optionID }) { return }
