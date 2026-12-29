@@ -310,7 +310,7 @@ enum InsuranceText {
 }
 
 /// How a term cover stands against the home loan. A cover is said to meet it only when it reaches the
-/// largest amount the records say could be owed (29 Dec 2026).
+/// largest amount the records could mean (29 Dec 2026). `words` and `basisText` are in InsuranceWords.
 public enum LoanCoverCheck: Equatable, Sendable {
     /// Records that come to more than the sanctioned amount.
     public struct Excess: Equatable, Sendable {
@@ -324,8 +324,10 @@ public enum LoanCoverCheck: Equatable, Sendable {
 
     public enum Basis: Equatable, Sendable {
         /// The balance on the loan account statement dated `asOf`, with what the draws show was released
-        /// after it. `sameDay` is set only when a draw dated that day is what stops a plain yes.
-        case outstanding(asOf: String, releasedSince: Double = 0, sameDay: Double = 0, excess: Excess? = nil)
+        /// after it. `sameDay` (draws dated that day) and `unconfirmed` (dated before it, not confirmed) are
+        /// set only when the chance that they are outside the balance is what stops a plain yes.
+        case outstanding(asOf: String, releasedSince: Double = 0, sameDay: Double = 0, unconfirmed: Double = 0,
+                         excess: Excess? = nil)
         /// The sanctioned amount, used while no statement is in.
         case sanctioned
         /// No statement, and the draw rows add up to more than the sanction.
@@ -340,6 +342,32 @@ public enum LoanCoverCheck: Equatable, Sendable {
     /// The cover amount or the loan figure is missing.
     case unknown
 
+    /// Every outcome, first match wins. In the terms used here:
+    ///   S        sanctioned amount (may be unrecorded); R: all draw rows added up
+    ///   B        the statement's balance, dated D
+    ///   owed     B + draws marked drawn or not confirmed and dated after D
+    ///   could    owed + draws still planned
+    ///   same     draws marked drawn or not confirmed and dated D (taken as inside B)
+    ///   earlier  draws not confirmed and dated before D (taken as inside B)
+    ///   dues     interest unpaid and charges at D, both part of B
+    ///   disagree no statement: R > S; with one: R or could - dues is over S by more than 1 rupee
+    ///   largest  could + same + earlier, held to R + dues and never under could;
+    ///            when they disagree, the larger of could and (what the records come to + dues)
+    ///   all out  draws marked drawn reach S and none is still planned
+    ///
+    ///   inputs                                              wording (an active cover)
+    ///   no cover amount, no loan, or unusable figures       Loan check not known
+    ///   no statement and no S                               Loan check not known
+    ///   no statement, cover >= max(S, R)                    Covers the loan
+    ///   no statement, cover <  max(S, R)                    Short by max(S, R) - cover
+    ///   cover < owed                                        Short by owed - cover
+    ///   owed <= cover, not all out and cover < S or no S    Covers the balance so far
+    ///   all out or cover >= S, but cover < could            Covers the balance so far
+    ///   could <= cover < largest                            Covers the balance so far
+    ///   cover >= largest, and all out or cover >= S         Covers the loan
+    ///
+    /// Where the records disagree, every wording but "not known" ends " · records disagree". A cover
+    /// that is not active reads "Would cover ..." for "Covers ...".
     public static func of(coverAmount: Double?, loan: HomeLoanStatus?) -> LoanCoverCheck {
         guard let coverAmount, coverAmount > 0, AmountLimit.holds(coverAmount), let loan else { return .unknown }
         let sanctioned = loan.sanctionedAmount > 0 && AmountLimit.holds(loan.sanctionedAmount) ? loan.sanctionedAmount : nil
@@ -358,6 +386,7 @@ public enum LoanCoverCheck: Equatable, Sendable {
         func day(_ draw: HomeDraw) -> String { draw.drawnOn ?? draw.plannedDate }
         let released = total { $0.status != .planned && day($0) > account.asOf }
         let sameDay = total { $0.status != .planned && day($0) == account.asOf }
+        let earlier = total { $0.status == .unconfirmed && day($0) < account.asOf }
         let owed = account.outstanding + released
         let couldOwe = owed + total { $0.status == .planned }
         guard AmountLimit.holds(account.outstanding), account.outstanding >= 0, AmountLimit.holds(couldOwe) else { return .unknown }
@@ -366,11 +395,13 @@ public enum LoanCoverCheck: Equatable, Sendable {
         let paid = HomeLoanPaymentAllocation(payments: account.payments ?? [], interest: account.interest).covered
         let unpaid = account.interest.filter { $0.appliedOn <= account.asOf && ($0.paidOn.map { $0 > account.asOf } ?? true) }
             .reduce(0) { $0 + max($1.amount - (paid[$1.id] ?? 0), 0) }
-        let principal = max(account.outstanding - (account.charges ?? 0) - unpaid, 0)
+        let dues = max(account.charges ?? 0, 0) + unpaid
+        let principal = max(account.outstanding - dues, 0)
         let drawnAndDue = max(principal + couldOwe - account.outstanding, rows)
         let excess = sanctioned.flatMap { drawnAndDue > $0 + 1 ? Excess(total: drawnAndDue, sanctioned: $0) : nil }
-        func basis(sameDay: Double = 0) -> Basis {
-            .outstanding(asOf: account.asOf, releasedSince: released, sameDay: sameDay, excess: excess)
+        func basis(sameDay: Double = 0, unconfirmed: Double = 0) -> Basis {
+            .outstanding(asOf: account.asOf, releasedSince: released, sameDay: sameDay, unconfirmed: unconfirmed,
+                         excess: excess)
         }
         if coverAmount < owed { return .short(by: owed - coverAmount, loan: owed, basis: basis()) }
         // More may be drawn unless the draws marked drawn reach the sanction with none still planned; a
@@ -381,8 +412,12 @@ public enum LoanCoverCheck: Equatable, Sendable {
         guard allDrawn || reachesSanction, coverAmount >= couldOwe else {
             return .coversSoFar(loan: owed, sanctioned: sanctioned, basis: basis())
         }
-        guard coverAmount >= couldOwe + sameDay else {
-            return .coversSoFar(loan: owed, sanctioned: sanctioned, basis: basis(sameDay: sameDay))
+        // A draw the balance may or may not hold cannot put more out than the rows add up to; records
+        // that disagree with the sanction are held to their own total instead.
+        let largest = max(couldOwe, excess.map { $0.total + dues } ?? min(couldOwe + sameDay + earlier, rows + dues))
+        guard coverAmount >= largest else {
+            return .coversSoFar(loan: owed, sanctioned: sanctioned,
+                                basis: basis(sameDay: sameDay, unconfirmed: earlier))
         }
         return .covers(loan: owed, basis: basis())
     }

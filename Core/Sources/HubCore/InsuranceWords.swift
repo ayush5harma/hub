@@ -41,10 +41,11 @@ public extension InsuranceCover {
         "\(lienText) · \(check.words(active: status == .active))"
     }
 
-    /// A term cover to look at: short of the loan or only of what is drawn so far, a lien still to
-    /// do, or a date that presses.
+    /// A term cover to look at: short of the loan or only of what is drawn so far, records that
+    /// disagree, a lien still to do, or a date that presses.
     func needsAttention(_ check: LoanCoverCheck, today: String) -> Bool {
-        check.isShort || check.isOnlySoFar || assignmentStatus == .planned || isPressing(today: today)
+        check.isShort || check.isOnlySoFar || check.recordsDisagree || assignmentStatus == .planned
+            || isPressing(today: today)
     }
 
     /// "Buy by" and "Renews on" share one stored day, which means something else once a cover is bought,
@@ -73,15 +74,30 @@ public extension LoanCoverCheck {
     var isShort: Bool { if case .short = self { true } else { false } }
     var isOnlySoFar: Bool { if case .coversSoFar = self { true } else { false } }
 
-    /// The one check a term cover gets. A cover that is not active yet covers nothing, so it says
-    /// what it would do. A shortfall is rounded up: never "Short by ₹0".
-    func words(active: Bool) -> String {
+    /// The draws and the sanction do not agree, whatever the cover comes to.
+    var recordsDisagree: Bool {
         switch self {
+        case .covers(_, let basis), .coversSoFar(_, _, let basis), .short(_, _, let basis):
+            switch basis {
+            case .drawRecords: true
+            case .outstanding(_, _, _, _, let excess): excess != nil
+            case .sanctioned: false
+            }
+        case .unknown: false
+        }
+    }
+
+    /// The one check a term cover gets, as Home's row and the cover's page both say it. A cover that
+    /// is not active yet covers nothing, so it says what it would do. A shortfall is rounded up: never
+    /// "Short by ₹0".
+    func words(active: Bool) -> String {
+        let answer = switch self {
         case .covers: active ? "Covers the loan" : "Would cover the loan"
         case .coversSoFar: active ? "Covers the balance so far" : "Would cover the balance so far"
         case .short(let gap, _, _): "Short by \(Rupees.text(gap.rounded(.up)))"
         case .unknown: "Loan check not known"
         }
+        return recordsDisagree ? "\(answer) · records disagree" : answer
     }
 
     /// What the check was made against, with the statement's date when it is the statement's figure,
@@ -96,7 +112,7 @@ public extension LoanCoverCheck {
                 return "Against \(Rupees.text(loan)) sanctioned"
             case .drawRecords(let excess):
                 return "Against \(Rupees.text(loan)) in your draw records, " + past(excess)
-            case .outstanding(let asOf, let released, let sameDay, let excess):
+            case .outstanding(let asOf, let released, let sameDay, let unconfirmed, let excess):
                 let day = DayWording.short(asOf, today: today).map { " on \($0)" } ?? ""
                 var sentences = [released > 0
                     ? "Against \(Rupees.text(loan)) owed: \(Rupees.text(loan - released)) outstanding on the loan\(day) "
@@ -109,6 +125,10 @@ public extension LoanCoverCheck {
                     sentences.append("\(Rupees.text(sameDay)) drawn on the statement's day is taken as inside that balance; "
                         + "if it is not, that much more is owed")
                 }
+                if unconfirmed > 0 {
+                    sentences.append("\(Rupees.text(unconfirmed)) not confirmed, dated before the statement, is taken as "
+                        + "inside that balance; if it is not, that much more is owed")
+                }
                 return sentences.joined(separator: ". ")
             }
         }
@@ -118,7 +138,8 @@ public extension LoanCoverCheck {
         case .coversSoFar(let loan, let sanctioned, let basis):
             let text = against(loan, basis)
             // The basis has already said why this is not a plain yes.
-            if case .outstanding(_, _, let sameDay, let excess) = basis, sameDay > 0 || excess != nil { return text }
+            if case .outstanding(_, _, let sameDay, let unconfirmed, let excess) = basis,
+               sameDay > 0 || unconfirmed > 0 || excess != nil { return text }
             let rest = sanctioned.map { "\(Rupees.text($0)) is sanctioned, and Hub has no record that it is all drawn" }
                 ?? "The sanctioned amount is not known, so more may still be drawn"
             return text + ". " + rest

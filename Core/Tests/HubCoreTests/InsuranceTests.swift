@@ -233,6 +233,56 @@ struct InsuranceTests {
                 == .short(by: 500_000, loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
     }
 
+    private func termRow(_ amount: Double, _ drawing: HomeLoanStatus) -> String {
+        InsuranceCover(id: "t", kind: .term, status: .active, coverAmount: amount, assignmentStatus: .planned)
+            .termLine(LoanCoverCheck.of(coverAmount: amount, loan: drawing))
+    }
+
+    @Test("a release not confirmed, dated before the statement, is not assumed to be inside the balance")
+    func unconfirmedBeforeTheStatement() {
+        var drawing = loan(outstanding: 4_000_000)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 6_000_000, status: .drawn),
+                         HomeDraw(id: "e", plannedDate: "2027-02-05", amount: 2_000_000, status: .unconfirmed)]
+        #expect(termRow(4_500_000, drawing) == "Lien: to do · Covers the balance so far · records disagree")
+        #expect(termRow(8_000_000, drawing) == "Lien: to do · Covers the loan · records disagree")
+        #expect(termRow(3_500_000, drawing) == "Lien: to do · Short by ₹5,00,000 · records disagree")
+        // Within the sanction, the month's interest still puts the other reading above the cover.
+        drawing = loan(outstanding: 4_030_000)
+        drawing.account?.interest = [HomeLoanInterestEntry(id: "i", appliedOn: "2027-02-28", amount: 30_000)]
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 4_000_000, status: .drawn),
+                         HomeDraw(id: "e", plannedDate: "2027-02-05", amount: 2_000_000, status: .unconfirmed)]
+        #expect(termRow(6_000_000, drawing) == "Lien: to do · Covers the balance so far")
+        #expect(termRow(6_030_000, drawing) == "Lien: to do · Covers the loan")
+    }
+
+    @Test("records past the sanction never give a plain yes below their own total, repaid or not")
+    func repaidButPastTheSanction() {
+        var drawing = loan(outstanding: 4_000_000)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 8_000_000, status: .drawn)]
+        #expect(termRow(4_500_000, drawing) == "Lien: to do · Covers the balance so far · records disagree")
+        #expect(termRow(8_000_000, drawing) == "Lien: to do · Covers the loan · records disagree")
+    }
+
+    @Test("a draw on the statement's day cannot make a fully drawn loan owe more than was drawn")
+    func sameDayOnAFullLoan() {
+        var drawing = loan(outstanding: 6_000_000)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 4_000_000, status: .drawn),
+                         HomeDraw(id: "e", plannedDate: "2027-03-01", amount: 2_000_000, status: .drawn)]
+        #expect(termRow(6_500_000, drawing) == "Lien: to do · Covers the loan")
+        #expect(termRow(6_000_000, drawing) == "Lien: to do · Covers the loan")
+        // Unpaid interest and charges are owed on top of the draws, and no more than those.
+        drawing.account?.outstanding = 6_035_000
+        drawing.account?.interest = [HomeLoanInterestEntry(id: "i", appliedOn: "2027-02-28", amount: 30_000)]
+        drawing.account?.charges = 5_000
+        #expect(termRow(6_035_000, drawing) == "Lien: to do · Covers the loan")
+        #expect(termRow(6_000_000, drawing) == "Lien: to do · Short by ₹35,000")
+        // Rows that add to less than the balance cannot raise it: the balance stands.
+        drawing = loan(outstanding: 5_500_000)
+        drawing.draws = [HomeDraw(id: "e", plannedDate: "2027-03-01", amount: 2_000_000, status: .drawn)]
+        #expect(termRow(6_000_000, drawing) == "Lien: to do · Covers the loan")
+        #expect(termRow(5_800_000, drawing) == "Lien: to do · Covers the balance so far")
+    }
+
     // MARK: a saved plan is never lost to a bad quote
 
     private func stored(_ insurance: InsurancePlan) throws -> Data {

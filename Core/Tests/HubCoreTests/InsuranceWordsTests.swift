@@ -88,6 +88,21 @@ struct InsuranceWordsTests {
                 + "as inside that balance; if it is not, that much more is owed")
     }
 
+    @Test("the page names the unconfirmed release, and a disagreement is in the answer itself")
+    func unconfirmedAndDisagreeing() {
+        let unconfirmed = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01", unconfirmed: 2_000_000)
+        #expect(LoanCoverCheck.coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: unconfirmed).basisText(today: today)
+                == "Against ₹40,00,000 outstanding on the loan on 1 Mar. ₹20,00,000 not confirmed, dated before the "
+                + "statement, is taken as inside that balance; if it is not, that much more is owed")
+        let excess = LoanCoverCheck.Excess(total: 8_000_000, sanctioned: 6_000_000)
+        let records = LoanCoverCheck.covers(loan: 8_000_000, basis: .drawRecords(excess))
+        #expect(records.words(active: false) == "Would cover the loan · records disagree")
+        #expect(records.recordsDisagree)
+        #expect(InsuranceCover(id: "t", kind: .term, status: .active).needsAttention(records, today: today))
+        #expect(!LoanCoverCheck.covers(loan: 1, basis: .sanctioned).recordsDisagree)
+        #expect(!LoanCoverCheck.unknown.recordsDisagree)
+    }
+
     @Test("a planned or done lien with no lender takes the home loan's, and no other does")
     func lender() {
         let planned = InsuranceCover(id: "t", kind: .term, assignmentStatus: .planned)
