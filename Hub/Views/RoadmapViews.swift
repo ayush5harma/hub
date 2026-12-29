@@ -102,8 +102,18 @@ struct RoadmapRemindersSheet: View {
                                     Text(item.action).font(.footnote.weight(.semibold)).foregroundStyle(HubTheme.secondaryText)
                                 }
                                 Text(item.detail).font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                                if item.action == "Removed" {
+                                    Button("Add it again") {
+                                        run {
+                                            let id = String(item.id.dropFirst("roadmap-".count))
+                                            try await service.addAgain(LinkedKey(.reminders, .roadmap, id), store: store)
+                                            self.preview = try await service.previewRoadmapReminders(store: store)
+                                        }
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
                             }
-                            .accessibilityElement(children: .combine)
+                            .accessibilityElement(children: .contain)
                         }
                         Text("A private local backup is saved before records are changed.").font(.footnote).foregroundStyle(HubTheme.secondaryText)
                     }

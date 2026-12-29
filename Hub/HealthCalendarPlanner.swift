@@ -96,9 +96,7 @@ enum HealthCalendarPlanner {
     }
 
     static func marker(_ kind: String, _ id: String, cycle: String? = nil) -> URL {
-        var result = URL(string: "hub://health")!.appendingPathComponent(kind).appendingPathComponent(id)
-        if let cycle { result.appendPathComponent(cycle) }
-        return result
+        HubLink.health(kind, id, cycle: cycle)
     }
     static func isRoutineMarker(_ url: URL?) -> Bool {
         url?.scheme == "hub" && url?.host == "health" && url?.pathComponents.dropFirst().first == "routine"
@@ -174,7 +172,8 @@ enum HealthCalendarPlanner {
 
     /// `occurrences` are events in start order, past ones included: those say whose a series is, and only
     /// what starts from `now` on is shown or written. `stamp` gives a series' revision string.
-    static func routines(workspace: HealthWorkspace, occurrences: [Occurrence], now: Date, stamp: (String) -> String) -> RoutinePlan {
+    static func routines(workspace: HealthWorkspace, occurrences: [Occurrence], now: Date, replacing: Set<String> = [],
+                         stamp: (String) -> String) -> RoutinePlan {
         var plan = RoutinePlan()
         guard let start = HealthEngine.date(workspace.startDate), let endString = HealthEngine.endDate(in: workspace),
               let lastDay = HealthEngine.date(endString),
@@ -233,7 +232,8 @@ enum HealthCalendarPlanner {
             let signature = routineSignature(habit, workspace: workspace)
             // The person's own occurrence says nothing about the series.
             let current = matches.first { !$0.detached } ?? matches.first { own($0) == nil }
-            if let match = current, match.notes == signature {
+            if let match = current, !replacing.contains(habit.id), LinkedSync.seriesIsCurrent(notes: match.notes, signature: signature,
+                                                              time: match.start.map(clockTime), habitTime: habit.time) {
                 row(id, habit.title, "Keep", "Existing future series through \(endString).", revision: stamp(match.seriesID)); continue
             }
             if let match = current, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }

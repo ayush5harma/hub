@@ -224,6 +224,7 @@ struct HomeTaskRow: View {
     let model: HomeAreaModel
     /// For a list that moves a ticked row out of sight: the way back.
     var ticked: ((HubDoneTick) -> Void)? = nil
+    @State private var problem: String?
 
     var body: some View {
         HubTodoRow(task.title, due: due, notes: notes, area: .home,
@@ -240,17 +241,18 @@ struct HomeTaskRow: View {
         let linked = model.linked[task.id]
         let kind = [task.required || task.isRetired ? nil : "Optional",
                     linked?.isLive == true ? "Reminders" : nil].compactMap { $0 }.joined(separator: " · ")
-        return [kind, TaskLiveCheckText.rowLine(task), task.complete ? nil : linked?.notesPreview, linked?.note]
+        return [problem, kind, TaskLiveCheckText.rowLine(task), task.complete ? nil : linked?.notesPreview, linked?.note]
             .compactMap { $0 }.filter { !$0.isEmpty }
     }
 
     /// `task` carries the live tick, so this flips what the row shows; a live reminder is ticked too.
     private func toggle() {
         let complete = !task.complete
-        do { try store.setTaskComplete(task.id, complete) } catch { return }
+        do { try store.setTaskComplete(task.id, complete); problem = nil }
+        catch { problem = error.localizedDescription; return }
         guard complete, let ticked else { return }
         let store = store, id = task.id
-        ticked(HubDoneTick(title: task.title, area: .home) { try? store.setTaskComplete(id, false) })
+        ticked(HubDoneTick(title: task.title, area: .home) { _ = try? store.setTaskComplete(id, false) })
     }
 }
 

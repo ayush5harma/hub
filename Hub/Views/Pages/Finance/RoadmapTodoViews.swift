@@ -302,7 +302,7 @@ struct RoadmapEventEditor: View {
                         .accessibilityIdentifier("roadmap.editor.remind")
                     HubTextField(title: "Note", text: $note, axis: .vertical, identifier: "roadmap.editor.note")
                 } footer: {
-                    Text("Reminders change only when you preview and apply them under Add alerts to Reminders.")
+                    Text("A reminder is made when you preview and apply under Add alerts to Reminders. One already made stays in step unless you turn that off in Connections.")
                 }
                 Section {
                     Toggle("Something I need to do", isOn: $isAction)
@@ -383,6 +383,9 @@ struct RoadmapEventEditor: View {
             why: trimmed(why),
             steps: steps.split(whereSeparator: \.isNewline).map { trimmed(String($0)) }.filter { !$0.isEmpty },
             link: trimmed(link).isEmpty ? nil : trimmed(link)) : nil
+        if let event, let current = store.financeWorkspace.roadmap?.events.first(where: { $0.id == event.id }) {
+            saved = LinkedSync.merged(saved, opened: event, current: current)
+        }
         if event != nil, scope == .later {
             store.updateRoadmap { $0.savingThisAndLater(saved) }
         } else if event == nil, repeats, let months {

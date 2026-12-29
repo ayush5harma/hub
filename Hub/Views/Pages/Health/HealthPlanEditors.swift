@@ -178,12 +178,14 @@ struct HealthBlockEditor: View {
     @Environment(PlanStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     private let isNew: Bool
+    private let opened: HealthHabit?
     @State private var draft: HealthHabit
     @State private var error: String?
     @State private var confirmingRemove = false
 
     init(habit: HealthHabit?) {
         isNew = habit == nil
+        opened = habit
         _draft = State(initialValue: habit ?? HealthHabit(title: ""))
     }
 
@@ -211,6 +213,7 @@ struct HealthBlockEditor: View {
                 } footer: {
                     Text("With none chosen, the block is on every day.")
                 }
+                if !isNew { LinkedSyncSection(item: LinkedItem(.routine, draft.id)) }
                 if !isNew {
                     Section {
                         Toggle("Shown in the week plan", isOn: $draft.enabled)
@@ -228,7 +231,11 @@ struct HealthBlockEditor: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        error = store.editSprint { try $0.savingHabit(draft) }
+                        var habit = draft
+                        if let opened, let current = store.healthWorkspace.habits.first(where: { $0.id == habit.id }) {
+                            habit = LinkedSync.merged(habit, opened: opened, current: current)
+                        }
+                        error = store.editSprint { try $0.savingHabit(habit) }
                         if error == nil { dismiss() }
                     }
                     .disabled(draft.title.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -273,6 +280,8 @@ struct HealthCheckpointEditor: View {
     @Environment(PlanStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     private let isNew: Bool
+    /// As the form opened, to tell what was edited here from what arrived meanwhile.
+    private let opened: HealthMilestone
     @State private var draft: HealthMilestone
     @State private var when: When
     @State private var day: Int?
@@ -283,6 +292,7 @@ struct HealthCheckpointEditor: View {
     init(milestone: HealthMilestone?) {
         isNew = milestone == nil
         let draft = milestone ?? HealthMilestone(title: "")
+        opened = draft
         _draft = State(initialValue: draft)
         let fixed = draft.fixedDate ?? ""
         _when = State(initialValue: fixed.isEmpty ? .day : .date)
@@ -311,6 +321,10 @@ struct HealthCheckpointEditor: View {
                     Text(when == .day ? "Day 1 is the first day of the sprint. It moves if the start moves."
                                       : "A fixed date stays where it is.")
                 }
+                if let moved = draft.movedDate, !moved.isEmpty {
+                    Section { Text("Moved to \(HubFormat.weekdayDate(moved)). Choosing another day here replaces that.") }
+                }
+                if !isNew { LinkedSyncSection(item: LinkedItem(.checkpoint, draft.id)) }
                 if !isNew {
                     Section {
                         Button("Remove this checkpoint", role: .destructive) { confirmingRemove = true }
@@ -347,6 +361,9 @@ struct HealthCheckpointEditor: View {
         var milestone = draft
         milestone.dayOffset = when == .day ? day.map { $0 - 1 } : nil
         milestone.fixedDate = when == .date ? date : nil
+        if !isNew, let current = store.healthWorkspace.milestones.first(where: { $0.id == milestone.id }) {
+            milestone = LinkedSync.merged(milestone, opened: opened, current: current)
+        }
         error = store.editSprint { try $0.savingMilestone(milestone) }
         if error == nil { dismiss() }
     }

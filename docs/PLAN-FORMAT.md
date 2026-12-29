@@ -21,7 +21,7 @@ reads an older or partial file, but it refuses an update group that adds a row w
 
 ## Contents
 
-[`PlanData`](#plandata) · [`PurchaseInputs`](#purchaseinputs) · [`BankOffer`](#bankoffer) · [`EvidenceItem`](#evidenceitem) · [`HoldingSnapshot`](#holdingsnapshot) · [`TaxLot`](#taxlot) · [`JourneyTask`](#journeytask) · [`TaskLink`](#tasklink) · [`TaskLiveCheck`](#tasklivecheck) · [`TaskLiveCheckResult`](#tasklivecheckresult) · [`LandRecordQuery`](#landrecordquery) · [`LandSurvey`](#landsurvey) · [`SnagItem`](#snagitem) · [`FurnitureItem`](#furnitureitem) · [`PaymentMilestone`](#paymentmilestone) · [`MeetingPreparation`](#meetingpreparation) · [`MeetingReference`](#meetingreference) · [`DecisionWorkspace`](#decisionworkspace) · [`TokenOption`](#tokenoption) · [`DecisionProtection`](#decisionprotection) · [`PurchaseScenario`](#purchasescenario) · [`ScenarioFunding`](#scenariofunding) · [`BankDecisionTerms`](#bankdecisionterms) · [`FinanceWorkspace`](#financeworkspace) · [`FinanceCard`](#financecard) · [`FinanceReferenceSection`](#financereferencesection) · [`RepaymentInputs`](#repaymentinputs) · [`FinanceRoadmap`](#financeroadmap) · [`RoadmapBalance`](#roadmapbalance) · [`RoadmapAssumption`](#roadmapassumption) · [`RoadmapEvent`](#roadmapevent) · [`RoadmapAction`](#roadmapaction) · [`HeldMoney`](#heldmoney) · [`HeldMoneyRateTable`](#heldmoneyratetable) · [`HeldMoneySlab`](#heldmoneyslab) · [`HeldMoneyPayment`](#heldmoneypayment) · [`HeldMoneyStatement`](#heldmoneystatement) · [`HeldMoneyBalance`](#heldmoneybalance) · [`HeldMoneyCredit`](#heldmoneycredit) · [`BankAccount`](#bankaccount) · [`TaxYearRecord`](#taxyearrecord) · [`TaxSalary`](#taxsalary) · [`TaxPayslip`](#taxpayslip) · [`TaxIncomeLine`](#taxincomeline) · [`TaxDatedAmount`](#taxdatedamount) · [`TaxPayment`](#taxpayment) · [`TaxDocumentRecord`](#taxdocumentrecord) · [`TaxDebitNote`](#taxdebitnote) · [`TaxSource`](#taxsource) · [`JobSwitchWorkspace`](#jobswitchworkspace) · [`JobSearchProfile`](#jobsearchprofile) · [`JobCurrentPackage`](#jobcurrentpackage) · [`JobLead`](#joblead) · [`JobFit`](#jobfit) · [`JobSearchRun`](#jobsearchrun) · [`LedgerState`](#ledgerstate) · [`LedgerInboxItem`](#ledgerinboxitem) · [`LedgerRowNotice`](#ledgerrownotice) · [`HealthWorkspace`](#healthworkspace) · [`HealthHabit`](#healthhabit) · [`HealthMilestone`](#healthmilestone) · [`HealthLog`](#healthlog) · [`HealthReferenceSection`](#healthreferencesection) · [`HealthCycleArchive`](#healthcyclearchive) · [`PropertyReviewData`](#propertyreviewdata) · [`PropertyReviewSection`](#propertyreviewsection) · [`PropertyComparable`](#propertycomparable) · [`PropertyValuationInputs`](#propertyvaluationinputs) · [`HomeStatus`](#homestatus) · [`HomePhase`](#homephase) · [`HomeFact`](#homefact) · [`HomeDocument`](#homedocument) · [`HomeLoanStatus`](#homeloanstatus) · [`HomeDraw`](#homedraw) · [`HomeLoanAccount`](#homeloanaccount) · [`HomeLoanInterestEntry`](#homeloaninterestentry) · [`HomeLoanPayment`](#homeloanpayment) · [`HomeLoanRateChange`](#homeloanratechange) · [`HomeLoanRateLink`](#homeloanratelink) · [`HomeConstruction`](#homeconstruction) · [`ConstructionStage`](#constructionstage) · [`HomeQuestion`](#homequestion) · [`HubConnections`](#hubconnections) · [`MoveInPlan`](#moveinplan) · [`MoveInItem`](#moveinitem) · [`MoveInOption`](#moveinoption) · [`MoveInResearch`](#moveinresearch) · [`HouseWalkthrough`](#housewalkthrough) · [`WalkthroughRoom`](#walkthroughroom) · [`InsurancePlan`](#insuranceplan) · [`InsuranceCover`](#insurancecover) · [`InsuranceQuote`](#insurancequote) · [`AdvisorCall`](#advisorcall) · [`PlanPatchGroup`](#planpatchgroup) · [`PlanPatchOp`](#planpatchop) · [`AppliedPatch`](#appliedpatch)
+[`PlanData`](#plandata) · [`PurchaseInputs`](#purchaseinputs) · [`BankOffer`](#bankoffer) · [`EvidenceItem`](#evidenceitem) · [`HoldingSnapshot`](#holdingsnapshot) · [`TaxLot`](#taxlot) · [`JourneyTask`](#journeytask) · [`TaskLink`](#tasklink) · [`TaskLiveCheck`](#tasklivecheck) · [`TaskLiveCheckResult`](#tasklivecheckresult) · [`LandRecordQuery`](#landrecordquery) · [`LandSurvey`](#landsurvey) · [`SnagItem`](#snagitem) · [`FurnitureItem`](#furnitureitem) · [`PaymentMilestone`](#paymentmilestone) · [`MeetingPreparation`](#meetingpreparation) · [`MeetingReference`](#meetingreference) · [`DecisionWorkspace`](#decisionworkspace) · [`TokenOption`](#tokenoption) · [`DecisionProtection`](#decisionprotection) · [`PurchaseScenario`](#purchasescenario) · [`ScenarioFunding`](#scenariofunding) · [`BankDecisionTerms`](#bankdecisionterms) · [`FinanceWorkspace`](#financeworkspace) · [`FinanceCard`](#financecard) · [`FinanceReferenceSection`](#financereferencesection) · [`RepaymentInputs`](#repaymentinputs) · [`FinanceRoadmap`](#financeroadmap) · [`RoadmapBalance`](#roadmapbalance) · [`RoadmapAssumption`](#roadmapassumption) · [`RoadmapEvent`](#roadmapevent) · [`RoadmapAction`](#roadmapaction) · [`HeldMoney`](#heldmoney) · [`HeldMoneyRateTable`](#heldmoneyratetable) · [`HeldMoneySlab`](#heldmoneyslab) · [`HeldMoneyPayment`](#heldmoneypayment) · [`HeldMoneyStatement`](#heldmoneystatement) · [`HeldMoneyBalance`](#heldmoneybalance) · [`HeldMoneyCredit`](#heldmoneycredit) · [`BankAccount`](#bankaccount) · [`TaxYearRecord`](#taxyearrecord) · [`TaxSalary`](#taxsalary) · [`TaxPayslip`](#taxpayslip) · [`TaxIncomeLine`](#taxincomeline) · [`TaxDatedAmount`](#taxdatedamount) · [`TaxPayment`](#taxpayment) · [`TaxDocumentRecord`](#taxdocumentrecord) · [`TaxDebitNote`](#taxdebitnote) · [`TaxSource`](#taxsource) · [`JobSwitchWorkspace`](#jobswitchworkspace) · [`JobSearchProfile`](#jobsearchprofile) · [`JobCurrentPackage`](#jobcurrentpackage) · [`JobLead`](#joblead) · [`JobFit`](#jobfit) · [`JobSearchRun`](#jobsearchrun) · [`LedgerState`](#ledgerstate) · [`LedgerInboxItem`](#ledgerinboxitem) · [`LedgerRowNotice`](#ledgerrownotice) · [`HealthWorkspace`](#healthworkspace) · [`HealthHabit`](#healthhabit) · [`HealthMilestone`](#healthmilestone) · [`HealthLog`](#healthlog) · [`HealthReferenceSection`](#healthreferencesection) · [`HealthCycleArchive`](#healthcyclearchive) · [`PropertyReviewData`](#propertyreviewdata) · [`PropertyReviewSection`](#propertyreviewsection) · [`PropertyComparable`](#propertycomparable) · [`PropertyValuationInputs`](#propertyvaluationinputs) · [`HomeStatus`](#homestatus) · [`HomePhase`](#homephase) · [`HomeFact`](#homefact) · [`HomeDocument`](#homedocument) · [`HomeLoanStatus`](#homeloanstatus) · [`HomeDraw`](#homedraw) · [`HomeLoanAccount`](#homeloanaccount) · [`HomeLoanInterestEntry`](#homeloaninterestentry) · [`HomeLoanPayment`](#homeloanpayment) · [`HomeLoanRateChange`](#homeloanratechange) · [`HomeLoanRateLink`](#homeloanratelink) · [`HomeConstruction`](#homeconstruction) · [`ConstructionStage`](#constructionstage) · [`HomeQuestion`](#homequestion) · [`HubConnections`](#hubconnections) · [`AppleSync`](#applesync) · [`LinkedState`](#linkedstate) · [`LinkedWrite`](#linkedwrite) · [`LinkedChange`](#linkedchange) · [`MoveInPlan`](#moveinplan) · [`MoveInItem`](#moveinitem) · [`MoveInOption`](#moveinoption) · [`MoveInResearch`](#moveinresearch) · [`HouseWalkthrough`](#housewalkthrough) · [`WalkthroughRoom`](#walkthroughroom) · [`InsurancePlan`](#insuranceplan) · [`InsuranceCover`](#insurancecover) · [`InsuranceQuote`](#insurancequote) · [`AdvisorCall`](#advisorcall) · [`PlanPatchGroup`](#planpatchgroup) · [`PlanPatchOp`](#planpatchop) · [`AppliedPatch`](#appliedpatch)
 
 ## PlanData
 
@@ -199,6 +199,7 @@ One to-do of the purchase.
 | `notes` | text | yes |  | `""` |
 | `retired` | true or false |  | no longer relevant; kept on record | `false` |
 | `reminderID` | text |  | written by the app when the to-do is linked to an Apple Reminder | `"example-reminder"` |
+| `tickedInHub` | true or false |  | written by the app: ticked in Hub while its reminder repeated, so the reminder was not | `false` |
 | `link` | object: [`TaskLink`](#tasklink) |  | a web page the to-do is done on |  |
 | `liveCheck` | object: [`TaskLiveCheck`](#tasklivecheck) |  | a status page Hub reads by itself |  |
 
@@ -944,6 +945,7 @@ One dated step.
 | `title` | text | yes |  | `"Checkup"` |
 | `dayOffset` | a whole number, from 0 to 36599 |  | 0 is day 1 | `6` |
 | `fixedDate` | a date written YYYY-MM-DD or empty |  | a date that does not move with the start; wins over `dayOffset` | `"2027-01-15"` |
+| `movedDate` | a date written YYYY-MM-DD or empty |  | written by the app: the day it was moved to in Reminders or Calendar; wins over `dayOffset` | `"2027-01-15"` |
 | `time` | a time written HH:mm or empty | yes |  | `"09:30"` |
 | `detail` | text | yes |  | `""` |
 | `completed` | true or false | yes |  | `false` |
@@ -1267,6 +1269,65 @@ Which Apple lists the app uses. The app writes it.
 | `lastReminderSync` | text |  |  | `""` |
 | `lastCalendarSync` | text |  |  | `""` |
 | `syncNote` | text |  |  | `""` |
+| `sync` | object: [`AppleSync`](#applesync) |  | written by the app: what keeps linked reminders and events in step |  |
+
+## AppleSync
+
+Keeping linked reminders and events in step. The app writes it.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `automatic` | true or false |  | false turns writing and taking in changes off; on when absent | `true` |
+| `agreed` | true or false |  | the one-time yes to writing without a preview, given on this phone; no file or update sets it | `true` |
+| `items` | object; each value is [`LinkedState`](#linkedstate) |  | one per linked reminder or event, keyed like "reminder/checkpoint/example-milestone" |  |
+
+## LinkedState
+
+What Hub and Apple's app last agreed on for one item. The app writes it.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `link` | text |  | the identifier it was seen under | `"example-link"` |
+| `base` | text |  | the sprint its date was counted from | `"example-cycle\|2027-01-01"` |
+| `when` | text |  | the date, date and time, or time both last agreed on | `"2027-01-15 09:30"` |
+| `done` | true or false |  |  | `true` |
+| `title` | text |  |  | `"Checkup"` |
+| `change` | object: [`LinkedChange`](#linkedchange) |  | the last date taken in from Apple's app |  |
+| `retitle` | object: [`LinkedChange`](#linkedchange) |  | the last title taken in from Apple's app |  |
+| `check` | text |  | why nothing is being changed | `""` |
+| `removed` | a date written YYYY-MM-DD |  | the day it was found deleted | `"2027-01-15"` |
+| `held` | text |  | the plan's values after an Undo, which Hub then does not write on its own | `""` |
+| `at` | text |  | the instant it stood at when agreed, to tell a move from a change of time zone | `"2027-01-15T04:00:00Z"` |
+| `place` | text |  | the identifier of the list or calendar it was last seen in | `"example-list"` |
+| `was` | text |  | a money line's status while last open, for an untick to put back | `"planned"` |
+| `tick` | object: [`LinkedChange`](#linkedchange) |  | a tick taken in from Reminders |  |
+| `unsent` | text |  | why a date changed in Hub was not written by itself | `""` |
+| `last` | object: [`LinkedWrite`](#linkedwrite) |  | what Hub's last write replaced, until a read shows something newer |  |
+| `others` | a whole number, 0 or more |  | how many other items its list or calendar returned when it was last seen | `3` |
+
+## LinkedWrite
+
+What one reminder or event held before Hub wrote to it. The app writes it.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `at` | text |  | the instant Hub wrote | `"2027-01-15T04:00:00Z"` |
+| `when` | text |  | the date, date and time, or time it had | `"2027-01-14 09:30"` |
+| `done` | true or false |  |  | `true` |
+| `title` | text |  |  | `"Checkup"` |
+
+## LinkedChange
+
+A date, title or tick taken from Reminders or Calendar, and what the plan held before. The app writes it.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `on` | a date written YYYY-MM-DD |  | the day it was taken in | `"2027-01-15"` |
+| `from` | text |  | the value before | `"2027-01-15 09:30"` |
+| `to` | text |  | the value taken in | `"2027-01-17 09:30"` |
+| `previousDate` | a date written YYYY-MM-DD or empty |  | for Undo | `"2027-01-15"` |
+| `previousTime` | a time written HH:mm or empty |  | for Undo | `"09:30"` |
+| `seen` | true or false |  | true once the notice is dismissed | `true` |
 
 ## MoveInPlan
 

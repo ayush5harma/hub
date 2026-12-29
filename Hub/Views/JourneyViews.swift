@@ -65,12 +65,15 @@ struct JourneyTaskEditor: View {
                     .accessibilityHint("A retired to-do stays on record but leaves the counts and the open list")
                 HubDateField(linked.isLinked ? "Hub’s own due date" : "Due date", iso: $task.dueDate, identifier: "journey.taskDue")
                 if linked.isLinked {
-                    Text("Used when the linked reminder can’t be read.").font(.footnote).foregroundStyle(.secondary)
+                    Text(store.connections.sync?.isAutomatic ?? true
+                         ? "Kept in step with the linked reminder, as the title and tick are."
+                         : "Used when the linked reminder can’t be read.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 HubTextField(title: "Notes and document references", text: $task.notes, axis: .vertical,
                              identifier: "journey.taskNotes")
                 if linked.isLinked {
-                    Text("The title and details here are Hub’s own. The linked reminder is changed in the Reminders app.")
+                    Text("The details and notes here are Hub’s own.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -80,6 +83,7 @@ struct JourneyTaskEditor: View {
                                       codeAction: { codeRequest = (codeRequest.serial + 1, $0) })
             }
             if linked.isLinked { LinkedReminderSection(linked: linked) }
+            LinkedSyncSection(item: LinkedItem(.todo, task.id))
             Section { NoteBox(text: "Record what was reviewed and when. A completed to-do is a personal planning record, not independent verification.") }
             HomeSetupRemoveSection(title: "Delete to-do", message: Self.deleteMessage(linked: linked.isLinked,
                                                                      mutationRow: task.liveCheck?.kind.isSupported == true && !task.isRetired),
