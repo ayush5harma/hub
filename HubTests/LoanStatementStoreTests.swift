@@ -6,8 +6,9 @@ import HubCore
 /// Saving an uploaded loan statement: one write of everything or nothing, and the file read away from the
 /// main actor. Fictional figures throughout.
 final class LoanStatementStoreTests: XCTestCase {
-    private static let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("Core/Tests/HubCoreTests/Fixtures/ExampleLoanStatement.xlsx")
+    private static var fixture: URL {
+        get throws { try SourceTree.url("Core/Tests/HubCoreTests/Fixtures/ExampleLoanStatement.xlsx") }
+    }
 
     private func temporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -86,7 +87,7 @@ final class LoanStatementStoreTests: XCTestCase {
     }
 
     func testTheStatementIsReadOffTheMainActor() async throws {
-        let fixture = Self.fixture
+        let fixture = try Self.fixture
         let loaded = await Task.detached {
             XCTAssertFalse(Thread.isMainThread)
             return HomeLoanStatementUpload.load(fixture)

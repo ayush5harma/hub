@@ -133,7 +133,7 @@ import HubCore
     // MARK: Destination rows
 
     func testRowStatusesSayWhatEachPartHoldsOrThatItIsMissing() {
-        XCTAssertEqual(FinanceRowStatus.roadmap(nil, todos: [], today: today), "No roadmap on this phone")
+        XCTAssertEqual(FinanceRowStatus.roadmap(nil, todos: [], today: today), "No roadmap on this \(HubDevice.phone)")
         let saved = roadmap(events: [])
         XCTAssertEqual(FinanceRowStatus.roadmap(saved, todos: [OverdueItem(kind: .roadmap, sourceID: "a", title: "A", date: "2026-11-01"),
                                                                OverdueItem(kind: .tax, sourceID: "b", title: "B", date: "2026-11-18")],
@@ -147,7 +147,7 @@ import HubCore
         XCTAssertEqual(FinanceRowStatus.investments(total: 250_000, count: 2, asOf: "2026-11-01"), "₹2.5 L across 2 holdings, as of 1 Nov")
         XCTAssertEqual(FinanceRowStatus.tax(nil), "Not set up yet")
         XCTAssertEqual(FinanceRowStatus.held([]), "Nothing recorded")
-        XCTAssertEqual(FinanceRowStatus.cards(nil, hasCards: false), "No cards set up on this phone")
+        XCTAssertEqual(FinanceRowStatus.cards(nil, hasCards: false), "No cards set up on this \(HubDevice.phone)")
         XCTAssertEqual(FinanceRowStatus.cards(nil, hasCards: true), "Nothing due")
         XCTAssertEqual(FinanceRowStatus.job(nil, today: today), "Look for a higher-paying job")
         XCTAssertEqual(FinanceRowStatus.loan(HomeLoanModel(FinanceWorkspace(), loan: nil), sanction: nil), "Add the loan to see when you are debt-free")

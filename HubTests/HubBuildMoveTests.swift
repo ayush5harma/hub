@@ -31,8 +31,8 @@ import HubCore
 
     /// The old build's data folder: the plan names files that only the app holds.
     private func oldPhone(_ data: URL) throws {
-        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("..").standardizedFileURL
-        var plan = try PlanData.read(Data(contentsOf: repository.appendingPathComponent("Hub/Resources/DemoRichPlan.json"))).plan
+        // From the app's bundle, not the source tree, so these tests run on a device.
+        var plan = try PlanData.read(bytes("DemoRichPlan.json")).plan
         let first = try XCTUnwrap(plan.homeStatus?.documents.indices.first)
         plan.homeStatus?.documents[first].bundledFile = paper
         XCTAssertEqual(plan.moveIn?.walkthrough?.file, video)
