@@ -260,7 +260,10 @@ enum HealthCalendarPlanner {
         var unknownSeries: Set<String> = []
         for (url, series) in groups.sorted(by: { $0.key < $1.key }) where !keepMarkers.contains(url) {
             for (seriesID, items) in Dictionary(grouping: series, by: \.seriesID).sorted(by: { $0.key < $1.key }) {
-                guard removable.contains(seriesID), let first = items.first(where: { !$0.detached }) ?? items.first,
+                // Named after what goes: a renamed occurrence that stays would say the person's own
+                // appointment is being removed (review of 29 Dec 2026).
+                guard removable.contains(seriesID),
+                      let first = items.first(where: { !$0.detached }) ?? items.first(where: { own($0) == nil }) ?? items.first,
                       !plan.removals.contains(seriesID) else { continue }
                 guard knownSeries.contains(seriesID) else {
                     if unknownSeries.insert(seriesID).inserted {

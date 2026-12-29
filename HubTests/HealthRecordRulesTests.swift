@@ -534,6 +534,17 @@ final class HealthRecordRulesTests: XCTestCase {
         XCTAssertTrue(detail(plan, "remove-S").hasPrefix("Next on 2030-03-04."), detail(plan, "remove-S"))
     }
 
+    /// The removal row speaks for what goes: named after a renamed occurrence that stays, it told the
+    /// person their own appointment would be removed (review of 29 Dec 2026).
+    func testARemovalIsNamedAfterWhatGoesNotWhatStays() {
+        let plan = routines([walk("2030-03-01", cycle: "old"),
+                             walk("2030-03-03", changed: true, cycle: "old", title: "Doctor instead"),
+                             walk("2030-03-05", changed: true, cycle: "old")])
+        let removal = plan.rows.first { $0.action == "Remove future" }
+        XCTAssertNotNil(removal, plan.rows.map { "\($0.title): \($0.action)" }.joined(separator: "; "))
+        XCTAssertNotEqual(removal?.title, "Doctor instead")
+    }
+
     func testOnlyHubsSeriesGetCheckRows() {
         let plan = routines([walk("2030-03-03", changed: true, title: "Dentist", linked: false), walk("2030-03-04", linked: false)])
         XCTAssertFalse(plan.rows.contains { $0.action == "Check" }, "the owner's own series is not Hub's to speak of")
