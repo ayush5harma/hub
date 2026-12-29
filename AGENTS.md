@@ -52,8 +52,9 @@ taught it, so read the code it points at before altering that behaviour.
   (28 Dec 2026: 35 of 39 skipped on a second device). Refresh the base from the
   phone's own `plan.json` now and then (drop `ledger`, keep `appliedPatches`,
   carry `pendingPatches` over); `hub_profile.py check` skips recorded groups.
-- Reminders and Calendar (29 Dec 2026): Hub knows its own items only by their
-  `hub://health/...` link, never by title or notes. Whether one is moved,
+- Reminders and Calendar (29 Dec 2026): Hub knows its own items by their
+  `hub://health/...` link or by the identifier it saved when it linked one,
+  never by title or notes. Whether one is moved,
   removed or only shown as "Check" is decided by the pure functions in
   `Hub/HealthRecordRules.swift`, which the EventKit code calls; change a rule
   there with a test per case, and never add a delete that skips them. Nothing
