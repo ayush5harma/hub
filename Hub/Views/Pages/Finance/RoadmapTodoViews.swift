@@ -269,12 +269,13 @@ struct RoadmapEventEditor: View {
                             .accessibilityIdentifier("roadmap.editor.repeats")
                             // The months row appears under the number pad (iPhone simulator, 2026-12-29): the
                             // switch seemed to do nothing and Save went grey. Focus brings the row above the keys.
+                            // On the iPad simulator the switch closes the keyboard, and focus asked for while it
+                            // was still closing (100 ms) left a caret with no keys that a tap did not bring back.
                             .onChange(of: repeats) { _, on in
                                 guard on else { return }
-                                // The row does not exist until the form has laid it out.
                                 Task {
-                                    try? await Task.sleep(for: .milliseconds(100))
-                                    monthsFocused = true
+                                    try? await Task.sleep(for: .milliseconds(700))
+                                    monthsFocused = repeats
                                 }
                             }
                         if repeats {
