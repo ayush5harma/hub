@@ -22,6 +22,11 @@ struct InsuranceWordsTests {
         #expect(cover(.active, "2027-03-05").stateText(today: today) == "Active, renewal date 5 Mar has passed")
         #expect(cover(.active, "2027-04-05").listLine(quotes: 2, today: today) == "Active, renews 5 Apr · 2 quotes")
         #expect(cover(.toBuy).listLine(quotes: 0, today: today) == "To buy")
+        // Two covers of one kind for one person (a base cover and its top-up) read alike without the plan's name
+        // (seen on an iPad, 29 Dec 2026: two rows both "Health cover · Self").
+        #expect(InsuranceCover(id: "c", planName: " Super top-up ").listLine(quotes: 1, today: today) == "Super top-up · To buy · 1 quote")
+        #expect(InsuranceCover(id: "c", insurer: "Example Insurer").listLine(quotes: 0, today: today) == "Example Insurer · To buy")
+        #expect(InsuranceCover(id: "c", insurer: "Example Insurer", planName: "Sample plan").listLine(quotes: 0, today: today) == "Example Insurer · Sample plan · To buy")
         #expect(InsuranceCover(id: "c", holder: " Self ").displayTitle == "Health cover · Self")
         #expect(InsuranceCover(id: "c", kind: .term).displayTitle == "Term life cover")
     }
