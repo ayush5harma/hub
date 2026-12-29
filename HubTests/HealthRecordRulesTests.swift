@@ -251,6 +251,61 @@ final class HealthRecordRulesTests: XCTestCase {
         XCTAssertEqual(Rules.seriesKey(external: "", item: "item", detached: false), "item")
     }
 
+    // MARK: what Apply would change
+
+    /// Read back on iOS 27.0 (29 Dec 2026), a reminder's due date gains an era and its start date an era,
+    /// a zero nanosecond, a weekday and a leap-month flag, so neither is equal to what was written.
+    func testADateReadBackWithMoreFieldsIsTheSameMoment() {
+        let zone = TimeZone(identifier: "Asia/Kolkata")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let written = DateComponents(calendar: calendar, timeZone: zone, year: 2030, month: 4, day: 1, hour: 7, minute: 0, second: 0)
+        var due = written, start = written
+        due.era = 1
+        start.era = 1; start.nanosecond = 0; start.weekday = 2; start.isLeapMonth = false
+        XCTAssertEqual(Rules.moment(due), Rules.moment(written))
+        XCTAssertEqual(Rules.moment(start), Rules.moment(written))
+        var later = written
+        later.minute = 1
+        XCTAssertNotEqual(Rules.moment(later), Rules.moment(written))
+        var elsewhere = written
+        elsewhere.timeZone = TimeZone(identifier: "Europe/London")
+        XCTAssertNotEqual(Rules.moment(elsewhere), Rules.moment(written))
+        XCTAssertNotEqual(Rules.moment(nil as DateComponents?), Rules.moment(written))
+    }
+
+    /// An event date written with a fraction of a second is read back without it.
+    func testADateReadBackWithoutItsFractionIsTheSameMoment() {
+        let date = instant("2030-04-01")
+        XCTAssertEqual(Rules.moment(date.addingTimeInterval(0.4)), Rules.moment(date))
+        XCTAssertNotEqual(Rules.moment(date.addingTimeInterval(1)), Rules.moment(date))
+    }
+
+    func testOnlyARealDifferenceIsAnUpdate() {
+        let wanted = Rules.Written(title: "Week 2", notes: "n\n", url: "hub://health/milestone/kept", begins: "b", alarms: ["offset 0"])
+        XCTAssertEqual(Rules.change(found: nil, wanted: wanted, linked: false).action, "Create")
+        XCTAssertEqual(Rules.change(found: wanted, wanted: wanted, linked: true).action, "Keep")
+        XCTAssertEqual(Rules.change(found: wanted, wanted: wanted, linked: false).action, "Update", "Apply has the link to save")
+        for change: (inout Rules.Written) -> Void in [
+            { $0.title = "Dentist" }, { $0.notes = "" }, { $0.url = "" }, { $0.begins = "c" }, { $0.ends = "e" },
+            { $0.alarms = [] }, { $0.zone = "Europe/London" }, { $0.allDay = true }
+        ] {
+            var found = wanted
+            change(&found)
+            XCTAssertEqual(Rules.change(found: found, wanted: wanted, linked: true).action, "Update", "\(found)")
+        }
+    }
+
+    func testAnUpdateThatCompletesSaysSo() {
+        let open = Rules.Written(title: "Week 2")
+        var done = open
+        done.completed = true
+        let change = Rules.change(found: open, wanted: done, linked: true)
+        XCTAssertEqual(change.action, "Update")
+        XCTAssertEqual(change.note, " It will be marked completed.")
+        XCTAssertEqual(Rules.change(found: open, wanted: open, linked: false).note, "")
+    }
+
     // MARK: routine series
 
     func testASeriesGoesFromItsNextOccurrenceOnwards() {

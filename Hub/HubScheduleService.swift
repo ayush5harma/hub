@@ -277,6 +277,7 @@ final class HubScheduleService {
         let reminders = try await reminderItems(in: calendar)
         var rows: [HubSchedulePreviewRow] = []
         var operations: [ReminderOperation] = []
+        var unchanged: [(milestoneID: String, reminderID: String)] = []
         for milestone in workspace.milestones {
             if milestone.requiresClinicalConfirmation && !clinicalItemsConfirmed {
                 rows.append(row(milestone.id, milestone.title, "Skip", "Confirm current clinician instructions before including this item.")); continue
@@ -332,24 +333,33 @@ final class HubScheduleService {
             if existing == nil && milestone.completed {
                 rows.append(row(milestone.id, milestone.title, "Skip", "Already complete in Hub; no new reminder is needed.")); continue
             }
+            var change: (action: String, note: String) = ("Create", "")
             if let existing {
-                do { _ = try reminderSchedule(existing, due: due, isNew: false) }
-                catch {
+                do {
+                    let schedule = try reminderSchedule(existing, due: due, isNew: false)
+                    let saved = [existing.calendarItemIdentifier, existing.calendarItemExternalIdentifier]
+                    change = HealthCalendarPlanner.change(found: written(existing), wanted: written(milestone, url: url, schedule: schedule),
+                                                          linked: saved.contains(milestone.reminderID))
+                } catch {
                     rows.append(row(milestone.id, milestone.title, "Conflict", error.localizedDescription, revision: stamp(existing))); continue
+                }
+                if change.action == "Keep" {
+                    unchanged.append((milestone.id, existing.calendarItemIdentifier))
+                    rows.append(row(milestone.id, milestone.title, "Keep", "\(day) \(milestone.time.isEmpty ? "09:00" : milestone.time) \(HubCalendar.timeZoneName) · Already up to date.", revision: stamp(existing))); continue
                 }
             }
             let alertDetail = existing == nil ? " · Start and due set to this time, with an alert at due time." : " · Start and due reset to this time. Existing absolute time alerts are replaced by a due-time alert; other relative alert offsets are retained."
-            let detail = "\(day) \(milestone.time.isEmpty ? "09:00" : milestone.time) \(HubCalendar.timeZoneName)" + (retainedPrior == nil ? "" : " · Previous completed reminder retained; this cycle gets a new reminder.") + alertDetail
+            let detail = "\(day) \(milestone.time.isEmpty ? "09:00" : milestone.time) \(HubCalendar.timeZoneName)" + (retainedPrior == nil ? "" : " · Previous completed reminder retained; this cycle gets a new reminder.") + alertDetail + change.note
             let revision = [existing, retainedPrior, completedPriorCycle ? matchedID : nil].compactMap { $0 }.map(stamp).sorted().joined(separator: ";")
-            let previewRow = row(milestone.id, milestone.title, existing == nil ? "Create" : "Update", detail, revision: revision)
+            let previewRow = row(milestone.id, milestone.title, change.action, detail, revision: revision)
             rows.append(previewRow)
             operations.append(ReminderOperation(milestoneID: milestone.id, existing: existing, due: due, row: previewRow))
         }
         // In a fixed order, so the check before writing compares the same list.
         let linked = Set(workspace.milestones.compactMap(\.reminderID))
-        let kept = Set(operations.compactMap { $0.existing?.calendarItemIdentifier })
+        let kept = Set(operations.compactMap { $0.existing?.calendarItemIdentifier } + unchanged.map(\.reminderID))
         // Which old reminders go, and which are only pointed out, is HealthRecordRules.swift.
-        let settled = HealthCalendarPlanner.settled(writing: operations.map(\.milestoneID),
+        let settled = HealthCalendarPlanner.settled(writing: operations.map(\.milestoneID) + unchanged.map(\.milestoneID),
                                                     keptCompleted: rows.filter { $0.action == "Keep completed" }.map(\.id), in: workspace)
         let findings = HealthCalendarPlanner.reminderFindings(reminders.map(record), listID: calendar?.calendarIdentifier ?? "",
                                                               linked: linked, kept: kept, settled: settled, in: workspace)
@@ -389,7 +399,7 @@ final class HubScheduleService {
                 if operation.existing == nil { reminder.calendar = calendar; created += 1 }
                 reminder.title = milestone.title
                 reminder.url = reminderMarker(milestone, workspace: plan.workspace)
-                reminder.notes = "Hub Health planning checkpoint. Not a confirmed appointment.\n" + milestone.detail
+                reminder.notes = reminderNotes(milestone)
                 let schedule = try reminderSchedule(reminder, due: operation.due, isNew: operation.existing == nil)
                 reminder.dueDateComponents = schedule.due
                 reminder.startDateComponents = schedule.start
@@ -413,6 +423,40 @@ final class HubScheduleService {
         let message = "Saved \(saved.count) reminders (\(created) created, \(saved.count - created) updated)\(removed); \(skipped) retained, skipped or conflicted. Backup: \(backup.lastPathComponent)."
         store.connections.syncNote = message
         return message
+    }
+
+    // What Hub writes into a checkpoint's reminder and block, and what one holds now, for the preview to
+    // compare (HealthRecordRules.swift decides).
+    private func reminderNotes(_ milestone: HealthMilestone) -> String {
+        "Hub Health planning checkpoint. Not a confirmed appointment.\n" + milestone.detail
+    }
+    private func blockNotes(_ milestone: HealthMilestone) -> String {
+        "Hub Health planning block. Not a booked appointment.\n" + milestone.detail
+    }
+    private func written(_ alarms: [EKAlarm]?) -> [String] {
+        (alarms ?? []).map { HealthCalendarPlanner.alarm(offset: $0.relativeOffset, at: $0.absoluteDate) }
+    }
+    private func written(_ milestone: HealthMilestone, url: URL, schedule: ReminderSchedule) -> HealthCalendarPlanner.Written {
+        .init(title: milestone.title, notes: reminderNotes(milestone), url: url.absoluteString,
+              begins: HealthCalendarPlanner.moment(schedule.start), ends: HealthCalendarPlanner.moment(schedule.due),
+              alarms: written(schedule.alarms), completed: milestone.completed)
+    }
+    private func written(_ reminder: EKReminder) -> HealthCalendarPlanner.Written {
+        .init(title: reminder.title ?? "", notes: reminder.notes ?? "", url: reminder.url?.absoluteString ?? "",
+              begins: HealthCalendarPlanner.moment(reminder.startDateComponents), ends: HealthCalendarPlanner.moment(reminder.dueDateComponents),
+              alarms: written(reminder.alarms), completed: reminder.isCompleted)
+    }
+    private func written(_ milestone: HealthMilestone, due: Date) -> HealthCalendarPlanner.Written {
+        .init(title: HealthCalendarPlanner.checkpointBlockPrefix + milestone.title, notes: blockNotes(milestone),
+              url: marker("milestone", milestone.id).absoluteString, begins: HealthCalendarPlanner.moment(due),
+              ends: HealthCalendarPlanner.moment(due.addingTimeInterval(TimeInterval(HealthCalendarPlanner.milestoneMinutes * 60))),
+              alarms: HealthCalendarPlanner.milestoneAlarmOffsets.map { HealthCalendarPlanner.alarm(offset: $0, at: nil) },
+              zone: HealthEngine.calendar.timeZone.identifier)
+    }
+    private func written(_ event: EKEvent) -> HealthCalendarPlanner.Written {
+        .init(title: event.title ?? "", notes: event.notes ?? "", url: event.url?.absoluteString ?? "",
+              begins: HealthCalendarPlanner.moment(event.startDate), ends: HealthCalendarPlanner.moment(event.endDate),
+              alarms: written(event.alarms), zone: event.timeZone?.identifier ?? "", allDay: event.isAllDay)
     }
 
     private func record(_ reminder: EKReminder) -> HealthCalendarPlanner.Record {
@@ -507,9 +551,12 @@ final class HubScheduleService {
                 match = (keepsPast ? marked : linkedItems + marked).first { $0.calendarItemIdentifier == existing }
                 passed = keepsPast
             }
+            let change = HealthCalendarPlanner.change(found: match.map(written), wanted: written(milestone, due: due),
+                                                      linked: match != nil && match?.eventIdentifier == milestone.calendarEventID)
             let detail = HealthCalendarPlanner.milestoneDetail(day: day) + (passed ? " The past block is kept." : "")
-            rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", detail, revision: match.map(stamp) ?? ""))
-            milestoneOperations.append((milestone, match, due))
+                + (change.action == "Keep" ? " Already up to date." : "")
+            rows.append(row("event-\(milestone.id)", milestone.title, change.action, detail, revision: match.map(stamp) ?? ""))
+            if change.action != "Keep" { milestoneOperations.append((milestone, match, due)) }
         }
         let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
         var leftovers: [EKEvent] = []
@@ -585,8 +632,9 @@ final class HubScheduleService {
                 if existing == nil { event.calendar = calendar }
                 event.title = HealthCalendarPlanner.checkpointBlockPrefix + milestone.title
                 event.url = marker("milestone", milestone.id)
-                event.notes = "Hub Health planning block. Not a booked appointment.\n" + milestone.detail
+                event.notes = blockNotes(milestone)
                 event.timeZone = HealthEngine.calendar.timeZone
+                event.isAllDay = false
                 event.startDate = due; event.endDate = due.addingTimeInterval(TimeInterval(HealthCalendarPlanner.milestoneMinutes * 60))
                 // Assigned, not appended: an updated block ends with exactly the planned alert.
                 event.alarms = HealthCalendarPlanner.milestoneAlarmOffsets.map { EKAlarm(relativeOffset: $0) }

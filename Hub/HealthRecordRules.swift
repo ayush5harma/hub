@@ -60,6 +60,44 @@ extension HealthCalendarPlanner {
         (record.day.map { "Dated \($0)." } ?? "It has no date.") + " You made this block repeat; Hub leaves it alone."
     }
 
+    // MARK: what Apply would change
+
+    /// What a reminder or a block holds, as far as Hub writes it, so that what it would write can be
+    /// compared with what is there.
+    struct Written: Equatable {
+        var title = "", notes = "", url = ""
+        /// A reminder's due date and a block's start and end, as `moment` gives them.
+        var begins = "", ends = ""
+        var alarms: [String] = []
+        var zone = ""
+        var completed = false
+        var allDay = false
+    }
+
+    /// The fields Hub sets and the zone. Read back, a reminder's components carry an era, a weekday and
+    /// more, so they are not equal to the ones written (iOS 27.0, 29 Dec 2026).
+    static func moment(_ parts: DateComponents?) -> String {
+        guard let parts else { return "" }
+        let fields = [parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second].map { String($0 ?? 0) }
+        return (fields + [(parts.timeZone ?? parts.calendar?.timeZone)?.identifier ?? ""]).joined(separator: " ")
+    }
+    /// To the whole second: EventKit drops the fraction of an event's date.
+    static func moment(_ date: Date?) -> String { date.map { String($0.timeIntervalSinceReferenceDate.rounded(.down)) } ?? "" }
+    static func alarm(offset: TimeInterval, at: Date?) -> String { at.map { "at " + moment($0) } ?? "offset \(Int(offset))" }
+
+    /// "Keep" writes nothing. An item Hub would write as it already stands is still an "Update" until
+    /// the plan has saved which item it is, because Apply is what saves that. The note says what the row
+    /// would not otherwise: that a reminder gets completed.
+    static func change(found: Written?, wanted: Written, linked: Bool) -> (action: String, note: String) {
+        guard var found else { return ("Create", "") }
+        let completes = wanted.completed && !found.completed
+        found.alarms.sort()
+        var wanted = wanted
+        wanted.alarms.sort()
+        if found == wanted && linked { return ("Keep", "") }
+        return ("Update", completes ? " It will be marked completed." : "")
+    }
+
     // MARK: cycles and links
 
     static func currentCycleKey(_ workspace: HealthWorkspace) -> String { workspace.cycleID ?? workspace.startDate }
