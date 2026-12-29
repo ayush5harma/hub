@@ -38,6 +38,7 @@ extension HubScheduleService: AppleRecords {
     }
 
     func write(_ writes: [LinkedSync.Write], plan: PlanData) -> [LinkedSync.Write] {
+        guard Self.refusal(for: .shared) == nil else { return [] }
         let targets = writes.compactMap { write -> (LinkedSync.Write, EKCalendarItem)? in
             guard let link = plan.linkedState(write.key.app, write.key.item)?.link,
                   let seen = syncRecords["\(write.key.app.rawValue)/\(link)"],

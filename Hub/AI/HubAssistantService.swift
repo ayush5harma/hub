@@ -87,13 +87,15 @@ final class HubAssistantService {
     private let makeBridge: @MainActor () throws -> any HubBridging
     private let apple: any HubAppleAssistant
     private let now: () -> Date
+    private let eventCalendar: @MainActor (HubConnections) -> String?
 
     init(store: PlanStore = .shared, cards: CardsStore? = .shared,
          reminders: @escaping @MainActor () -> LinkedReminderTable = { LinkedReminderStore.shared.table },
          makeBridge: @escaping @MainActor () throws -> any HubBridging = { try HubBridgeSettings.makeClient() },
-         apple: any HubAppleAssistant = HubAppleFoundationAssistant(), now: @escaping () -> Date = Date.init) {
+         apple: any HubAppleAssistant = HubAppleFoundationAssistant(), now: @escaping () -> Date = Date.init,
+         eventCalendar: @escaping @MainActor (HubConnections) -> String? = { HubScheduleService.shared.newEventCalendarTitle($0) }) {
         self.store = store; self.cards = cards; self.reminders = reminders; self.makeBridge = makeBridge
-        self.apple = apple; self.now = now
+        self.apple = apple; self.now = now; self.eventCalendar = eventCalendar
     }
 
     /// `allowActions` false asks for an answer only (Siri, which cannot show an action card).
@@ -106,7 +108,9 @@ final class HubAssistantService {
         _ = try HubAssistantRequest.make(section: section, question: question, today: today, context: "", actions: actions)
         let table = reminders()
         let plan = store.data
-        let targets = HubAssistantTargets(plan: plan, reminders: table)
+        var targets = HubAssistantTargets(plan: plan, reminders: table)
+        // A card names the calendar the event will go to; only this device knows its title.
+        if actions.contains(.createEvent) { targets.eventCalendarTitle = eventCalendar(store.connections) }
 
         var hubFailure: String?
         let bridge = try? makeBridge()

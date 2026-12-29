@@ -50,4 +50,59 @@ import HubCore
         plan.hubConnections?.leaveAlone("family", true)
         XCTAssertEqual(HubVoiceTargets.events(plan: plan, calendarTitles: ["EVT": "Family"]), [])
     }
+
+    private func save(_ bytes: Data, in directory: URL) throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try bytes.write(to: directory.appendingPathComponent("plan.json"))
+    }
+
+    private func oldPlan() throws -> Data {
+        var plan = PlanData.blank(today: "2027-01-05")
+        plan.hubConnections = nil
+        return try JSONEncoder().encode(plan)
+    }
+
+    func testAResetKeepsWhatThePhoneChose() throws {
+        let directory = folder()
+        try save(oldPlan(), in: directory)
+        let store = PlanStore(directory: directory, policy: .blank)
+        try store.resetToBundledPlan()
+        XCTAssertEqual(store.connections.calendarRules, .beforeSettings)
+
+        store.connections.leaveAlone("Example shared", true)
+        store.connections.chooseEventCalendar("example-calendar")
+        try store.resetToBundledPlan()
+        XCTAssertEqual(store.connections.eventCalendarID, "example-calendar")
+        XCTAssertEqual(store.connections.calendarRules.leftAlone, ["Family", "Example shared"])
+    }
+
+    func testStartingEmptyOverAnUnreadablePlanKeepsTheOldRules() throws {
+        let directory = folder()
+        try save(Data("not a plan".utf8), in: directory)
+        let store = PlanStore(directory: directory, policy: .blank)
+        XCTAssertNotNil(store.recovery)
+        try store.startEmpty()
+        XCTAssertEqual(store.connections.calendarRules, .beforeSettings)
+    }
+
+    func testNothingIsWrittenToRemindersOrCalendarWhileThePlanCannotBeRead() throws {
+        let directory = folder()
+        try save(Data("not a plan".utf8), in: directory)
+        let store = PlanStore(directory: directory, policy: .blank)
+        XCTAssertNotNil(HubScheduleService.refusal(for: store))
+        try store.startEmpty()
+        XCTAssertNil(HubScheduleService.refusal(for: store))
+    }
+
+    func testAnImportedPlanCannotRedirectAPhoneThatHasOne() throws {
+        let directory = folder()
+        try save(oldPlan(), in: directory)
+        let store = PlanStore(directory: directory, policy: .blank)
+        var incoming = PlanData.blank(today: "2027-01-05")
+        incoming.hubConnections?.eventCalendarName = "Example team"
+        let file = directory.appendingPathComponent("incoming.json")
+        try JSONEncoder().encode(incoming).write(to: file)
+        try store.importPlan(from: file)
+        XCTAssertEqual(store.connections.calendarRules, .beforeSettings)
+    }
 }

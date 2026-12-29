@@ -142,11 +142,21 @@ final class HubScheduleService {
             store.connections.eventCalendarID = selected.calendarIdentifier
         }
     }
-    func permission(_ type: EKEntityType) async throws {
-        // Every reminder and calendar flow starts here. The sample must leave nothing behind.
-        guard !PlanStore.shared.isSample else {
-            throw HubScheduleError.message("This is sample data. Start with your own plan to add reminders or calendar events.")
+    /// Why nothing may be written to Reminders or Calendar just now, or nil. The sample must leave nothing
+    /// behind, and what stands in for a plan that cannot be read does not hold the person's calendar choices.
+    static func refusal(for store: PlanStore) -> String? {
+        if store.isSample { return "This is sample data. Start with your own plan to add reminders or calendar events." }
+        if store.recovery != nil {
+            return "Your saved plan could not be read, so nothing is changed in Reminders or Calendar. Open Hub to sort it out first."
         }
+        return nil
+    }
+    func refuseIfUnsafe() throws {
+        if let why = Self.refusal(for: .shared) { throw HubScheduleError.message(why) }
+    }
+    func permission(_ type: EKEntityType) async throws {
+        // Every reminder and calendar flow that asks starts here; the others call `refuseIfUnsafe` themselves.
+        try refuseIfUnsafe()
         let allowed: Bool = try await withCheckedThrowingContinuation { continuation in
             let completion: @Sendable (Bool, (any Error)?) -> Void = { allowed, error in
                 if let error { continuation.resume(throwing: error) }
@@ -171,6 +181,19 @@ final class HubScheduleService {
     private static func destinationRow(_ calendar: EKCalendar) -> HubScheduleDestination {
         HubScheduleDestination(id: calendar.calendarIdentifier, title: "\(calendar.title) · \(calendar.source.title)",
                                name: calendar.title)
+    }
+    /// The title of the calendar a new event would go to now, for Ask Hub's card. Never prompts.
+    func newEventCalendarTitle(_ connections: HubConnections) -> String? {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+        let calendars = events.calendars(for: .event).filter { Self.onlyTitle == nil || $0.title == Self.onlyTitle }
+        return try? connections.calendarRules.newEventCalendar(
+            calendars.map(Self.candidate), savedID: connections.eventCalendarID,
+            defaultID: events.defaultCalendarForNewEvents?.calendarIdentifier).title
+    }
+    /// The calendars' names for Connections, where access is already given.
+    func readCalendarsIfAllowed() {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
+        writableCalendarsRead = writableCalendars(.event).map(Self.destinationRow)
     }
     static func candidate(_ calendar: EKCalendar) -> HubCalendarRules.Candidate {
         HubCalendarRules.Candidate(

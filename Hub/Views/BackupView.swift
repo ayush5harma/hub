@@ -208,6 +208,7 @@ struct HubRestoreSheet: View {
     @State private var addressChanges: [BackupAddressChange] = []
     /// Off until the person says yes: a backup file never moves a connection on its own.
     @State private var acceptedAddresses: Set<BackupAddressChange.Connection> = []
+    @State private var destinationNotes: [String] = []
     @State private var working = false
     @State private var problem: String?
 
@@ -274,6 +275,11 @@ struct HubRestoreSheet: View {
             }
         }
         ForEach(addressChanges) { change in addressSection(change) }
+        if !destinationNotes.isEmpty {
+            Section("Events and reminders") {
+                ForEach(destinationNotes, id: \.self) { Text($0).accessibilityIdentifier("restore.destination") }
+            }
+        }
         Section {
             Button { restore(contents) } label: {
                 Text("Restore this backup").font(.headline)
@@ -327,6 +333,7 @@ struct HubRestoreSheet: View {
                 let opened = try await HubBackupService.open(file, password: password)
                 acceptedAddresses = []
                 addressChanges = try HubBackupService.engine.addressChanges(opened)
+                destinationNotes = try HubBackupService.engine.destinationNotes(opened)
                 contents = opened
             } catch {
                 problem = error.localizedDescription

@@ -76,8 +76,7 @@ struct HubConnectionsView: View {
                 Picker("Destination calendar", selection: Binding(
                     get: { store.connections.eventCalendarID },
                     set: { store.connections.chooseEventCalendar($0) })) {
-                    Text(rules.eventCalendarName.isEmpty ? "Automatic · default calendar"
-                         : "Automatic · iCloud \(rules.eventCalendarName)").tag("")
+                    Text(automaticName.isEmpty ? "Automatic · default calendar" : "Automatic · iCloud \(automaticName)").tag("")
                     ForEach(service.calendarDestinations) { Text($0.title).tag($0.id) }
                     if !store.connections.eventCalendarID.isEmpty && !service.calendarDestinations.contains(where: { $0.id == store.connections.eventCalendarID }) {
                         Text("Saved calendar · load to verify").tag(store.connections.eventCalendarID)
@@ -157,6 +156,7 @@ struct HubConnectionsView: View {
         }
         .hubReadableList()
         .navigationTitle("Connections")
+        .task { service.readCalendarsIfAllowed() }
         // As large, the title was drawn over the rows (iOS 27.0 simulator, 27 Dec 2026).
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) { applyBar }
@@ -167,6 +167,7 @@ struct HubConnectionsView: View {
         .onChange(of: service.clinicalItemsConfirmed) { _, _ in preview = nil }
     }
     private var rules: HubCalendarRules { store.connections.calendarRules }
+    private var automaticName: String { store.connections.automaticEventCalendarName }
     private var leftAloneSummary: String {
         switch rules.leftAlone.count {
         case 0: "None"
@@ -180,9 +181,15 @@ struct HubConnectionsView: View {
     /// Where new events go, and which calendars are not offered.
     private var calendarNote: String {
         let name = rules.eventCalendarName
-        let goes = name.isEmpty
-            ? "Health blocks, Ask Hub and Siri add new events to the calendar chosen here; on automatic, to this \(HubDevice.name)'s default calendar."
-            : "Blocks go to your iCloud calendar named \(name) unless you choose another; Ask Hub and Siri add to \(name) until you choose one here."
+        let goes: String
+        if !name.isEmpty {
+            goes = store.connections.eventCalendarID.isEmpty
+                ? "Health blocks, Ask Hub and Siri add new events to your iCloud calendar named \(name). Choose a calendar here to send them all there."
+                : "Health blocks go to the calendar chosen here; Ask Hub and Siri add new events to your iCloud calendar named \(name)."
+        } else {
+            let automatic = automaticName.isEmpty ? "this \(HubDevice.name)'s default calendar" : "your iCloud calendar named \(automaticName)"
+            goes = "Health blocks, Ask Hub and Siri add new events to the calendar chosen here; on automatic, to \(automatic)."
+        }
         guard !rules.leftAlone.isEmpty else { return goes }
         let they = rules.leftAlone.count == 1 ? "it is" : "they are"
         return goes + " Hub never writes to \(ListFormatter.localizedString(byJoining: rules.leftAlone)), so \(they) not listed."

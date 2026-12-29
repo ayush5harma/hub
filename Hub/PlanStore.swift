@@ -182,11 +182,15 @@ final class PlanStore {
     /// The recovery screen's last resort: the unreadable file is set aside, never deleted, and a blank
     /// plan takes its place.
     func startEmpty() throws {
+        var blank = PlanData.blank(today: Self.today)
         if hasSavedPlan {
+            // The calendars it leaves alone outlast a file that cannot be read as a plan.
+            let bytes = (try? Data(contentsOf: stateURL)) ?? Data()
+            blank.hubConnections = blank.hubConnections?.keepingDestinations(of: .saved(in: bytes))
             try FileManager.default.moveItem(at: stateURL, to: directory.appendingPathComponent("set-aside-\(UUID().uuidString).json"))
         }
         recovery = nil; recoveryBlocked = false
-        try replaceSaved(with: PlanData.blank(today: Self.today))
+        try replaceSaved(with: blank)
     }
 
     /// The unreadable saved plan exactly as it is on disk, for the person to keep or send.
@@ -197,7 +201,7 @@ final class PlanStore {
     }
 
     private func replaceSaved(with replacement: PlanData) throws {
-        let plan = replacement.keepingSharing(of: data)
+        let plan = replacement.keepingSharing(of: data, hasPlan: hasSavedPlan)
         try PlanValidation.validate(plan)
         try encoder.encode(plan).write(to: stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         isLoading = true; data = plan; isLoading = false
@@ -572,7 +576,7 @@ final class PlanStore {
         let source = try? Self.seed(for: policy)
         var incoming = source.map { Self.addingMissingHubModules(to: decoded, from: $0.plan, seedIsPersonal: $0.isPersonal) } ?? decoded
         incoming.pendingPatches = nil
-        incoming = incoming.keepingSharing(of: data)
+        incoming = incoming.keepingSharing(of: data, hasPlan: hasSavedPlan)
         try PlanValidation.validate(incoming)
         let backup = directory.appendingPathComponent("before-import-\(UUID().uuidString).json")
         try encoder.encode(data).write(to: backup, options: [.atomic, .completeFileProtection])

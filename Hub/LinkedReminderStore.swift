@@ -67,6 +67,7 @@ final class LinkedReminderStore {
     /// Ticks or unticks the reminder itself, so a tick in Hub and in Reminders never disagree. False for one that
     /// repeats: a tick would roll it on to its next date, so nothing is written to it.
     func setCompleted(_ reminderID: String, _ completed: Bool) throws -> Bool {
+        try HubScheduleService.shared.refuseIfUnsafe()
         guard let reminder = reminder(for: reminderID) else {
             throw HubScheduleError.message("The linked reminder could not be found.")
         }
