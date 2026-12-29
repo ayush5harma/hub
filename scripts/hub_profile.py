@@ -4,8 +4,9 @@
   python3 scripts/hub_profile.py init <dir>    write the template (invented content) into an empty folder
   python3 scripts/hub_profile.py check <dir>   say what is there and what is wrong with it
 
-The folder is described in its own README (template/profile/README.md). `check` prints file names and counts
-only, never anything a file holds, so its output can be pasted into a bug report. The names and limits are the
+The folder is described in its own README (template/profile/README.md). `check` prints file names and counts,
+and where a value is at fault it can name an identifier from build.json or a document from the plan; it never
+prints an amount. Read its output before pasting it into a bug report. The names and limits are the
 app's (Core/Sources/HubCore/ProfileFolder.swift). The plan is checked field by field against the rules the app
 applies when it loads one (scripts/plan_schema.py; docs/PLAN-FORMAT.md says what each field takes), and
 build.json against the generator's (scripts/hub_identity.py).
