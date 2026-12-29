@@ -70,7 +70,7 @@ extension LinkedSync {
 
     /// A line an item's own page shows about its reminder or event.
     public struct Line: Equatable, Sendable {
-        public enum Kind: Equatable, Sendable { case removed, check, changed }
+        public enum Kind: Equatable, Sendable { case removed, unseen, check, changed }
         public var kind: Kind
         public var app: LinkedApp
         public var text: String
@@ -212,12 +212,25 @@ extension LinkedSync {
         }
     }
 
+    /// With keeping in step off a row is Preview's own again, as before there was syncing, and this is said on it.
+    public static func note(_ plan: PlanData, _ key: LinkedKey) -> String? {
+        guard !(plan.hubConnections?.sync?.isAutomatic ?? true), let check = plan.linkedState(key.app, key.item)?.check,
+              check != repeatNote(key.app) else { return nil }
+        return check
+    }
+
     public static func override(_ plan: PlanData, _ key: LinkedKey) -> Override? {
         guard let state = plan.linkedState(key.app, key.item) else { return nil }
-        if plan.hubConnections?.sync?.isAutomatic ?? true, let removed = state.removed {
+        let automatic = plan.hubConnections?.sync?.isAutomatic ?? true
+        if automatic, let removed = state.removed {
             return Override(action: "Removed", detail: "Removed in \(key.app.name) on \(words(day: removed)).")
         }
-        return state.check.map { Override(action: "Check", detail: $0) }
+        guard let check = state.check, automatic || check == repeatNote(key.app) else { return nil }
+        // Preview writes a checkpoint's and a money line's own values once nothing holds its row up.
+        let writable = key.item.kind == .checkpoint || key.item.kind == .roadmap
+        let differs = check != repeatNote(key.app) && check != unseenNote
+        let way = writable && differs ? " To use Hub’s, turn off Keep in step automatically and apply the preview." : ""
+        return Override(action: "Check", detail: check + way)
     }
 
     /// Whether the plan's date is the one the reminder or event gave it, so a preview has nothing to put right
@@ -281,7 +294,7 @@ extension LinkedSync {
             if automatic, let removed = state.removed {
                 lines.append(Line(kind: .removed, app: app, text: "Removed in \(app.name) on \(words(day: removed))"))
             } else if let check = state.check {
-                lines.append(Line(kind: .check, app: app, text: check))
+                lines.append(Line(kind: check == unseenNote ? .unseen : .check, app: app, text: check))
             }
         }
         if let note = plan.linkedDateNote(item) {
@@ -307,13 +320,14 @@ extension LinkedSync {
     /// from iCloud. Only one that is nowhere, on two passes running, is reported gone. `suspected` is what the
     /// last pass could not find; the result's is what to look for again.
     public static func confirmGone(_ observed: [Observation], plan: PlanData, places: Set<String>,
-                                   stillThere: (LinkedKey) -> Bool,
+                                   stillThere: (LinkedKey) -> Bool, placeOf: (LinkedKey) -> String? = { _ in nil },
                                    suspected: Set<LinkedKey>) -> (observed: [Observation], suspected: Set<LinkedKey>) {
         var kept: [Observation] = [], missing: Set<LinkedKey> = []
         for var observation in observed {
             guard observation.found == nil else { kept.append(observation); continue }
             if stillThere(observation.key) {
                 observation.presence = .elsewhere
+                observation.elsewherePlace = placeOf(observation.key)
                 kept.append(observation)
                 continue
             }
@@ -333,16 +347,18 @@ extension LinkedSync {
     public enum Again: Equatable, Sendable { case backAlready, cannotCheck, make }
 
     /// What "Add it again" does, after looking once more: a second one is made only where the first can be seen
-    /// to be gone.
-    public static func addAgain(_ plan: PlanData, _ key: LinkedKey, stillThere: Bool, places: Set<String>) -> Again {
-        guard let state = plan.linkedState(key.app, key.item), state.removed != nil, !stillThere else { return .backAlready }
-        return state.place.map(places.contains) == true ? .make : .cannotCheck
+    /// to be gone, or where the person says the list or calendar it was in is gone for good (`listIsGone`).
+    public static func addAgain(_ plan: PlanData, _ key: LinkedKey, stillThere: Bool, places: Set<String>, listIsGone: Bool = false) -> Again {
+        guard let state = plan.linkedState(key.app, key.item), !stillThere,
+              state.removed != nil || state.check == unseenNote else { return .backAlready }
+        return listIsGone || state.place.map(places.contains) == true ? .make : .cannotCheck
     }
 
-    public static func relinked(_ plan: PlanData, _ key: LinkedKey) -> PlanData {
+    public static func relinked(_ plan: PlanData, _ key: LinkedKey, place: String? = nil) -> PlanData {
         var next = plan
         next.hubConnections?.sync?.items?[key.raw]?.removed = nil
         next.hubConnections?.sync?.items?[key.raw]?.check = nil
+        if let place { next.hubConnections?.sync?.items?[key.raw]?.place = place }
         return next
     }
 

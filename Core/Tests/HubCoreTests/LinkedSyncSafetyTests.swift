@@ -234,6 +234,105 @@ final class LinkedSyncSafetyTests: XCTestCase {
         XCTAssertNil(state(Rules.relinked(gone, key), .reminders, week4)?.removed)
     }
 
+    func testAListThatIsGoneForGoodCanBeSaidToBeGone() {
+        let key = LinkedKey(.reminders, week4)
+        let away = looked(linked(), places: ["another list"])
+        XCTAssertEqual(Rules.lines(away, week4).map(\.kind), [.unseen])
+        XCTAssertEqual(Rules.addAgain(away, key, stillThere: false, places: ["another list"]), .cannotCheck)
+        XCTAssertEqual(Rules.addAgain(away, key, stillThere: false, places: ["another list"], listIsGone: true), .make)
+        XCTAssertEqual(Rules.addAgain(away, key, stillThere: true, places: ["another list"], listIsGone: true), .backAlready)
+        XCTAssertEqual(Rules.addAgain(linked(), key, stillThere: false, places: ["list"], listIsGone: true), .backAlready,
+                       "one that is being seen is not made twice")
+    }
+
+    func testOneFoundElsewhereIsRememberedWhereItNowIs() {
+        var observed = observe(linked(), reminders: [], events: [])
+        observed = Rules.confirmGone(observed, plan: linked(), places: ["list", "cal", "family"], stillThere: { _ in true },
+                                     placeOf: { _ in "family" }, suspected: []).observed
+        let moved = pass(linked(), observed).plan
+        XCTAssertEqual(state(moved, .calendar, walk)?.place, "family")
+        let hidden = looked(moved, places: ["list", "cal"])
+        XCTAssertNil(state(hidden, .calendar, walk)?.removed, "its calendar is what cannot be seen")
+        XCTAssertEqual(state(hidden, .calendar, walk)?.check?.hasPrefix("Cannot be checked right now"), true)
+        let back = Rules.relinked(looked(linked(), places: ["list", "cal"]), LinkedKey(.reminders, week4), place: "family")
+        XCTAssertEqual(state(back, .reminders, week4)?.place, "family")
+    }
+
+    // MARK: After Undo
+
+    private func feeAgreed() -> PlanData {
+        pass(plan(), [seen(.reminders, fee, "2031-05-02 09:00", done: false, title: "Pay the fee")]).plan
+    }
+
+    func testRenamingAfterUndoDoesNotSendTheUndoneDate() {
+        var changed = pass(feeAgreed(), [seen(.reminders, fee, "2031-05-09 09:00", done: false, title: "Pay the fee")]).plan
+        changed.undoLinkedChanges()
+        changed.financeWorkspace?.roadmap?.events[0].title = "Pay fees"
+        let renamed = pass(changed, [seen(.reminders, fee, "2031-05-09 09:00", done: false, title: "Pay the fee")])
+        XCTAssertEqual(renamed.writes, [.init(key: LinkedKey(.reminders, fee), title: "Pay fees")])
+        let written = Rules.wrote(renamed.plan, renamed.writes, today: today)
+        let after = pass(written, [seen(.reminders, fee, "2031-05-09 09:00", done: false, title: "Pay fees")])
+        XCTAssertTrue(after.writes.isEmpty, "the undone date still waits in the preview")
+        XCTAssertEqual(after.plan.financeWorkspace?.roadmap?.events[0].date, "2031-05-02")
+        // A date chosen afterwards goes out, and going back to the undone one later is an edit like any other.
+        var chosen = after.plan
+        chosen.financeWorkspace?.roadmap?.events[0].date = "2031-05-20"
+        let sent = pass(chosen, [seen(.reminders, fee, "2031-05-09 09:00", done: false, title: "Pay fees")])
+        XCTAssertEqual(sent.writes.first?.moment?.day, "2031-05-20")
+        var again = Rules.wrote(sent.plan, sent.writes, today: today)
+        again = pass(again, [seen(.reminders, fee, "2031-05-20 09:00", done: false, title: "Pay fees")]).plan
+        again.financeWorkspace?.roadmap?.events[0].date = "2031-05-02"
+        let resent = pass(again, [seen(.reminders, fee, "2031-05-20 09:00", done: false, title: "Pay fees")])
+        XCTAssertEqual(resent.writes.first?.moment?.day, "2031-05-02")
+    }
+
+    func testRenamingAfterUndoDoesNotUntickTheReminder() {
+        var changed = pass(feeAgreed(), [seen(.reminders, fee, "2031-05-02 09:00", done: true, title: "Pay the fee")]).plan
+        changed.undoLinkedChanges()
+        changed.financeWorkspace?.roadmap?.events[0].title = "Pay fees"
+        let renamed = pass(changed, [seen(.reminders, fee, "2031-05-02 09:00", done: true, title: "Pay the fee")])
+        XCTAssertEqual(renamed.writes, [.init(key: LinkedKey(.reminders, fee), title: "Pay fees")])
+        let written = Rules.wrote(renamed.plan, renamed.writes, today: today)
+        let after = pass(written, [seen(.reminders, fee, "2031-05-02 09:00", done: true, title: "Pay fees")])
+        XCTAssertTrue(after.writes.isEmpty)
+        XCTAssertEqual(after.plan.financeWorkspace?.roadmap?.events[0].status, .toConfirm)
+    }
+
+    // MARK: Titles as Apple's apps give them back
+
+    func testATitleWithUntidySpacingIsStillTheSameTitle() {
+        let long = String(repeating: "a", count: 250)
+        for title in ["Pay  the fee ", long] {
+            var mine = plan()
+            mine.financeWorkspace?.roadmap?.events[0].title = title
+            mine.tasks[0].title = title
+            let observed = observe(mine, reminders: [
+                record("F", feeLink, "2031-05-02 09:00", title: "\(title) · ₹1000"),
+                record("T", "", "2031-06-03", title: title, external: "EXT-9"),
+            ])
+            let result = pass(mine, observed)
+            for item in [fee, todo] {
+                XCTAssertNil(state(result.plan, .reminders, item)?.check, "\(item.kind) \(title.count)")
+                XCTAssertEqual(result.plan.linkedTitle(item), title, "nothing is renamed")
+            }
+            XCTAssertTrue(result.writes.isEmpty)
+        }
+    }
+
+    func testALongOrUntidyTitleIsWrittenAndUndoneAsHubHoldsIt() {
+        let long = "Pay  the " + String(repeating: "a", count: 240)
+        var renamed = feeAgreed()
+        renamed.financeWorkspace?.roadmap?.events[0].title = long
+        let result = pass(renamed, [seen(.reminders, fee, "2031-05-02 09:00", done: false, title: "Pay the fee")])
+        XCTAssertEqual(result.writes.first?.title, long, "cleaned only to compare, never cut on the way out")
+        var mine = plan()
+        mine.financeWorkspace?.roadmap?.events[0].title = "Pay  the fee"
+        let agreed = pass(mine, [seen(.reminders, fee, "2031-05-02 09:00", title: "Pay the fee")]).plan
+        var taken = pass(agreed, [seen(.reminders, fee, "2031-05-02 09:00", title: "Pay rent")]).plan
+        taken.undoLinkedChanges()
+        XCTAssertEqual(taken.linkedTitle(fee), "Pay  the fee")
+    }
+
     // MARK: The one-time yes, and off
 
     func testNothingIsWrittenBeforeTheYes() {
@@ -250,13 +349,49 @@ final class LinkedSyncSafetyTests: XCTestCase {
         XCTAssertEqual(AppleSync(automatic: false, agreed: true).mode, .off)
     }
 
+    private func switchedOff(_ plan: PlanData) -> PlanData {
+        var next = plan
+        var connections = next.hubConnections ?? HubConnections()
+        var sync = connections.sync ?? AppleSync()
+        sync.automatic = false
+        connections.sync = sync
+        next.hubConnections = connections
+        return next
+    }
+
+    func testWithTheSwitchOffADifferenceDoesNotHoldUpThePreview() {
+        let key = LinkedKey(.reminders, week4)
+        let agreed = switchedOff(pass(plan(), [seen(.reminders, week4, "2031-03-28 07:00")]).plan)
+        let moved = pass(agreed, [seen(.reminders, week4, "2031-04-02 07:00")], mode: .off)
+        XCTAssertNil(Rules.override(moved.plan, key), "Preview offers its own row, as with no syncing at all")
+        XCTAssertEqual(Rules.note(moved.plan, key)?.contains("does not change either by itself"), true)
+        XCTAssertEqual(Rules.lines(moved.plan, week4).first?.kind, .check, "the item's page still says so")
+        // Nothing was ever agreed, as after a restore or an import.
+        let never = pass(switchedOff(plan()), [seen(.reminders, week4, "2031-04-02 07:00")], mode: .off)
+        XCTAssertNil(Rules.override(never.plan, key))
+        XCTAssertEqual(Rules.note(never.plan, key)?.contains("Make them match"), false)
+        // One that repeats is never written, so the switch changes nothing for it.
+        let repeating = pass(agreed, [seen(.reminders, week4, "2031-04-02 07:00", repeats: true)], mode: .off)
+        XCTAssertEqual(Rules.override(repeating.plan, key)?.action, "Check")
+        XCTAssertNil(Rules.note(repeating.plan, key))
+    }
+
+    func testAHeldUpRowSaysHowToSendHubsOwn() {
+        let key = LinkedKey(.reminders, week4)
+        let never = pass(plan(), [seen(.reminders, week4, "2031-04-02 07:00")]).plan
+        XCTAssertEqual(Rules.override(never, key)?.detail.contains("turn off Keep in step automatically"), true)
+        XCTAssertNil(Rules.note(never, key), "the row is the check itself")
+        let repeating = pass(plan(), [seen(.reminders, week4, "2031-04-02 07:00", repeats: true)]).plan
+        XCTAssertEqual(Rules.override(repeating, key)?.detail.contains("turn off"), false)
+    }
+
     func testOffTakesNothingInAndWritesNothingAndSaysWhatDiffers() {
         let agreed = pass(plan(), [seen(.reminders, week4, "2031-03-28 07:00", done: false)]).plan
         let outside = pass(agreed, [seen(.reminders, week4, "2031-04-02 07:00", done: true)], mode: .off)
         XCTAssertEqual(outside.plan.linkedMoment(week4)?.day, "2031-03-28")
         XCTAssertEqual(outside.plan.linkedDone(week4), false)
         XCTAssertTrue(outside.writes.isEmpty && outside.pending.isEmpty)
-        XCTAssertEqual(Rules.override(outside.plan, LinkedKey(.reminders, week4))?.action, "Check")
+        XCTAssertNotNil(state(outside.plan, .reminders, week4)?.check)
         var inside = agreed
         inside.healthWorkspace?.milestones[0].time = "08:00"
         let waiting = pass(inside, [seen(.reminders, week4, "2031-03-28 07:00", done: false)], mode: .off)

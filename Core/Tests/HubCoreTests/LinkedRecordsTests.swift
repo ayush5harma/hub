@@ -145,7 +145,8 @@ import Testing
         #expect(LinkedSync.cameFromOutside(plan, LinkedKey(.reminders, .todo, "papers")), "the preview keeps it")
         plan.hubConnections?.sync?.automatic = false
         #expect(LinkedSync.override(plan, LinkedKey(.reminders, week4)) == nil, "switched off, no removal is reported")
-        #expect(LinkedSync.override(plan, LinkedKey(.calendar, week4))?.action == "Check", "a doubt is still shown")
+        #expect(LinkedSync.override(plan, LinkedKey(.calendar, week4)) == nil, "nor is a row held up")
+        #expect(LinkedSync.note(plan, LinkedKey(.calendar, week4)) == "Both moved.", "the doubt rides on the row")
     }
 
     @Test func addingItAgainForgetsTheRemovedOne() {

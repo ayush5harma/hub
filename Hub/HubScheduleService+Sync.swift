@@ -19,7 +19,7 @@ extension HubScheduleService: AppleRecords {
         return snapshot
     }
 
-    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> Set<LinkedKey> {
+    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> [LinkedKey: String] {
         await reader.present(keys, plan: plan, window: window, only: Self.onlyTitle)
     }
 
@@ -116,16 +116,16 @@ extension HubScheduleService: AppleRecords {
     /// "Add it again" for one removed item, on the person's tap. It looks again first: one that is back is
     /// linked again, and none is made while its list or calendar cannot be seen. A routine's series is made by
     /// the calendar preview like any new one, so this only forgets the removed one for it. The plan forgets the
-    /// old one only once the new one is saved.
-    func addAgain(_ key: LinkedKey, store: PlanStore) async throws {
+    /// old one only once the new one is saved. `listIsGone`: the person says the list or calendar was deleted.
+    func addAgain(_ key: LinkedKey, store: PlanStore, listIsGone: Bool = false) async throws {
         try await permission(key.app == .reminders ? .reminder : .event)
         await HubAppleSync.shared.run(store: store)
         let window = LinkedSync.eventWindow(store.data, today: Date())
         let places = await reader.places(only: Self.onlyTitle)
         let there = await present([key], plan: store.data, window: window)
-        switch LinkedSync.addAgain(store.data, key, stillThere: there.contains(key), places: places) {
+        switch LinkedSync.addAgain(store.data, key, stillThere: there[key] != nil, places: places, listIsGone: listIsGone) {
         case .backAlready:
-            store.data = LinkedSync.relinked(store.data, key)
+            store.data = LinkedSync.relinked(store.data, key, place: there[key])
             return
         case .cannotCheck:
             throw HubScheduleError.message("Cannot be checked right now: the list or calendar it was in is not available. Nothing was made.")

@@ -69,6 +69,10 @@ final class LinkedReminderStore {
         guard let reminder = reminder(for: reminderID) else {
             throw HubScheduleError.message("The linked reminder could not be found.")
         }
+        // A tick rolls a repeating one on to its next date, and Hub never writes one that repeats.
+        guard !reminder.hasRecurrenceRules else {
+            throw HubScheduleError.message("This reminder repeats, so tick it in Reminders. Hub does not change one that repeats.")
+        }
         reminder.isCompleted = completed
         try events.save(reminder, commit: true)
         refresh()

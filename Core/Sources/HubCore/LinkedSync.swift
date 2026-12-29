@@ -62,6 +62,8 @@ public enum LinkedSync {
         /// What "not found" means: looked for and not there, there but not read, or its list cannot be seen.
         public var presence = Presence.missing
         public enum Presence: Equatable, Sendable { case missing, elsewhere, unseen }
+        /// Where one that is elsewhere was found.
+        public var elsewherePlace: String?
 
         public init(key: LinkedKey, base: String? = nil, found: Found? = nil, presence: Presence = .missing) {
             self.key = key; self.base = base; self.found = found; self.presence = presence
@@ -131,7 +133,7 @@ public enum LinkedSync {
             if let moment = write.moment { state.when = moment.text; state.at = nil }
             if let done = write.done { state.done = done }
             if let title = write.title { state.title = title }
-            state.held = nil
+            release(&state, write)
             state.check = nil
             sync.items?[write.key.raw] = state
         }
@@ -149,7 +151,7 @@ public enum LinkedSync {
     /// The same, for a title the plan holds as `own`: an amount Hub appended earlier is not the person's words
     /// either, or changing it in Hub read as a rename and doubled it (29 Dec 2026).
     public static func ownTitle(_ found: String, suffix: String?, own: String) -> String {
-        if let clean = AppleSync.cleanTitle(found), clean == own { return clean }
+        if let clean = AppleSync.cleanTitle(found), clean == AppleSync.cleanTitle(own) { return clean }
         let text = ownTitle(found, suffix: suffix)
         guard text == AppleSync.cleanTitle(found) else { return text }
         return text.replacing(/[ ]· -?₹[0-9,]+(\.[0-9]+)?$/, with: "")
@@ -159,12 +161,27 @@ public enum LinkedSync {
     /// afterwards does not send the undone date out.
     static func holds(_ state: LinkedState, _ plan: PlanData, _ item: LinkedItem) -> (date: Bool, done: Bool, title: Bool) {
         guard let held = state.held else { return (false, false, false) }
-        func parts(_ value: String) -> [Substring] {
-            let split = value.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false)
-            return split + Array(repeating: "", count: max(0, 3 - split.count))
-        }
-        let then = parts(held), now = parts(plan.linkedHoldValue(item))
+        let then = heldParts(held), now = heldParts(plan.linkedHoldValue(item))
         return (then[0] == now[0], then[1] == now[1], then[2] == now[2])
+    }
+
+    /// The date, the tick and the title of a held value.
+    private static func heldParts(_ value: String) -> [String] {
+        let split = value.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        return split + Array(repeating: "", count: max(0, 3 - split.count))
+    }
+
+    /// What was just written is the plan's newer word, so only that is no longer held. Releasing all of it sent an
+    /// undone date out with the next rename (29 Dec 2026).
+    private static func release(_ state: inout LinkedState, _ write: Write) {
+        guard let held = state.held else { return }
+        // A character no date, tick or title carries, so the part matches nothing the plan says.
+        let released = "\u{1}"
+        var parts = heldParts(held)
+        if write.moment != nil { parts[0] = released }
+        if write.done != nil { parts[1] = released }
+        if write.title != nil { parts[2] = released }
+        state.held = parts.allSatisfy { $0 == released } ? nil : parts.joined(separator: "|")
     }
 
     private static func store(_ sync: AppleSync, in plan: inout PlanData) {
@@ -199,8 +216,9 @@ public enum LinkedSync {
                 switch observation.presence {
                 case .elsewhere:
                     state.removed = nil
+                    state.place = observation.elsewherePlace ?? state.place
                 case .unseen where mode != .off && state.removed == nil:
-                    state.check = "Cannot be checked right now. The list or calendar it was in is not available."
+                    state.check = unseenNote
                 case .missing where mode != .off:
                     state.removed = state.removed ?? today
                     state.held = nil
@@ -220,7 +238,7 @@ public enum LinkedSync {
                 // Nothing agreed is kept, so that once it stops repeating a difference is asked about.
                 var kept = LinkedState(link: found.link, change: state.change, retitle: state.retitle,
                                        place: state.place, tick: state.tick)
-                kept.check = "It repeats in \(observation.key.app.name), so Hub neither writes it nor takes anything from it."
+                kept.check = repeatNote(observation.key.app)
                 items[raw] = kept
                 continue
             }
@@ -261,7 +279,11 @@ public enum LinkedSync {
         return nil
     }
 
-    private static let off = "Keeping in step is off, so neither changes."
+    private static let off = "Keeping in step is off, so Hub does not change either by itself."
+    static let unseenNote = "Cannot be checked right now. The list or calendar it was in is not available."
+    static func repeatNote(_ app: LinkedApp) -> String {
+        "It repeats in \(app.name), so Hub neither writes it nor takes anything from it."
+    }
 
     private static func settleDone(_ item: LinkedItem, _ sides: inout [Side], plan: inout PlanData, today: String,
                                    mode: AppleSync.Mode) {
@@ -369,7 +391,8 @@ public enum LinkedSync {
                     && item.kind != .routine:
                 sides[index].write.moment = mine
             case .adopt where open && mode == .off: sides[index].checks.append("\(differs) \(off)")
-            case .check where open: sides[index].checks.append("\(differs) Make them match and Hub carries on.")
+            case .check where open:
+                sides[index].checks.append("\(differs) \(mode == .off ? off : "Make them match and Hub carries on.")")
             default: break
             }
         }
@@ -380,7 +403,9 @@ public enum LinkedSync {
         // A checkpoint's and a routine's titles are Hub's wording: a changed one is shown, never taken.
         let theirs = item.kind == .todo || item.kind == .roadmap
         for index in sides.indices {
-            guard let outside = sides[index].found.title, !outside.isEmpty, let mine = plan.linkedTitle(item) else { continue }
+            guard let outside = sides[index].found.title, !outside.isEmpty, let stored = plan.linkedTitle(item) else { continue }
+            // Apple's title is read cleaned, so the plan's is too, or a double space never matched.
+            let mine = AppleSync.cleanTitle(stored) ?? stored
             let app = sides[index].app.name
             let differs = "Hub calls it “\(mine)” and \(app) “\(outside)”."
             switch verdict(plan: mine, outside: outside, synced: sides[index].state.title, matches: ==) {
@@ -393,10 +418,10 @@ public enum LinkedSync {
                 plan.setLinkedTitle(outside, item)
                 sides[index].state.title = outside
                 let unread = sides[index].state.retitle.flatMap { $0.seen == true ? nil : $0 }
-                sides[index].state.retitle = LinkedChange(on: today, from: unread?.from ?? mine, to: outside)
+                sides[index].state.retitle = LinkedChange(on: today, from: unread?.from ?? stored, to: outside)
             case .write where mode != .off && theirs && sides[index].found.writable
                     && !holds(sides[index].state, plan, item).title:
-                sides[index].write.title = mine
+                sides[index].write.title = stored
             case .adopt: sides[index].checks.append("\(differs) \(off)")
             case .check: sides[index].checks.append(differs)
             default: break

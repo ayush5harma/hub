@@ -51,31 +51,38 @@ actor AppleReader {
     }
 
     /// Which of the items not among those read exist all the same: moved to a list Hub does not read, given
-    /// another link or dated outside the days read.
-    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?, only: String?) -> Set<LinkedKey> {
-        Set(keys.filter { key in
+    /// another link or dated outside the days read. With each, the identifier of the list or calendar it is in,
+    /// so that losing that one later is not read as a removal.
+    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?, only: String?) -> [LinkedKey: String] {
+        var result: [LinkedKey: String] = [:]
+        for key in keys {
             let lookup = LinkedSync.lookups(plan, key)
-            let byIdentifier = lookup.identifiers.contains { identifier in
-                var found: [EKCalendarItem] = store.calendarItems(withExternalIdentifier: identifier)
-                if let item = store.calendarItem(withIdentifier: identifier) { found.append(item) }
-                if key.app == .calendar, let event = store.event(withIdentifier: identifier) { found.append(event) }
-                return found.contains { item in
+            let byIdentifier = lookup.identifiers.lazy.compactMap { identifier -> EKCalendarItem? in
+                var found: [EKCalendarItem] = self.store.calendarItems(withExternalIdentifier: identifier)
+                if let item = self.store.calendarItem(withIdentifier: identifier) { found.append(item) }
+                if key.app == .calendar, let event = self.store.event(withIdentifier: identifier) { found.append(event) }
+                return found.first { item in
                     (key.app == .reminders ? item is EKReminder : item is EKEvent)
                         && (only == nil || item.calendar?.title == only)
                         // False for one deleted since the store first handed it out.
                         && item.refresh()
                 }
+            }.first
+            if let byIdentifier {
+                result[key] = byIdentifier.calendar?.calendarIdentifier ?? ""
+                continue
             }
-            if byIdentifier { return true }
             // A series has no identifier in the plan. Its coming days, in any calendar, say it is still there;
             // the past ones a removal leaves behind do not.
             let everywhere = calendars(.event, only: only)
-            guard let link = lookup.url, let window, !everywhere.isEmpty else { return false }
+            guard let link = lookup.url, let window, !everywhere.isEmpty else { continue }
             let now = Date()
-            return store.events(matching: store.predicateForEvents(withStart: now, end: max(window.through, now.addingTimeInterval(86_400)),
-                                                                   calendars: everywhere))
-                .contains { $0.url?.absoluteString == link && $0.startDate >= now && !$0.isDetached }
-        })
+            let coming = store.events(matching: store.predicateForEvents(withStart: now, end: max(window.through, now.addingTimeInterval(86_400)),
+                                                                         calendars: everywhere))
+                .first { $0.url?.absoluteString == link && $0.startDate >= now && !$0.isDetached }
+            if let coming { result[key] = coming.calendar?.calendarIdentifier ?? "" }
+        }
+        return result
     }
 
     /// Every list or calendar of a kind that can be seen, when Hub may read it. Never asks for access.

@@ -11,6 +11,7 @@ struct LinkedSyncLines: View {
     @Environment(PlanStore.self) private var store
     @State private var busy = false
     @State private var problem: String?
+    @State private var gone: LinkedApp?
 
     var body: some View {
         ForEach(Array(LinkedSync.lines(store.data, item).enumerated()), id: \.offset) { _, line in
@@ -31,16 +32,32 @@ struct LinkedSyncLines: View {
                             .accessibilityIdentifier("linked.addAgain.\(line.app.rawValue)")
                     }
                 }
+                // Only the person can know that a list or calendar was deleted and is not just out of sight.
+                if actions && line.kind == .unseen {
+                    Button("It was deleted, make a new one", systemImage: "arrow.clockwise") { gone = line.app }
+                        .buttonStyle(.bordered)
+                        .disabled(busy)
+                        .accessibilityIdentifier("linked.makeAgain.\(line.app.rawValue)")
+                        .confirmationDialog("Make a new one?", isPresented: Binding(get: { gone == line.app }, set: { if !$0 { gone = nil } }),
+                                            titleVisibility: .visible) {
+                            Button("Make a new one") { add(LinkedKey(line.app, item), listIsGone: true) }
+                            Button("Cancel", role: .cancel) {}
+                        } message: {
+                            Text(item.kind == .routine
+                                ? "Only if that calendar was deleted: if it comes back, there will be two series. Then apply the Calendar preview in Connections."
+                                : "Only if that list or calendar was deleted: if it comes back, there will be two.")
+                        }
+                }
             }
         }
         if let problem { Text(problem).font(HubType.footnote).foregroundStyle(HubTheme.cautionText) }
     }
 
-    private func add(_ key: LinkedKey) {
+    private func add(_ key: LinkedKey, listIsGone: Bool = false) {
         busy = true; problem = nil
         Task { @MainActor in
             defer { busy = false }
-            do { try await HubScheduleService.shared.addAgain(key, store: store) }
+            do { try await HubScheduleService.shared.addAgain(key, store: store, listIsGone: listIsGone) }
             catch { problem = error.localizedDescription }
         }
     }

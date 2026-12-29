@@ -290,6 +290,15 @@ final class HubScheduleService {
         return bytes.base64EncodedString()
     }
 
+    /// With keeping in step off, what differs is said on the row Preview would show anyway.
+    private func noted(_ rows: [HubSchedulePreviewRow], _ plan: PlanData, key: (String) -> LinkedKey?) -> [HubSchedulePreviewRow] {
+        rows.map { row in
+            guard let key = key(row.id), let note = LinkedSync.note(plan, key) else { return row }
+            return HubSchedulePreviewRow(id: row.id, title: row.title, action: row.action,
+                                         detail: "\(row.detail) \(note)", revision: row.revision)
+        }
+    }
+
     func previewHealthReminders(store: PlanStore) async throws -> HubSchedulePreview {
         try await permission(.reminder)
         // What was changed in Reminders is taken in first, so the preview never offers to write it back.
@@ -400,6 +409,9 @@ final class HubScheduleService {
                 rows.append(row("todo-\(task.id)", task.title, "Update",
                                 write.moment.map { "\(LinkedSync.words($0)) in Hub. The reminder takes it." }
                                     ?? (write.done != nil ? "Open in Hub. The reminder is opened again." : "The reminder takes Hub’s title.")))
+            } else if let note = LinkedSync.note(store.data, key) {
+                // Hub writes no to-do row of its own, so this one holds nothing up.
+                rows.append(row("todo-\(task.id)", task.title, "Check", note))
             }
         }
         // In a fixed order, so the check before writing compares the same list.
@@ -418,6 +430,7 @@ final class HubScheduleService {
             rows.append(row("\(removes ? "remove" : "check")-\(finding.recordID)", reminder.title ?? "Checkpoint",
                             finding.action, finding.detail, revision: stamp(reminder)))
         }
+        rows = noted(rows, store.data) { $0.hasPrefix("todo-") ? nil : LinkedKey(.reminders, .checkpoint, $0) }
         let preview = HubSchedulePreview(kind: "Reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: Date())
         preparedReminders = ReminderPlan(preview: preview, workspace: workspace, selectedID: store.connections.reminderListID, resolvedID: calendar?.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, operations: operations, removals: removals, waiting: waiting)
         return preview
@@ -671,6 +684,10 @@ final class HubScheduleService {
                             finding.detail, revision: stamp(event)))
         }
         rows.sort { $0.id < $1.id }
+        rows = noted(rows, store.data) { id in
+            if id.hasPrefix("event-") { return LinkedKey(.calendar, .checkpoint, String(id.dropFirst("event-".count))) }
+            return id.hasPrefix("routine-") ? LinkedKey(.calendar, .routine, String(id.dropFirst("routine-".count))) : nil
+        }
         let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
         preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removedSeries: removedSeries.count, removals: removals, milestones: milestoneOperations, leftovers: leftovers)
         return preview
@@ -909,6 +926,9 @@ extension HubScheduleService {
             completions.append(reminder)
             let title = roadmap.events.first { $0.id == id }?.title ?? reminder.title ?? "Deleted item"
             rows.append(row("roadmap-\(id)", title, "Complete", gone.explanation, revision: stamp(reminder)))
+        }
+        rows = noted(rows, store.data) { id in
+            id.hasPrefix("roadmap-") ? LinkedKey(.reminders, .roadmap, String(id.dropFirst("roadmap-".count))) : nil
         }
         let preview = HubSchedulePreview(kind: "Roadmap reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: now)
         preparedRoadmap = RoadmapPlan(preview: preview, roadmap: roadmap, selectedID: store.connections.reminderListID,

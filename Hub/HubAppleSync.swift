@@ -9,7 +9,7 @@ import UIKit
     /// Never asks for access.
     func read(_ window: CalendarWindow?) async -> AppleSnapshot
     /// Which of the items not among those read exist all the same.
-    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> Set<LinkedKey>
+    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> [LinkedKey: String]
     /// Writes what it can of `writes` to the items the last `read` found, and returns those written.
     func write(_ writes: [LinkedSync.Write], plan: PlanData) -> [LinkedSync.Write]
 }
@@ -104,10 +104,10 @@ final class HubAppleSync {
             let observed = LinkedSync.observe(store.data, reminders: read.reminders, events: read.events, today: today,
                                               amount: HubFormat.fullRupees)
             let missing = observed.filter { $0.found == nil }.map(\.key)
-            let there = missing.isEmpty ? [] : await records.present(missing, plan: store.data, window: window)
+            let there = missing.isEmpty ? [:] : await records.present(missing, plan: store.data, window: window)
             guard revision == store.revision, changes == storeChanges else { continue }
             // Nothing below waits, so the plan cannot change between being read and being written back.
-            let looked = LinkedSync.confirmGone(observed, plan: store.data, places: read.places, stillThere: there.contains,
+            let looked = LinkedSync.confirmGone(observed, plan: store.data, places: read.places, stillThere: { there[$0] != nil }, placeOf: { there[$0] },
                                                 suspected: Set(suspected.filter { now.timeIntervalSince($0.value) >= 4 }.keys))
             let fresh = !looked.suspected.isSubset(of: suspected.keys)
             suspected = Dictionary(uniqueKeysWithValues: looked.suspected.map { ($0, suspected[$0] ?? now) })
@@ -178,7 +178,7 @@ final class HubAppleSync {
     static let argument = "-HubScheduleStubMoved"
     private var first: [LinkedSync.Record]?
 
-    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> Set<LinkedKey> { [] }
+    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> [LinkedKey: String] { [:] }
 
     func read(_ window: CalendarWindow?) async -> AppleSnapshot {
         if let first {
