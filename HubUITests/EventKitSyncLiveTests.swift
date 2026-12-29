@@ -367,12 +367,17 @@ import XCTest
 
     private func allowIfAsked() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        // Only the wording of a full-access request: on a device any other alert is not this test's to answer.
-        for label in ["Allow Full Access"] {
-            // The alert holds the button twice, one inside the other (iPhone, iOS 27.3, 29 Dec 2026): a plain
-            // query matched both and the tap failed, leaving the alert up and the tear-down waiting on it.
-            let button = springboard.buttons[label].firstMatch
-            if button.waitForExistence(timeout: 2) { button.tap(); return }
+        // Only a Reminders or Calendar access alert: on a device any other alert is not this test's to answer.
+        // The allow button is found by its identifier ("kTCCServiceReminders-allow-button",
+        // "kTCCServiceCalendar-allow-button"): the Reminders alert's button is not labelled "Allow Full Access",
+        // which left that alert up on an iPhone until a person tapped it (iOS 27.3, 29 Dec 2026). The alert holds
+        // the button twice, one inside the other, hence firstMatch.
+        let alert = springboard.alerts.matching(NSPredicate(format: "label CONTAINS[c] 'reminders' OR label CONTAINS[c] 'calendar'")).firstMatch
+        guard alert.waitForExistence(timeout: 2) else { return }
+        let byIdentifier = alert.buttons.matching(NSPredicate(format: "identifier ENDSWITH 'allow-button'")).firstMatch
+        let byLabel = alert.buttons["Allow Full Access"].firstMatch
+        if byIdentifier.exists { byIdentifier.tap() } else if byLabel.exists { byLabel.tap() } else {
+            print("ACCESS alert buttons: \(alert.buttons.allElementsBoundByIndex.map { "\($0.identifier)|\($0.label)" })")
         }
     }
 
