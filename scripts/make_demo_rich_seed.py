@@ -327,6 +327,44 @@ finance["heldMoney"] = [
          note="Fictional demo entry."),
 ]
 
+# Insurance (29 Dec 2026): invented covers and offers, from insurers that do not exist. Three health
+# quotes and two term quotes, each leaving something unsaid so the comparison shows "Not known"; the
+# term cover is short of the loan and its lien is still to do.
+plan["insurance"] = dict(
+    covers=[
+        dict(id="demo-cover-health", kind="health", holder="Self", status="toBuy", coverAmount=1_000_000,
+             dueDate=day(24)),
+        dict(id="demo-cover-parents", kind="health", holder="Parents", status="active", insurer="Example Insurer A",
+             planName="Invented family plan", coverAmount=500_000, yearlyPremium=28_000, dueDate=day(27)),
+        dict(id="demo-cover-term", kind="term", holder="Self", status="active", insurer="Example Life D",
+             planName="Invented term plan", coverAmount=3_500_000, yearlyPremium=9_800, dueDate=day(140),
+             assignedTo="Example Bank A", assignmentStatus="planned"),
+    ],
+    quotes=[
+        dict(id="demo-quote-a", coverID="demo-cover-health", insurer="Example Insurer A", planName="Plan One",
+             coverAmount=1_000_000, yearlyPremium=13_400, roomRentLimit="No limit", copayPercent=0,
+             existingIllnessWaitMonths=36, restoration="yes", noClaimBonus="Cover grows each claim-free year",
+             hospitalsNearby="12 near Sample Nagar", claimRatioPercent=97.5, claimRatioYear="2025-26",
+             source="Invented brochure", asOf=day(-6)),
+        dict(id="demo-quote-b", coverID="demo-cover-health", insurer="Example Insurer B", planName="Plan Two",
+             coverAmount=1_000_000, yearlyPremium=11_200, roomRentLimit="Single private room", copayPercent=10,
+             existingIllnessWaitMonths=24, restoration="no", claimRatioPercent=94, claimRatioYear="2025-26",
+             source="Invented brochure", asOf=day(-6)),
+        dict(id="demo-quote-c", coverID="demo-cover-health", insurer="Example Insurer C", planName="Plan Three",
+             coverAmount=1_500_000, yearlyPremium=17_900, roomRentLimit="No limit", existingIllnessWaitMonths=36,
+             restoration="unknown", source="Invented advisor note", asOf=day(-3)),
+        dict(id="demo-quote-d", coverID="demo-cover-term", insurer="Example Life D", planName="Invented term plan",
+             coverAmount=5_000_000, yearlyPremium=12_600, coverUntilAge=60, claimRatioPercent=98.2,
+             claimRatioYear="2025-26", disabilityWaiver="yes", criticalIllnessRider="no", source="Invented brochure",
+             asOf=day(-6)),
+        dict(id="demo-quote-e", coverID="demo-cover-term", insurer="Example Life E", planName="Another invented plan",
+             coverAmount=5_000_000, yearlyPremium=13_900, coverUntilAge=65, disabilityWaiver="unknown",
+             criticalIllnessRider="yes", source="Invented brochure", asOf=day(-3)),
+    ],
+    advisorCall=dict(who="Example advisor", date=day(3), time="18:30",
+                     note="Fictional: ask about the room rent limit."),
+)
+
 start = ANCHOR - datetime.timedelta(days=26)
 
 # Tax this year. Invented figures that agree with the 2026-27 rules: the payroll
@@ -588,6 +626,10 @@ plan["moveIn"]["walkthrough"] = dict(
         dict(id="bedroom", name="Bedroom", startSeconds=60, present=["Built-in wardrobe", "Window with grille"],
              missing=["Curtain rods", "Bedside sockets"], itemIDs=["mi-desk"]),
     ])
+
+# The roadmap already has "Buy term and health cover", so it stands for the health cover's own to-do.
+next(e for e in finance["roadmap"]["events"] if e["id"] == "do-cover")["covers"] = [
+    dict(kind="coverDue", sourceID="demo-cover-health")]
 
 OUTPUT.write_text(json.dumps(plan, indent=1, ensure_ascii=False) + "\n")
 print("wrote", OUTPUT.relative_to(ROOT), "anchored", ANCHOR)

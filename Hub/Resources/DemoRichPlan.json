@@ -1003,7 +1003,13 @@
        "Pay the first premium"
       ]
      },
-     "amount": 32000
+     "amount": 32000,
+     "covers": [
+      {
+       "kind": "coverDue",
+       "sourceID": "demo-cover-health"
+      }
+     ]
     },
     {
      "id": "do-interest",
@@ -2171,6 +2177,125 @@
   "bankTerms": [],
   "meetingOutcome": "Fictional: price fixed, token paid against a written refund clause.",
   "nextAction": "Fictional: sign the agreement and ask the bank for the sanction."
+ },
+ "insurance": {
+  "covers": [
+   {
+    "id": "demo-cover-health",
+    "kind": "health",
+    "holder": "Self",
+    "status": "toBuy",
+    "coverAmount": 1000000,
+    "dueDate": "2026-12-10"
+   },
+   {
+    "id": "demo-cover-parents",
+    "kind": "health",
+    "holder": "Parents",
+    "status": "active",
+    "insurer": "Example Insurer A",
+    "planName": "Invented family plan",
+    "coverAmount": 500000,
+    "yearlyPremium": 28000,
+    "dueDate": "2026-12-13"
+   },
+   {
+    "id": "demo-cover-term",
+    "kind": "term",
+    "holder": "Self",
+    "status": "active",
+    "insurer": "Example Life D",
+    "planName": "Invented term plan",
+    "coverAmount": 3500000,
+    "yearlyPremium": 9800,
+    "dueDate": "2027-04-05",
+    "assignedTo": "Example Bank A",
+    "assignmentStatus": "planned"
+   }
+  ],
+  "quotes": [
+   {
+    "id": "demo-quote-a",
+    "coverID": "demo-cover-health",
+    "insurer": "Example Insurer A",
+    "planName": "Plan One",
+    "coverAmount": 1000000,
+    "yearlyPremium": 13400,
+    "roomRentLimit": "No limit",
+    "copayPercent": 0,
+    "existingIllnessWaitMonths": 36,
+    "restoration": "yes",
+    "noClaimBonus": "Cover grows each claim-free year",
+    "hospitalsNearby": "12 near Sample Nagar",
+    "claimRatioPercent": 97.5,
+    "claimRatioYear": "2025-26",
+    "source": "Invented brochure",
+    "asOf": "2026-11-10"
+   },
+   {
+    "id": "demo-quote-b",
+    "coverID": "demo-cover-health",
+    "insurer": "Example Insurer B",
+    "planName": "Plan Two",
+    "coverAmount": 1000000,
+    "yearlyPremium": 11200,
+    "roomRentLimit": "Single private room",
+    "copayPercent": 10,
+    "existingIllnessWaitMonths": 24,
+    "restoration": "no",
+    "claimRatioPercent": 94,
+    "claimRatioYear": "2025-26",
+    "source": "Invented brochure",
+    "asOf": "2026-11-10"
+   },
+   {
+    "id": "demo-quote-c",
+    "coverID": "demo-cover-health",
+    "insurer": "Example Insurer C",
+    "planName": "Plan Three",
+    "coverAmount": 1500000,
+    "yearlyPremium": 17900,
+    "roomRentLimit": "No limit",
+    "existingIllnessWaitMonths": 36,
+    "restoration": "unknown",
+    "source": "Invented advisor note",
+    "asOf": "2026-11-13"
+   },
+   {
+    "id": "demo-quote-d",
+    "coverID": "demo-cover-term",
+    "insurer": "Example Life D",
+    "planName": "Invented term plan",
+    "coverAmount": 5000000,
+    "yearlyPremium": 12600,
+    "coverUntilAge": 60,
+    "claimRatioPercent": 98.2,
+    "claimRatioYear": "2025-26",
+    "disabilityWaiver": "yes",
+    "criticalIllnessRider": "no",
+    "source": "Invented brochure",
+    "asOf": "2026-11-10"
+   },
+   {
+    "id": "demo-quote-e",
+    "coverID": "demo-cover-term",
+    "insurer": "Example Life E",
+    "planName": "Another invented plan",
+    "coverAmount": 5000000,
+    "yearlyPremium": 13900,
+    "coverUntilAge": 65,
+    "disabilityWaiver": "unknown",
+    "criticalIllnessRider": "yes",
+    "source": "Invented brochure",
+    "asOf": "2026-11-13"
+   }
+  ],
+  "advisorCall": {
+   "who": "Example advisor",
+   "date": "2026-11-19",
+   "time": "18:30",
+   "note": "Fictional: ask about the room rent limit."
+  }
  },
  "healthWorkspace": {
   "startDate": "2026-10-21",
