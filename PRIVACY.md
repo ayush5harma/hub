@@ -21,7 +21,7 @@ for a newer version, which is on until you switch it off.
 | Where it goes | What goes | When | How to keep it off |
 | --- | --- | --- | --- |
 | **Your own hub**, a server you run, and from it to **Anthropic**, whose Claude reads it | The app token, and what the next six rows list | Only once you enter a hub address and token | Do not set up a hub. **Settings > Hub connection** removes it |
-| Hub: card statement import | The statement's text with card numbers cut to their last four digits and the names and address lines you list replaced, and the card's issuer, its product (or your nickname for it) and its last four digits. The PDF and its password stay on the phone. Anything else printed on the statement goes as printed | When you press Send, after the screen shows you the text | Do not import statements; type card figures by hand |
+| Hub: card statement import | The statement's text with card numbers and any other run of nine or more digits cut to their last four, PAN and e-mail addresses removed and the names and address lines you list replaced, and the card's issuer, its product (or your nickname for it) and its last four digits. The PDF and its password stay on the phone. Anything else printed on the statement goes as printed | When you press Send, after the screen shows you the text | Do not import statements; type card figures by hand |
 | Hub: Ask Hub | Your question, and a summary of that part of the app: dates, to-dos, the note text of linked Apple Reminders, money plan items with amounts, the loan's lender, sanctioned, drawn and outstanding amounts, rate and instalment, money held for others, card dues and which card to use, health plan and checkpoints, shopping list and walkthrough notes, and for a land record or case to-do its last answer, including the owner share the portal showed | When you ask | With no hub it is answered on the phone |
 | Hub: "Update with AI" | The text you paste, your bank balance, holdings with their values, the loan's lender and the money plan items it could change | When you press Update | Do not use it; make the change by hand |
 | Hub: research and checks | Shopping item names, budgets and notes with your city; your lender's name, benchmark and the pages to read; card issuers, products and their rules | When you tap. **Also by itself:** shopping items still waiting for research when the app comes forward, and the loan rate at most once a day when a check is due and you open the loan page | Disconnect the hub |
@@ -37,7 +37,7 @@ for a newer version, which is on until you switch it off.
 | --- | --- | --- | --- |
 | Apple Intelligence | Nothing leaves: the model on the phone answers. A build can be made to use Apple's Private Cloud Compute; the published one does not | When you ask with no hub | Turn off Apple Intelligence in iOS Settings |
 | Siri and Shortcuts | What you say, handled as your Siri settings say | When you use them | Do not use Hub's shortcuts |
-| Reminders and Calendar | The entries you preview and apply. If that list or calendar is in iCloud, Google or another account, they sync there | Only after you grant access and apply | Do not grant access, or pick a list kept on the phone |
+| Reminders and Calendar | The entries you preview and apply, and those you ask Siri or Shortcuts to add or move. If that list or calendar is in iCloud, Google or another account, they sync there | Only after you grant access, and then apply or ask | Do not grant access, or pick a list kept on the phone |
 | iCloud or computer backup of the whole phone | Hub's files. Keychain items are tied to this device | As your iOS backup settings say | Turn off Hub under iCloud Backup in iOS Settings |
 | Clipboard | A brief, message or price list you copy. Universal Clipboard can offer it to your other Apple devices | When you tap Copy | Do not copy |
 
@@ -49,8 +49,8 @@ for a newer version, which is on until you switch it off.
   only after you agree, and a connection the file does not hold stays.
 - **A profile folder** you export holds your plan, cards, papers, photos, résumé,
   name, the areas switched off and the hub and sheet addresses as plain files,
-  where you save it. It is not encrypted and holds no token, key or saved
-  password.
+  where you save it. It is not encrypted and holds no token, key, saved
+  password or sharing switch.
 - **Exports, reports, shared documents** go wherever you share them, and are not
   encrypted.
 - **Links** (a map, a product, a source page, a job posting, claude.ai) open in
