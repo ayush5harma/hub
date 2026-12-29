@@ -26,9 +26,48 @@ final class FinanceEditFlowTests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    @MainActor private func tap(_ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.reveal(target, attempts: 16), "\(target) is not on the page", file: file, line: line)
+    /// Whether the keys are really up. A hidden keyboard still "exists", with no height.
+    @MainActor private func keyboardIsUp(_ app: XCUIApplication) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        return keyboard.exists && keyboard.frame.height > 100
+    }
+
+    /// Scrolls until the element lies between the sheet's bar and the keys. On a landscape iPad the keys cover
+    /// the app's middle, where `reveal` starts its swipes, so those move nothing (measured 2026-12-29): the drag
+    /// has to start above the keys.
+    @MainActor private func scrollForm(_ app: XCUIApplication, to target: XCUIElement) {
+        let window = app.windows.firstMatch.frame
+        let keys = app.keyboards.firstMatch.frame.minY
+        let bars = app.navigationBars
+        let top = bars.count > 0 ? bars.element(boundBy: bars.count - 1).frame.maxY : 0
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+        let low = origin.withOffset(CGVector(dx: window.width / 2, dy: keys - 24))
+        let high = origin.withOffset(CGVector(dx: window.width / 2, dy: keys - 184))
+        for _ in 0..<14 {
+            var back = false
+            if target.exists {
+                let frame = target.frame
+                if frame.minY >= top, frame.maxY <= keys - 4 { return }
+                back = frame.minY < top
+            }
+            (back ? high : low).press(forDuration: 0.05, thenDragTo: back ? low : high,
+                                      withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.3)
+        }
+    }
+
+    /// Scrolled to, with or without the keys up.
+    @MainActor private func bring(_ app: XCUIApplication, _ target: XCUIElement) -> Bool {
+        if XCUIApplication.isPad, keyboardIsUp(app) {
+            scrollForm(app, to: target)
+            return target.exists
+        }
+        guard app.reveal(target, attempts: 16) else { return false }
         app.bringClear(target)
+        return true
+    }
+
+    @MainActor private func tap(_ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(bring(app, target), "\(target) is not on the page", file: file, line: line)
         target.tap()
     }
 
@@ -40,32 +79,56 @@ final class FinanceEditFlowTests: XCTestCase {
     @MainActor private func type(_ app: XCUIApplication, _ identifier: String, _ text: String,
                                  file: StaticString = #filePath, line: UInt = #line) {
         let field = element(app, identifier)
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "No field \(identifier)", file: file, line: line)
-        XCTAssertTrue(app.reveal(field), "\(identifier) cannot be reached", file: file, line: line)
+        // A field far down a form does not exist until the form is scrolled to it, so the wait only gives
+        // the sheet time to open.
+        _ = field.waitForExistence(timeout: 5)
         // A field under the navigation bar still counts as hittable, and the tap lands on the bar.
-        app.bringClear(field)
+        XCTAssertTrue(bring(app, field), "\(identifier) cannot be reached", file: file, line: line)
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 30), "No keyboard for \(identifier)", file: file, line: line)
         if let old = field.value as? String, old != field.placeholderValue {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
         }
         field.typeText(text)
-        // The iPad's keyboard covers half of a landscape sheet, so a swipe from the middle never scrolls it.
-        let hide = app.keyboards.buttons["Hide keyboard"]
-        if XCUIApplication.isPad, hide.exists { hide.tap() }
     }
 
+    /// Turns a switch over and checks that it did. A tap on a Toggle's row changes nothing, so the control
+    /// itself is tapped; the tap was seen not to land in one run (2026-12-29), so it gets one more try at the
+    /// row's trailing edge, where the switch is drawn.
     @MainActor private func toggle(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
         let row = app.switches[identifier].firstMatch
-        XCTAssertTrue(app.reveal(row), "No switch \(identifier)", file: file, line: line)
-        let control = row.switches.firstMatch
-        (control.exists ? control : row).tap()
+        XCTAssertTrue(bring(app, row), "No switch \(identifier)", file: file, line: line)
+        let turned = NSPredicate(format: "value != %@", row.value as? String ?? "")
+        for attempt in 0..<2 {
+            let control = row.switches.firstMatch
+            if attempt == 0, control.exists {
+                control.tap()
+            } else {
+                row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            }
+            if XCTWaiter().wait(for: [expectation(for: turned, evaluatedWith: row)], timeout: 5) == .completed { return }
+        }
+        XCTFail("\(identifier) did not turn over", file: file, line: line)
+    }
+
+    /// Turning "Repeat monthly" on moves to the months, above the keys: typing goes there with no tap and
+    /// no scroll.
+    @MainActor private func typeMonths(_ app: XCUIApplication, _ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = element(app, "roadmap.editor.months")
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: focused, evaluatedWith: field)], timeout: 20), .completed,
+                       "The months field is not focused", file: file, line: line)
+        sleep(1)
+        shot("roadmap-repeat-focus")
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY,
+                                 "The months field is under the keys", file: file, line: line)
+        field.typeText(text)
     }
 
     /// What a field or switch holds, scrolled to first.
     @MainActor private func value(_ app: XCUIApplication, _ target: XCUIElement, file: StaticString = #filePath,
                                   line: UInt = #line) -> String? {
-        XCTAssertTrue(app.reveal(target), "\(target) is not in the form", file: file, line: line)
+        XCTAssertTrue(bring(app, target), "\(target) is not in the form", file: file, line: line)
         return target.value as? String
     }
 
@@ -114,7 +177,7 @@ final class FinanceEditFlowTests: XCTestCase {
         toggle(app, "roadmap.editor.repeats")
         let save = app.buttons["roadmap.editor.save"]
         XCTAssertFalse(save.isEnabled, "How many months is not said yet")
-        type(app, "roadmap.editor.months", "3")
+        typeMonths(app, "3")
         XCTAssertTrue(save.isEnabled)
         shot("roadmap-new-repeat")
         save.tap()
@@ -365,7 +428,7 @@ final class FinanceEditFlowTests: XCTestCase {
         type(app, "roadmap.editor.title", "Sample bill")
         type(app, "roadmap.editor.note", "Sample note")
         toggle(app, "roadmap.editor.repeats")
-        type(app, "roadmap.editor.months", "2")
+        typeMonths(app, "2")
         app.buttons["roadmap.editor.save"].tap()
         open(app, "roadmap.assumption.add")
         type(app, "roadmap.assumption.editor.text", "Sample assumption text")
