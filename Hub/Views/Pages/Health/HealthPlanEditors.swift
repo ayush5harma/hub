@@ -211,6 +211,7 @@ struct HealthBlockEditor: View {
                 } footer: {
                     Text("With none chosen, the block is on every day.")
                 }
+                if !isNew { LinkedSyncSection(item: LinkedItem(.routine, draft.id)) }
                 if !isNew {
                     Section {
                         Toggle("Shown in the week plan", isOn: $draft.enabled)
@@ -311,6 +312,10 @@ struct HealthCheckpointEditor: View {
                     Text(when == .day ? "Day 1 is the first day of the sprint. It moves if the start moves."
                                       : "A fixed date stays where it is.")
                 }
+                if let moved = draft.movedDate, !moved.isEmpty {
+                    Section { Text("Moved to \(HubFormat.weekdayDate(moved)). Choosing another day here replaces that.") }
+                }
+                if !isNew { LinkedSyncSection(item: LinkedItem(.checkpoint, draft.id)) }
                 if !isNew {
                     Section {
                         Button("Remove this checkpoint", role: .destructive) { confirmingRemove = true }

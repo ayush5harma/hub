@@ -50,6 +50,14 @@ extension LinkedSync {
         public var detail: String
     }
 
+    /// A line an item's own page shows about its reminder or event.
+    public struct Line: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable { case removed, check, changed }
+        public var kind: Kind
+        public var app: LinkedApp
+        public var text: String
+    }
+
     static let blockPrefix = "Health checkpoint · "
     static let routinePrefix = "Health · "
 
@@ -207,6 +215,37 @@ extension LinkedSync {
            state.when.flatMap(LinkedMoment.init(text:))?.matches(moment) == false { write.moment = moment }
         if let title = plan.linkedTitle(key.item), let synced = state.title, synced != title { write.title = title }
         return write.moment == nil && write.title == nil ? nil : write
+    }
+
+    /// The notice's heading, naming only the apps something came from.
+    public static func headline(_ notices: [LinkedNotice]) -> String {
+        let apps = LinkedApp.allCases.filter { app in notices.contains { $0.key.app == app } }.map(\.name)
+        let noun = notices.contains(where: \.isTitle) ? "change" : "date"
+        let count = "\(notices.count) \(noun)\(notices.count == 1 ? "" : "s")"
+        return count + (noun == "date" ? " changed in " : " in ") + apps.joined(separator: " and ")
+    }
+
+    public static func line(_ notice: LinkedNotice) -> String {
+        if notice.isTitle { return "Renamed: \(notice.change.from) → \(notice.change.to)" }
+        func shown(_ text: String) -> String { LinkedMoment(text: text).map(words) ?? text }
+        return "\(notice.title): \(shown(notice.change.from)) → \(shown(notice.change.to))"
+    }
+
+    public static func lines(_ plan: PlanData, _ item: LinkedItem) -> [Line] {
+        let automatic = plan.hubConnections?.sync?.isAutomatic ?? true
+        var lines: [Line] = []
+        for app in LinkedApp.allCases {
+            guard let state = plan.linkedState(app, item) else { continue }
+            if let removed = state.removed {
+                lines.append(Line(kind: .removed, app: app, text: "Removed in \(app.name) on \(words(day: removed))"))
+            } else if automatic, let check = state.check {
+                lines.append(Line(kind: .check, app: app, text: check))
+            }
+        }
+        if let note = plan.linkedDateNote(item) {
+            lines.append(Line(kind: .changed, app: note.app, text: "Date changed in \(note.app.name) on \(words(day: note.change.on))"))
+        }
+        return lines
     }
 
     /// Before "Add it again": the removed one is forgotten, so the next preview offers to make it.

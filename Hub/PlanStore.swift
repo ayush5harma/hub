@@ -8,7 +8,14 @@ import WidgetKit
 final class PlanStore {
     static let shared = PlanStore(directory: PlanStore.launchDirectory())
     var widgetMessage: String?
-    var data: PlanData { didSet { if !isLoading { save() } } }
+    var data: PlanData {
+        didSet {
+            guard !isLoading else { return }
+            save()
+            // A change to a linked item goes to its reminder or event a moment later.
+            if self === PlanStore.shared { HubAppleSync.shared.schedule() }
+        }
+    }
     var persistenceMessage: String?
     var lastSaved: Date?
     /// Why the saved plan cannot be used. While this is set nothing is written and the app shows the

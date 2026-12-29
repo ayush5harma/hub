@@ -231,7 +231,8 @@ enum HealthCalendarPlanner {
             let signature = routineSignature(habit, workspace: workspace)
             // The person's own occurrence says nothing about the series.
             let current = matches.first { !$0.detached } ?? matches.first { own($0) == nil }
-            if let match = current, match.notes == signature {
+            if let match = current, LinkedSync.seriesIsCurrent(notes: match.notes, signature: signature,
+                                                              time: match.start.map(clockTime), habitTime: habit.time) {
                 row(id, habit.title, "Keep", "Existing future series through \(endString).", revision: stamp(match.seriesID)); continue
             }
             if let match = current, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }

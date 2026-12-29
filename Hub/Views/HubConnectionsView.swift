@@ -25,10 +25,18 @@ struct HubConnectionsView: View {
                         HubPill(text: "Preview before apply", tone: .tint(HubTheme.Area.home.tint), symbol: "eye")
                     }
                     Text("Your plan, where you use it.").font(.title3.weight(.semibold))
-                    Text("Grant access, choose a destination, and review a preview. Apple records change only when you tap Apply, after a local backup.")
+                    Text("Grant access, choose a destination, and review a preview. Hub creates and removes Apple records only when you tap Apply, after a local backup. Items it has linked can also stay in step on their own.")
                         .font(.subheadline).foregroundStyle(HubTheme.secondaryText)
                 }
                 .padding(.vertical, 4)
+            }
+            Section("Keep in step") {
+                Toggle("Keep in step automatically", isOn: Binding(
+                    get: { store.connections.sync?.isAutomatic ?? true },
+                    set: { HubAppleSync.shared.setAutomatic($0, store: store); preview = nil }))
+                    .accessibilityIdentifier("connections.autoSync")
+                Text("A date or tick changed on a linked item, here or in Reminders and Calendar, and the title of a to-do or money line, shows on the other side by itself while Hub is open. Creating, removing, replacing a series and anything marked Check still wait for Apply.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
             Section("Reminders") {
                 Button("Allow access & load lists", systemImage: "checklist") {
@@ -84,11 +92,16 @@ struct HubConnectionsView: View {
                                 Text(item.title).accessibilityIdentifier("connections.row.title.\(item.id)")
                                 Spacer()
                                 Text(item.action).font(.caption.weight(.semibold))
-                                    .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .foregroundStyle(["Conflict", "Check", "Removed", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
                                     .accessibilityIdentifier("connections.row.action.\(item.id)")
                             }
                             Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
                                 .accessibilityIdentifier("connections.row.detail.\(item.id)")
+                            if item.action == "Removed" {
+                                Button("Add it again") { addAgain(item, in: preview.kind) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("connections.addAgain.\(item.id)")
+                            }
                         }
                     }
                     Text("Apply is in the bar below. A private local backup is saved before records are changed. Read the result below for actual counts and any skipped conflicts.")
@@ -115,7 +128,7 @@ struct HubConnectionsView: View {
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
             Section("Existing Apple records") {
-                Text("Existing Apple records are unchanged until an Apply action succeeds. This preview shows what this \(HubDevice.name) can match. Unmatched historical records are retained for review in Apple’s apps.")
+                Text("Only items Hub made or the plan links to are ever changed. This preview shows what this \(HubDevice.name) can match. Unmatched historical records are retained for review in Apple’s apps.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
         }
@@ -154,6 +167,19 @@ struct HubConnectionsView: View {
             .controlSize(.large)
             .padding(.horizontal, HubTheme.Space.margin)
             .padding(.vertical, 8)
+        }
+    }
+
+    /// The preview's row ids carry the kind of item they are about.
+    private func addAgain(_ row: HubSchedulePreviewRow, in kind: String) {
+        let app: LinkedApp = kind == "Calendar" ? .calendar : .reminders
+        let prefixes: [(String, LinkedKind)] = [("event-", .checkpoint), ("routine-", .routine), ("todo-", .todo)]
+        let match = prefixes.first { row.id.hasPrefix($0.0) }
+        let key = LinkedKey(app, match?.1 ?? .checkpoint, String(row.id.dropFirst(match?.0.count ?? 0)))
+        run {
+            try await service.addAgain(key, store: store)
+            preview = app == .calendar ? try await service.previewHealthCalendar(store: store)
+                : try await service.previewHealthReminders(store: store)
         }
     }
 

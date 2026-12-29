@@ -187,4 +187,38 @@ import Testing
         plan.hubConnections?.sync?.items?[key.raw]?.when = "2031-06-03"
         #expect(LinkedSync.waiting(plan, key) == nil)
     }
+
+    @Test func theNoticeSaysHowManyWhereAndWhat() {
+        func notice(_ app: LinkedApp, _ id: String, from: String, to: String, isTitle: Bool = false) -> LinkedNotice {
+            LinkedNotice(key: LinkedKey(app, .checkpoint, id), title: "Week 4",
+                         change: LinkedChange(on: today, from: from, to: to), isTitle: isTitle)
+        }
+        let date = notice(.reminders, "a", from: "2031-03-28 07:00", to: "2031-04-02 07:00")
+        #expect(LinkedSync.headline([date]) == "1 date changed in Reminders")
+        #expect(LinkedSync.headline([date, notice(.calendar, "b", from: "06:30", to: "07:15")])
+                == "2 dates changed in Reminders and Calendar")
+        #expect(LinkedSync.headline([date, notice(.reminders, "c", from: "Fee", to: "Dues", isTitle: true)])
+                == "2 changes in Reminders")
+        #expect(LinkedSync.line(date) == "Week 4: \(LinkedSync.words(LinkedMoment(day: "2031-03-28", time: "07:00")))"
+                + " → \(LinkedSync.words(LinkedMoment(day: "2031-04-02", time: "07:00")))")
+        #expect(LinkedSync.line(notice(.reminders, "c", from: "Fee", to: "Dues", isTitle: true)) == "Renamed: Fee → Dues")
+    }
+
+    @Test func anItemSaysWhatIsRemovedInDoubtOrCameFromOutside() {
+        var plan = plan()
+        var sync = AppleSync()
+        sync.items = ["reminder/checkpoint/week4": LinkedState(link: "R", when: "2031-03-28 07:00",
+                        change: LinkedChange(on: "2031-03-02", from: "2031-03-27 07:00", to: "2031-03-28 07:00", seen: true)),
+                      "calendar/checkpoint/week4": LinkedState(link: "V", check: "Both moved.")]
+        var connections = HubConnections(); connections.sync = sync; plan.hubConnections = connections
+        let day = LinkedSync.words(day: "2031-03-02")
+        #expect(LinkedSync.lines(plan, week4).map(\.text) == ["Both moved.", "Date changed in Reminders on \(day)"])
+        #expect(LinkedSync.lines(plan, week4).map(\.kind) == [.check, .changed])
+        plan.hubConnections?.sync?.automatic = false
+        #expect(LinkedSync.lines(plan, week4).map(\.kind) == [.changed], "switched off, nothing is in doubt on its own")
+        plan.hubConnections?.sync?.items?["calendar/checkpoint/week4"]?.removed = "2031-03-02"
+        #expect(LinkedSync.lines(plan, week4).first?.text == "Removed in Calendar on \(day)")
+        #expect(LinkedSync.lines(plan, week4).first?.app == .calendar)
+        #expect(LinkedSync.lines(plan, LinkedItem(.todo, "papers")).isEmpty)
+    }
 }

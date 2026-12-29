@@ -176,10 +176,21 @@ struct HubTodoDetail: View {
             Label("\(area.title), \(HubTodo.kindName(item.kind))", systemImage: HubAreaStyle.of(area).filledSymbol)
                 .font(HubType.supporting)
                 .foregroundStyle(HubTheme.secondaryText)
+            if let linkedItem { LinkedSyncLines(item: linkedItem) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .hubCardSurface()
         .padding(.top, HubTheme.Space.inner)
+    }
+
+    /// The to-dos that can have a reminder or an event of their own.
+    private var linkedItem: LinkedItem? {
+        switch item.kind {
+        case .task: LinkedItem(.todo, item.sourceID)
+        case .checkpoint: LinkedItem(.checkpoint, item.sourceID)
+        case .roadmap: LinkedItem(.roadmap, item.sourceID)
+        default: nil
+        }
     }
 
     private struct Paragraph { let title: String; let body: String }

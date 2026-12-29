@@ -126,6 +126,7 @@ private struct HealthCheckpointRow: View {
                     if !milestone.detail.isEmpty {
                         Text(milestone.detail).font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
                     }
+                    LinkedSyncLines(item: LinkedItem(.checkpoint, milestone.id), actions: false)
                     if milestone.requiresClinicalConfirmation {
                         Label("Confirm with your clinician", systemImage: "stethoscope")
                             .font(HubType.footnote.weight(.semibold))

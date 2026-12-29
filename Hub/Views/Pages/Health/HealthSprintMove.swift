@@ -34,6 +34,19 @@ struct HealthSprintMovedView: View {
             } footer: {
                 Text(what)
             }
+            let kept = HealthEngine.movedByHand(workspace)
+            if !kept.isEmpty {
+                Section {
+                    ForEach(kept) { milestone in
+                        LabeledContent(milestone.title, value: milestone.movedDate.map(HubFormat.weekdayDate) ?? "")
+                            .accessibilityIdentifier("health.move.kept.\(milestone.id)")
+                    }
+                } header: {
+                    Text("Kept where you moved them")
+                } footer: {
+                    Text("You moved these yourself, so the new start date leaves them. Choose a day in a checkpoint to move it.")
+                }
+            }
             Section {
                 schedule
             } header: {
@@ -124,7 +137,7 @@ struct HealthSprintMovedView: View {
                         Text(item.title)
                         Spacer()
                         Text(item.action).font(.caption.weight(.semibold))
-                            .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action)
+                            .foregroundStyle(["Conflict", "Check", "Removed", "Remove", "Remove future"].contains(item.action)
                                              ? HubTheme.cautionText : HubTheme.secondaryText)
                     }
                     Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
