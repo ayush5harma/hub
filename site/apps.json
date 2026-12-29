@@ -16,6 +16,16 @@
       "category": "lifestyle",
       "versions": [
         {
+          "version": "3.10",
+          "buildVersion": "55",
+          "date": "2026-12-29",
+          "localizedDescription": "Insurance: health covers and a term cover for the loan, quotes compared side by side, an advisor call. A Claude Code skill that sets up your own Hub.",
+          "downloadURL": "https://github.com/ayush5harma/hub/releases/download/v3.10/Hub-3.10.ipa",
+          "size": 13082553,
+          "sha256": "2471bebb4184ed9f187eeac2a6ac82dab28799166b1b57381cdd4c976d4140fb",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "3.9",
           "buildVersion": "54",
           "date": "2026-12-29",
