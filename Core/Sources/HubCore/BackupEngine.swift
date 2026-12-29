@@ -414,14 +414,14 @@ public struct BackupEngine: Sendable {
 
     public func discard(_ contents: BackupContents) { try? files.removeItem(at: contents.folder) }
 
-    /// Where the file would send new events and reminders, for the preview. Empty on a phone with a plan of its
-    /// own, which keeps its choices through the restore.
+    /// Where new events and reminders will go once the file is restored, for the preview.
     public func destinationNotes(_ contents: BackupContents) throws -> [String] {
-        if let own = ownPlan, let data = try? Data(contentsOf: own),
-           (try? JSONSerialization.jsonObject(with: data)) is [String: Any] { return [] }
         let url = planFile(in: contents.folder, renames: try folderRenames(in: contents.folder))
-        guard let data = try? Data(contentsOf: url) else { return [] }
-        return HubConnections.saved(in: data).destinationSentences
+        guard let data = try? Data(contentsOf: url),
+              let plan = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return [] }
+        let connections = HubConnections.restoring(plan["hubConnections"] as? [String: Any] ?? [:],
+                                                   over: ownPlan.flatMap { try? Data(contentsOf: $0) })
+        return HubConnections.read(connections).destinationSentences
     }
 
     private var ownPlan: URL? {
@@ -469,9 +469,10 @@ public struct BackupEngine: Sendable {
         // Writing to Reminders and Calendar is this phone's choice too, and what was agreed with them is not the
         // file's to say (`AppleSync.kept`).
         var connections = plan["hubConnections"] as? [String: Any] ?? [:]
-        // So is where events and reminders go, on a phone that has a plan (`destinationNotes` otherwise).
-        if let current, let kept = HubConnections.keepingDestinations(of: current["hubConnections"], in: connections) {
-            connections = kept
+        // So is where events and reminders go, on a phone that has a plan (`destinationNotes` says which).
+        let restored = HubConnections.restoring(connections, over: ownPlan.flatMap { try? Data(contentsOf: $0) })
+        if !NSDictionary(dictionary: restored).isEqual(to: connections) {
+            connections = restored
             plan["hubConnections"] = connections
             changed = true
         }

@@ -185,8 +185,9 @@ struct HubProfilePreview: Equatable {
 
         if let ready = profile.planForImport(today: today) {
             work.plan = ready.plan
-            // With no plan of its own this device takes the file's choices, so they are said first.
-            if !plan.hasSavedPlan { changes += (ready.plan.hubConnections ?? HubConnections()).destinationSentences }
+            // Said as `importPlan` will write them: this device's choices, or the file's where it has no plan.
+            let next = ready.plan.keepingSharing(of: plan.data, hasPlan: plan.hasSavedPlan)
+            changes += (next.hubConnections ?? HubConnections()).destinationSentences
             changes.append(plan.hasSavedPlan
                 ? "Plan: the folder's, in place of the one on this \(HubDevice.phone) and everything typed into it. A copy is kept."
                 : "Plan: the folder's, in place of what Hub shows now.")

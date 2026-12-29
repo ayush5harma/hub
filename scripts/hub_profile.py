@@ -207,6 +207,12 @@ def check_plan(report: Report) -> tuple[list[str], dict | None]:
     report.notes += [f"note: {PLAN}: {where}: {why}" for where, why in found.notes]
     if not isinstance(plan, dict):
         return [], None
+    connections = plan.get("hubConnections")
+    if not (isinstance(connections, dict)
+            and all(name in connections for name in ("calendarsLeftAlone", "eventCalendarName", "reminderListByName"))):
+        report.notes.append(f"note: {PLAN}: hubConnections lacks calendarsLeftAlone, eventCalendarName or "
+                            "reminderListByName, so a new install reads what is missing as before they existed: the "
+                            "calendar named Calendar, Family left alone, a list with Master Plan in its name")
 
     def rows(*path: str) -> list:
         value: object = plan
@@ -260,7 +266,8 @@ def unpinned_row(ops: list) -> str | None:
 
 # What an update cannot change: where events and reminders go is chosen on the phone, which keeps its own
 # (HubConnections.keepingDestinations).
-DEVICE_SETTINGS = ("calendarsLeftAlone", "eventCalendarName", "reminderListByName", "eventsFollowPick")
+DEVICE_SETTINGS = ("calendarsLeftAlone", "eventCalendarName", "reminderListByName", "eventsFollowPick",
+                   "reminderListID", "eventCalendarID")
 
 
 def device_setting(ops: list) -> str | None:
@@ -270,6 +277,9 @@ def device_setting(ops: list) -> str | None:
             continue
         for name in DEVICE_SETTINGS:
             path = f"/hubConnections/{name}"
+            # Clearing the calendar of a plan from before the settings is the one change a phone takes.
+            if name == "eventCalendarID" and op.get("value", "") == "" and op["path"] == path:
+                continue
             whole = op["path"] == "/hubConnections" and isinstance(op.get("value"), dict) and name in op["value"]
             if whole or op["path"] == path or op["path"].startswith(path + "/"):
                 return path

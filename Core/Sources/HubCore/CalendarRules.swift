@@ -192,25 +192,31 @@ extension HubConnections {
 extension HubConnections {
     /// These records as they may take the place of `own` on a device. Where events and reminders go is chosen
     /// there: a restore, an imported profile or a reset must not redirect them, and can only add to what is left
-    /// alone. `update`: an update to the device's own plan, which changes none of the settings; the calendar and
-    /// list identifiers stay writable, as the 3.1 patch that cleared one needs.
+    /// alone. `update`: an update to the device's own plan, which changes none of it, except that the calendar
+    /// identifier of a plan from before the settings may still be cleared, as the 3.1 patch does.
     public func keepingDestinations(of own: HubConnections, update: Bool = false) -> HubConnections {
         var next = self
         next.eventCalendarName = own.eventCalendarName
         next.reminderListByName = own.reminderListByName
         next.eventsFollowPick = own.eventsFollowPick
-        next.calendarsLeftAlone = own.calendarsLeftAlone
-        guard !update else { return next }
         next.reminderListID = own.reminderListID
-        next.eventCalendarID = own.eventCalendarID
+        // With no name of its own and no pick, clearing only falls back to what the old plan did anyway.
+        let clears = update && eventCalendarID.isEmpty && own.eventCalendarName == nil && own.eventsFollowPick != true
+        if !clears { next.eventCalendarID = own.eventCalendarID }
+        next.calendarsLeftAlone = own.calendarsLeftAlone
+        if !update { next.leaveAloneToo(calendarRules.leftAlone, over: own) }
+        return next
+    }
+
+    /// Adds `names` to what `own` leaves alone. Only a list that gained something is written, so an old plan
+    /// stays one saved without the setting.
+    private mutating func leaveAloneToo(_ names: [String], over own: HubConnections) {
         var left = own.calendarRules.leftAlone
-        for name in calendarRules.leftAlone where !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        for name in names where !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !left.contains(where: { HubCalendarRules.sameName($0, name) }) {
             left.append(name)
         }
-        // Only a list the file added to is written, so an old plan stays one saved without the setting.
-        if left != own.calendarRules.leftAlone { next.calendarsLeftAlone = left }
-        return next
+        calendarsLeftAlone = left == own.calendarRules.leftAlone ? own.calendarsLeftAlone : left
     }
 
     func sameDestinations(as other: HubConnections) -> Bool {
@@ -222,22 +228,48 @@ extension HubConnections {
     /// The records in a saved plan's bytes, readable or not as a whole. What cannot be read counts as a plan
     /// from before the settings: it is somebody's plan, and the old rules leave more alone.
     public static func saved(in plan: Data) -> HubConnections {
-        struct Saved: Decodable { var hubConnections: HubConnections? }
-        return (try? JSONDecoder().decode(Saved.self, from: plan))?.hubConnections ?? HubConnections()
+        if let object = (try? JSONSerialization.jsonObject(with: plan)) as? [String: Any] {
+            return read(object["hubConnections"])
+        }
+        // Broken bytes: what is left alone is still taken where the list itself reads.
+        var found = HubConnections()
+        let text = String(decoding: plan, as: UTF8.self)
+        if let match = text.range(of: #""calendarsLeftAlone"\s*:\s*\[\s*(?:"(?:[^"\\]|\\.)*"\s*,?\s*)*\]"#,
+                                  options: .regularExpression),
+           let open = text[match].firstIndex(of: "[") {
+            found.calendarsLeftAlone = try? JSONDecoder().decode([String].self, from: Data(text[open..<match.upperBound].utf8))
+        }
+        return found
     }
 
-    /// `keepingDestinations` on the raw records a restore works with, so what this build does not know in them
-    /// survives. nil when nothing changes.
-    static func keepingDestinations(of own: Any?, in records: [String: Any]) -> [String: Any]? {
-        func read(_ value: Any) -> HubConnections? {
-            guard JSONSerialization.isValidJSONObject(value),
-                  let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
-            return try? JSONDecoder().decode(HubConnections.self, from: data)
-        }
+    /// Records as parsed. Where they do not decode as a whole, what is left alone is still read.
+    static func read(_ records: Any?) -> HubConnections {
+        if let records, let decoded = decoded(records) { return decoded }
+        var found = HubConnections()
+        found.calendarsLeftAlone = (records as? [String: Any])?["calendarsLeftAlone"] as? [String]
+        return found
+    }
+
+    private static func decoded(_ records: Any) -> HubConnections? {
+        guard JSONSerialization.isValidJSONObject(records),
+              let data = try? JSONSerialization.data(withJSONObject: records) else { return nil }
+        return try? JSONDecoder().decode(HubConnections.self, from: data)
+    }
+
+    /// A file's raw records as a restore writes them over the plan in `own`'s bytes (nil: no plan here), so what
+    /// this build does not know in them survives. A plan that is not JSON has no choices to keep, but what it
+    /// left alone stays left alone.
+    static func restoring(_ records: [String: Any], over own: Data?) -> [String: Any] {
         // Records that do not decode leave the plan unreadable, and an unreadable plan writes nothing.
-        guard let theirs = read(records) else { return nil }
-        let kept = theirs.keepingDestinations(of: own.flatMap(read) ?? HubConnections())
-        guard !kept.sameDestinations(as: theirs) else { return nil }
+        guard let own, let theirs = decoded(records) else { return records }
+        var kept = theirs
+        if let object = (try? JSONSerialization.jsonObject(with: own)) as? [String: Any] {
+            kept = theirs.keepingDestinations(of: read(object["hubConnections"]))
+        } else {
+            // Over the file's own records, so nothing is written when the old list adds nothing.
+            kept.leaveAloneToo(saved(in: own).calendarRules.leftAlone, over: theirs)
+        }
+        guard !kept.sameDestinations(as: theirs) else { return records }
         var next = records
         next["reminderListID"] = kept.reminderListID
         next["eventCalendarID"] = kept.eventCalendarID
@@ -248,12 +280,21 @@ extension HubConnections {
         return next
     }
 
-    /// In words, for the preview on a device with no choice of its own, which takes a file's.
+    /// Where events and reminders will go, in words, for a restore's or an import's preview.
     public var destinationSentences: [String] {
         let rules = calendarRules
         var lines: [String] = []
-        if !rules.eventCalendarName.isEmpty { lines.append("New events go to the calendar named \(rules.eventCalendarName).") }
-        if rules.reminderListByName { lines.append("Reminders go to the list found by name.") }
+        if !rules.eventCalendarName.isEmpty {
+            lines.append("New events go to the calendar named \(rules.eventCalendarName).")
+            if !eventCalendarID.isEmpty { lines.append("Health blocks go to the calendar chosen in Connections.") }
+        } else {
+            lines.append(eventCalendarID.isEmpty ? "New events go to the default calendar."
+                         : "New events go to the calendar chosen in Connections.")
+        }
+        lines.append(!reminderListID.isEmpty ? "Reminders go to the list chosen in Connections."
+                     : rules.reminderListByName ? "Reminders go to the list found by name." : "Reminders go to the default list.")
+        lines.append(rules.leftAlone.isEmpty ? "No calendar is left alone."
+                     : "Hub never writes to: \(rules.leftAlone.joined(separator: ", ")).")
         return lines
     }
 }

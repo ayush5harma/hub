@@ -1260,7 +1260,7 @@ One thing to settle.
 
 ## HubConnections
 
-Which Apple lists and calendars the app uses. The app writes it. The last four are yours to set, but a phone that has a plan keeps its own: an imported file only adds to `calendarsLeftAlone`, and an update changes none of them
+Which Apple lists and calendars the app uses. The app writes it. The last four are yours to set, but a phone that has a plan keeps its own: an imported file only adds to `calendarsLeftAlone`, and an update changes none of them or the two identifiers, except that it may clear `eventCalendarID` where the plan has no `eventCalendarName` and no pick
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |

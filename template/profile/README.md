@@ -137,11 +137,17 @@ The app never reads `build.json`, `signing/`, `public-tree.json` or `backups/`. 
 and the résumé files are described in
 [docs/PROFILE-FILES.md](https://github.com/ayush5harma/hub/blob/main/docs/PROFILE-FILES.md).
 
+`hubConnections` in the plan says which calendar and reminder list the app uses. A plan without it (or without
+`calendarsLeftAlone`, `eventCalendarName` or `reminderListByName`) is read as one from before those settings: the
+calendar named Calendar, Family left alone and a list with Master Plan in its name, and `check` notes it. Keep the
+template's lines unless that is what you want.
+
 ### A plan update
 
 `id`, `summary` and `ops`. `ops` are `test`, `replace`, `add` and `remove`, with JSON Pointer paths into the plan
 (the JSON Patch idea, RFC 6902; `-` adds at the end of a list). Every `test` must match or nothing changes, so
-put one on what you are about to overwrite. A phone applies an `id` once. The example is
+put one on what you are about to overwrite. A phone applies an `id` once. An update cannot change which calendar
+or list the app uses; choose that in Connections. The example is
 [above](#rebuilding-after-you-edit-the-plan).
 
 ## Signing, for `release_personal.sh`

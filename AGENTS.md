@@ -71,8 +71,8 @@ taught it, so read the code it points at before altering that behaviour.
   defects it found; `EventKitSyncLiveTests` works in a list of its own name.
   Measured (iOS 27.0): an occurrence changed by hand has no recurrence rule and its own identifier, so
   group a series by external identifier without "/RID=" and remove those one by one; compare dates by field.
-  Calendar and list names (`HubCalendarRules`): absent means a saved plan's old ones; never a new person's default.
-  They are the device's: outside writers go through `keepingDestinations` and only add calendars left alone.
+  Calendar/list settings: absent = a saved plan's old names, never a new one's. A readable saved plan keeps its own:
+  files only add left-alone calendars; updates only clear `eventCalendarID` (no `eventCalendarName` or follow pick).
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows

@@ -322,12 +322,51 @@ final class CalendarRulesTests: XCTestCase {
                        plan.calendarRules)
     }
 
-    /// The 3.1 patch clears the saved calendar so a phone uses its plan's; an identifier stays writable.
-    func testAnUpdateGroupCanStillClearAChosenCalendar() {
-        let plan = plan { $0.eventCalendarID = "mine" }
-        let group = PlanPatchGroup(id: "clear", summary: "Example",
-                                   ops: [PlanPatchOp(op: "remove", path: "/hubConnections/eventCalendarID")])
-        XCTAssertEqual(PlanPatchEngine.apply(groups: [group], to: plan, today: "2027-01-05").plan.hubConnections?.eventCalendarID, "")
+    private func apply(_ op: PlanPatchOp, to plan: PlanData) -> PlanData {
+        PlanPatchEngine.apply(groups: [PlanPatchGroup(id: "ids", summary: "Example", ops: [op])],
+                              to: plan, today: "2027-01-05").plan
+    }
+
+    /// A plan from before the settings that has a calendar and a list saved.
+    private var oldPlanWithBoth: PlanData {
+        var plan = oldPlan
+        plan.hubConnections = HubConnections()
+        plan.hubConnections?.eventCalendarID = "mine"
+        plan.hubConnections?.reminderListID = "my-list"
+        return plan
+    }
+
+    func testAnUpdateGroupCanMoveNeitherTheListNorTheCalendar() {
+        let chosen = plan { $0.chooseEventCalendar("mine"); $0.reminderListID = "my-list" }
+        var oldPicked = oldPlanWithBoth
+        oldPicked.hubConnections?.chooseEventCalendar("mine")
+        for before in [oldPlanWithBoth, oldPlan, PlanData.blank(today: "2027-01-05"), chosen, oldPicked] {
+            let mine = before.hubConnections ?? HubConnections()
+            var changes = [PlanPatchOp(op: "add", path: "/hubConnections/reminderListID", value: .string("theirs")),
+                           PlanPatchOp(op: "remove", path: "/hubConnections/reminderListID"),
+                           PlanPatchOp(op: "add", path: "/hubConnections/eventCalendarID", value: .string("theirs")),
+                           PlanPatchOp(op: "add", path: "/hubConnections", value: .object(["eventCalendarID": .string("theirs")]))]
+            // Clearing what a new plan or a pick chose drops the person's choice.
+            if before.calendarRules.eventCalendarName.isEmpty || mine.eventsFollowPick == true {
+                changes.append(PlanPatchOp(op: "remove", path: "/hubConnections/eventCalendarID"))
+            }
+            for op in changes {
+                let after = apply(op, to: before).hubConnections ?? HubConnections()
+                XCTAssertEqual(after.reminderListID, mine.reminderListID, "\(op.op) \(op.path)")
+                XCTAssertEqual(after.eventCalendarID, mine.eventCalendarID, "\(op.op) \(op.path)")
+            }
+        }
+    }
+
+    /// The 3.1 patch clears the saved calendar so a phone uses its plan's; on an old plan that still works.
+    func testAnUpdateGroupCanStillClearTheCalendarOfAnOldPlan() {
+        for op in [PlanPatchOp(op: "remove", path: "/hubConnections/eventCalendarID"),
+                   PlanPatchOp(op: "replace", path: "/hubConnections/eventCalendarID", value: .string("")),
+                   PlanPatchOp(op: "remove", path: "/hubConnections")] {
+            let after = apply(op, to: oldPlanWithBoth).hubConnections
+            XCTAssertEqual(after?.eventCalendarID, "", op.path)
+            XCTAssertEqual(after?.reminderListID, "my-list", op.path)
+        }
     }
 
     // MARK: Automatic, again
@@ -366,10 +405,33 @@ final class CalendarRulesTests: XCTestCase {
         XCTAssertEqual(carried.calendarRules, old)
     }
 
-    func testAPreviewNamesWhereEventsAndRemindersWouldGo() {
+    func testAPreviewSaysWhereEventsAndRemindersWillGo() {
         XCTAssertEqual(HubConnections().destinationSentences,
-                       ["New events go to the calendar named Calendar.", "Reminders go to the list found by name."])
-        XCTAssertEqual(HubConnections.forNewPlan.destinationSentences, [])
-        XCTAssertEqual(redirecting.hubConnections?.destinationSentences.first, "New events go to the calendar named Example team.")
+                       ["New events go to the calendar named Calendar.", "Reminders go to the list found by name.",
+                        "Hub never writes to: Family."])
+        XCTAssertEqual(HubConnections.forNewPlan.destinationSentences,
+                       ["New events go to the default calendar.", "Reminders go to the default list.",
+                        "No calendar is left alone."])
+        var picked = HubConnections.forNewPlan
+        picked.chooseEventCalendar("w")
+        picked.reminderListID = "l"
+        picked.leaveAlone("Example shared", true)
+        picked.leaveAlone("Example club", true)
+        XCTAssertEqual(picked.destinationSentences,
+                       ["New events go to the calendar chosen in Connections.",
+                        "Reminders go to the list chosen in Connections.", "Hub never writes to: Example shared, Example club."])
+        var old = HubConnections()
+        old.eventCalendarID = "w"
+        XCTAssertEqual(old.destinationSentences.prefix(2),
+                       ["New events go to the calendar named Calendar.", "Health blocks go to the calendar chosen in Connections."])
+    }
+
+    func testWhatIsLeftAloneIsReadFromABrokenPlan() {
+        let broken = Data(#"{"hubConnections":{"calendarsLeftAlone" : [ "Example \"one\"", "Example two" ], "eventCal"#.utf8)
+        XCTAssertEqual(HubConnections.saved(in: broken).calendarRules.leftAlone, ["Example \"one\"", "Example two"])
+        let none = Data(#"{"hubConnections":{"calendarsLeftAlone":[],"eventCal"#.utf8)
+        XCTAssertEqual(HubConnections.saved(in: none).calendarRules.leftAlone, [])
+        let wrong = Data(#"{"hubConnections":{"calendarsLeftAlone":["Example"],"reminderListID":7}}"#.utf8)
+        XCTAssertEqual(HubConnections.saved(in: wrong).calendarRules.leftAlone, ["Example"], "one field wrong, the list reads")
     }
 }

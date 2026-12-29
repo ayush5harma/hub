@@ -346,10 +346,39 @@ final class BackupTests: XCTestCase {
         return file
     }
 
+    private func notes(_ file: URL) throws -> [String] {
+        try phone.engine.destinationNotes(phone.engine.open(file, password: nil))
+    }
+
+    func testAfterStartFreshAnOldBackupSaysWhereThingsWillGo() throws {
+        let file = try backUpWith(nil)
+        try writeConnections(.forNewPlan)
+        XCTAssertEqual(try notes(file), ["New events go to the default calendar.", "Reminders go to the default list.",
+                                         "Hub never writes to: Family."])
+    }
+
+    func testRestoringOverAPlanThatIsNotJSONKeepsWhatItLeftAloneAndSaysSo() throws {
+        for (broken, left) in [(#"{"hubConnections":{"calendarsLeftAlone":["Example mine"],"#, ["Example club", "Example mine"]),
+                               ("not a plan", ["Example club", "Family"])] {
+            let file = try backUpWith(redirecting)
+            try phone.write(planPath, Data(broken.utf8))
+            let said = try notes(file)
+            XCTAssertEqual(said.last, "Hub never writes to: \(left.joined(separator: ", ")).")
+            try phone.restore(file)
+            let restored = try savedConnections()
+            XCTAssertEqual(restored.calendarRules.leftAlone, left)
+            XCTAssertEqual(restored.eventCalendarID, "theirs", "the rest is the file's, as previewed")
+            XCTAssertEqual(said, restored.destinationSentences)
+            phone.wipe()
+        }
+    }
+
     func testAFreshPhoneTakesTheFilesNamesAndThePreviewSaysSo() throws {
         let file = try backUpWith(redirecting)
-        XCTAssertEqual(try phone.engine.destinationNotes(phone.engine.open(file, password: nil)),
-                       ["New events go to the calendar named Example team.", "Reminders go to the list found by name."])
+        XCTAssertEqual(try notes(file),
+                       ["New events go to the calendar named Example team.",
+                        "Health blocks go to the calendar chosen in Connections.",
+                        "Reminders go to the list found by name.", "Hub never writes to: Example club."])
         try phone.restore(file)
         XCTAssertEqual(try savedConnections().calendarRules, redirecting.calendarRules)
         XCTAssertEqual(try savedConnections().eventCalendarID, "theirs")
@@ -362,9 +391,10 @@ final class BackupTests: XCTestCase {
         mine.reminderListID = "my-list"
         mine.leaveAlone("Example shared", true)
         try writeConnections(mine)
-        XCTAssertEqual(try phone.engine.destinationNotes(phone.engine.open(file, password: nil)), [], "nothing changes")
+        let said = try notes(file)
         try phone.restore(file)
         var kept = try savedConnections()
+        XCTAssertEqual(said, kept.destinationSentences, "what was previewed is what was written")
         XCTAssertEqual([kept.eventCalendarID, kept.reminderListID], ["mine", "my-list"])
         XCTAssertEqual(kept.eventCalendarName, "")
         XCTAssertEqual(kept.reminderListByName, false)

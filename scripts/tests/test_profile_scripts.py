@@ -130,7 +130,10 @@ class CheckTests(Scratch):
         shutil.copytree(TEMPLATE, self.profile)
         changes = [("/hubConnections/calendarsLeftAlone", []), ("/hubConnections/eventCalendarName", "Example team"),
                    ("/hubConnections/reminderListByName", True), ("/hubConnections/eventsFollowPick", True),
-                   ("/hubConnections", {"eventCalendarName": "Example team"})]
+                   ("/hubConnections", {"eventCalendarName": "Example team"}),
+                   ("/hubConnections/reminderListID", "example-list"), ("/hubConnections/reminderListID", ""),
+                   ("/hubConnections/eventCalendarID", "example-calendar"),
+                   ("/hubConnections", {"eventCalendarID": "example-calendar"})]
         for path, value in changes:
             self.write("plan/updates/names.json",
                        {"id": "names", "summary": "s", "ops": [{"op": "add", "path": path, "value": value}]})
@@ -141,6 +144,17 @@ class CheckTests(Scratch):
             {"op": "test", "path": "/hubConnections/eventCalendarName", "value": ""},
             {"op": "replace", "path": "/hubConnections/eventCalendarID", "value": ""}]})
         self.assertEqual(self.tool("check", str(self.profile)).returncode, 0)
+
+    def test_a_plan_without_the_calendar_settings_is_noted_not_refused(self) -> None:
+        shutil.copytree(TEMPLATE, self.profile)
+        self.assertNotIn("Family", self.tool("check", str(self.profile)).stdout)
+        plan = json.loads((self.profile / "plan/PersonalPlan.json").read_text())
+        del plan["hubConnections"]
+        self.write("plan/PersonalPlan.json", plan)
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("note: plan/PersonalPlan.json", result.stdout)
+        self.assertIn("Family", result.stdout)
 
     def test_an_update_the_plan_already_holds_is_not_applied_again(self) -> None:
         # A base plan read back from a phone lists the updates it took. A phone skips those ids, so the check
