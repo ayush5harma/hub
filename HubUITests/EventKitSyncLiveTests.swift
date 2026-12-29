@@ -9,60 +9,91 @@ import XCTest
 ///   simulator: TEST_RUNNER_HUB_EVENTKIT_LIVE=1 (grants as in EventKitLiveFlowTests)
 ///   device:    TEST_RUNNER_HUB_EVENTKIT_LIVE_DEVICE=1
 /// with -only-testing:HubUITests/EventKitSyncLiveTests
+///
+/// Each scenario may take `allowance` seconds, which xcodebuild enforces only when it is given
+/// -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900
+/// Every step prints "LIVE <scenario>: <step>", so a failed run says where it was.
 @MainActor final class EventKitSyncLiveTests: XCTestCase {
-    private static let name = "Hub test (safe to delete)"
+    nonisolated private static let title = "Hub test (safe to delete)"
+    /// The longest scenario that passed on a device took 231 s alone (iPad, 29 Dec 2026).
+    private static let allowance: TimeInterval = 900
 
     private var store: EKEventStore!
     private var app: XCUIApplication!
-    private var list: EKCalendar!
-    private var calendar: EKCalendar!
 
     override func setUp() async throws {
         continueAfterFailure = false
+        executionTimeAllowance = Self.allowance
         let environment = ProcessInfo.processInfo.environment
         #if targetEnvironment(simulator)
         try XCTSkipUnless(environment["HUB_EVENTKIT_LIVE"] == "1", "Set TEST_RUNNER_HUB_EVENTKIT_LIVE=1.")
         #else
         try XCTSkipUnless(environment["HUB_EVENTKIT_LIVE_DEVICE"] == "1", "Set TEST_RUNNER_HUB_EVENTKIT_LIVE_DEVICE=1.")
         #endif
+        say("access")
         store = EKEventStore()
         try await access()
-        // Containers of this name left by a run that was killed.
-        try removeContainers()
-        list = try container(.reminder, source: store.defaultCalendarForNewReminders()?.source)
-        calendar = try container(.event, source: store.defaultCalendarForNewEvents?.source)
+        // Containers of this name left by a run that was killed or timed out: tear-down does not run then, and a
+        // second list or calendar of the name makes Hub refuse both.
+        guard await removeContainers() else { throw Missing(what: "the last run's test list and calendar removed") }
+        say("making the test list and calendar")
+        try container(.reminder, preferred: store.defaultCalendarForNewReminders()?.source)
+        try container(.event, preferred: store.defaultCalendarForNewEvents?.source)
+        store.reset()
+        for type in [EKEntityType.reminder, .event] {
+            XCTAssertEqual(store.calendars(for: type).filter { $0.title == Self.title }.count, 1, "one test container")
+        }
+        say("launching Hub")
         app = XCUIApplication.hub()
-        app.launchArguments += ["-HubDemoRich", "-HubCardsStubBridge", "-HubScheduleOnly", Self.name]
+        app.launchArguments += ["-HubDemoRich", "-HubCardsStubBridge", "-HubScheduleOnly", Self.title]
         app.launch()
     }
 
+    /// The test's containers go first, on stores of their own: a tear-down that started with the app hung for 30
+    /// minutes after a failure and left both in the person's account (iPad, 30 Dec 2026, "XPC connection was
+    /// interrupted" logged about then).
     override func tearDown() async throws {
         guard store != nil else { return }
-        app?.terminate()
-        // Without access there is nothing of the test's to remove, and asking EventKit for the lists then waited
-        // on the unanswered alert for twenty minutes (iPhone, 29 Dec 2026).
-        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
-              EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
-        try removeContainers()
+        say("tear-down")
+        _ = await removeContainers()
+        terminate()
+        say("done")
+    }
+
+    /// `terminate()` holds the main thread and can be neither raced nor cancelled, so a runner still inside it
+    /// after a minute is ended. Nothing is left to remove by then, and xcodebuild starts it again for the next test.
+    private func terminate() {
+        guard let app else { return }
+        let watchdog = DispatchWorkItem {
+            print("LIVE: app.terminate() did not return in 60 s; ending the test runner")
+            exit(1)
+        }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: watchdog)
+        app.terminate()
+        watchdog.cancel()
     }
 
     // MARK: - Scenarios
 
     func testAMoveOutsideShowsInHubAndCanBeUndone() async throws {
         try await applied()
+        say("moving a reminder and a block outside Hub")
         XCUIDevice.shared.press(.home)
+        // Each is saved as soon as it is fetched: the next read resets the store, which voids what it handed out.
         let reminder = try await reminder("Week 4 weigh-in")
-        let block = try XCTUnwrap(events("Health checkpoint · Day 50 review").first)
         let reminderDay = try shifted(try XCTUnwrap(reminder.dueDateComponents), days: 2)
         reminder.dueDateComponents = reminderDay
         reminder.startDateComponents = nil
         try store.save(reminder, commit: true)
+        let block = try await event("Health checkpoint · Day 50 review")
         let start = try XCTUnwrap(Calendar.current.date(byAdding: .day, value: 3, to: block.startDate))
-        block.endDate = start.addingTimeInterval(block.endDate.timeIntervalSince(block.startDate))
+        let length = block.endDate.timeIntervalSince(block.startDate)
         block.startDate = start
+        block.endDate = start.addingTimeInterval(length)
         try store.save(block, span: .thisEvent, commit: true)
         app.activate()
 
+        say("waiting for Today to say what moved")
         app.openArea("Today")
         let headline = element("today.dates.headline")
         XCTAssertTrue(headline.waitForExistence(timeout: 60))
@@ -72,9 +103,10 @@ import XCTest
             self.day(self.events("Health checkpoint · Week 4 weigh-in").first?.startDate) == self.day(reminderDay)
         }
         try await eventually("the review reminder follows its block") {
-            let now = try await self.reminder("Day 50 review")
-            return self.day(now.dueDateComponents) == self.day(start)
+            let now = try await self.named("Day 50 review").first
+            return self.day(now?.dueDateComponents) == self.day(start)
         }
+        say("previewing: nothing left to write")
         try openConnections()
         for (kind, ids) in [("Reminders", ["m1", "m3"]), ("Calendar", ["event-m1", "event-m3"])] {
             try preview(kind)
@@ -84,6 +116,7 @@ import XCTest
             app.buttons["connections.discardPreview"].tap()
         }
 
+        say("undoing on Today")
         app.openArea("Today")
         tap("today.dates.undo")
         XCTAssertTrue(headline.waitForNonExistence(timeout: 30))
@@ -99,19 +132,26 @@ import XCTest
         let before = try await reminder("Week 4 weigh-in")
         let was = day(before.dueDateComponents)
         let wanted = day(try shifted(try XCTUnwrap(before.dueDateComponents), days: 5))
+        say("moving the checkpoint's day in Hub")
         app.openArea("Health")
         tap("health.edit")
         tap("health.edit.checkpoint.m1")
         let field = element("health.checkpoint.day")
-        XCTAssertTrue(app.reveal(field))
+        XCTAssertTrue(find(field), "the day field")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         let old = (field.value as? String) ?? ""
         let number = try XCTUnwrap(Int(old.filter(\.isNumber)), "the day field reads '\(old)'")
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + "\(number + 5)")
-        tap("health.checkpoint.save")
+        try await eventually("the day field reads \(number + 5)") { field.value as? String == "\(number + 5)" }
+        // In the sheet's bar: scrolling to "clear" it would drag the sheet down.
+        let save = app.buttons["health.checkpoint.save"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 30))
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 30), "the checkpoint was not saved")
+        say("waiting for the reminder and the block to move")
         try await eventually("the reminder moved from \(was) to \(wanted)") {
-            let now = try await self.reminder("Week 4 weigh-in")
-            return self.day(now.dueDateComponents) == wanted
+            let now = try await self.named("Week 4 weigh-in").first
+            return self.day(now?.dueDateComponents) == wanted
         }
         try await eventually("the block moved with it") {
             self.day(self.events("Health checkpoint · Week 4 weigh-in").first?.startDate) == wanted
@@ -127,6 +167,7 @@ import XCTest
 
     func testUndoingATickUnticksTheReminder() async throws {
         try await applied()
+        say("ticking in Reminders")
         XCUIDevice.shared.press(.home)
         let outside = try await reminder("Day 50 review")
         outside.isCompleted = true
@@ -134,10 +175,10 @@ import XCTest
         app.activate()
         app.openArea("Today")
         XCTAssertTrue(element("today.dates.headline").waitForExistence(timeout: 60))
+        say("undoing the tick on Today")
         tap("today.dates.undo")
         try await eventually("the reminder is open again") {
-            let now = try await self.reminder("Day 50 review")
-            return !now.isCompleted
+            try await self.named("Day 50 review").first?.isCompleted == false
         }
         XCTAssertTrue(element("today.undone.line.0").waitForExistence(timeout: 30))
         XCTAssertTrue(element("today.undone.line.0").label.contains("open again in Reminders"), element("today.undone.line.0").label)
@@ -145,49 +186,58 @@ import XCTest
 
     func testTicksGoBothWays() async throws {
         try await applied()
+        say("ticking in Reminders")
         XCUIDevice.shared.press(.home)
         let outside = try await reminder("Day 50 review")
         outside.isCompleted = true
         try store.save(outside, commit: true)
         app.activate()
         let row = try checkpoint("m3")
-        try await eventually("Hub records it") { row.value as? String == "Recorded" }
+        try await eventually("Hub records it") { row.exists && row.value as? String == "Recorded" }
+        say("unticking in Hub")
+        // A recorded checkpoint moves to another group, further down or in the other column.
+        XCTAssertTrue(find(row))
+        clear(row)
         row.tap()
         try await eventually("and the reminder is open again") {
-            let now = try await self.reminder("Day 50 review")
-            return !now.isCompleted
+            try await self.named("Day 50 review").first?.isCompleted == false
         }
     }
 
     func testDeletedOutsideIsMarkedAndNotMadeAgain() async throws {
         try await applied()
+        say("deleting the reminder outside Hub")
         XCUIDevice.shared.press(.home)
         try store.remove(try await reminder("Week 4 weigh-in"), commit: true)
         app.activate()
         let row = try checkpoint("m1")
-        // Two looks half a minute apart are needed before it is called removed.
-        try await eventually("Hub marks it", within: 90) { row.label.contains("Removed in Reminders on ") }
+        say("waiting for two looks half a minute apart")
+        try await eventually("Hub marks it", within: 150) { row.exists && row.label.contains("Removed in Reminders on ") }
         try openConnections()
         try preview("Reminders")
         XCTAssertEqual(action("m1"), "Removed")
-        var named = await reminders().filter { $0.title == "Week 4 weigh-in" }
-        XCTAssertEqual(named.count, 0, "not made again on its own")
+        let before = try await named("Week 4 weigh-in")
+        XCTAssertEqual(before.count, 0, "not made again on its own")
+        say("adding it again")
         tap("connections.addAgain.m1")
-        try await eventually("made again on the tap") {
-            await self.reminders().filter { $0.title == "Week 4 weigh-in" }.count == 1
-        }
-        named = await reminders().filter { $0.title == "Week 4 weigh-in" }
-        XCTAssertEqual(named.count, 1)
+        try await eventually("made again on the tap") { try await self.named("Week 4 weigh-in").count == 1 }
+        // A second one would come from a pass that had not caught up with the first.
+        try await Task.sleep(for: .seconds(10))
+        let after = try await named("Week 4 weigh-in")
+        XCTAssertEqual(after.count, 1)
     }
 
     func testSwitchedOffNothingHappensByItself() async throws {
         try await applied()
+        say("turning keeping in step off")
         try openConnections()
         let toggle = app.switches["connections.autoSync"].firstMatch
-        XCTAssertTrue(app.reveal(toggle))
-        app.bringClear(toggle)
+        XCTAssertTrue(find(toggle), "the switch")
+        clear(toggle)
+        XCTAssertEqual(toggle.value as? String, "1")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "0")
+        try await eventually("the switch is off") { toggle.value as? String == "0" }
+        say("moving the reminder outside Hub")
         XCUIDevice.shared.press(.home)
         let outside = try await reminder("Week 4 weigh-in")
         let moved = try shifted(try XCTUnwrap(outside.dueDateComponents), days: 2)
@@ -198,6 +248,9 @@ import XCTest
         let row = try checkpoint("m1")
         try await Task.sleep(for: .seconds(5))
         XCTAssertFalse(row.label.contains("Date changed"), row.label)
+        say("ticking in Hub")
+        XCTAssertTrue(find(row))
+        clear(row)
         row.tap()
         try await Task.sleep(for: .seconds(5))
         let after = try await reminder("Week 4 weigh-in")
@@ -206,50 +259,70 @@ import XCTest
     }
 
     /// A money line's reminder and a to-do's, both made to repeat, ticked in Reminders and in Hub.
+    ///
+    /// The line is November's instalment: it asks for a reminder and is six days overdue in the seed on any day, so
+    /// the to-do list has it. The advance tax line used before is a future one with no action, which the list never
+    /// holds (TodoList.roadmapActions).
     func testRepeatingRemindersAreLeftAlone() async throws {
-        app.terminate()
-        _ = try repeating("Repeating money line", url: URL(string: "hub://finance/roadmap/e-tax-dec"))
-        _ = try repeating("Repeating to-do", url: nil)
-        app.launchArguments += ["-HubLinkToDo", "Repeating to-do"]
+        let money = "Repeating money line", todo = "Repeating to-do"
+        say("making two repeating reminders")
+        // launch() below replaces the running app.
+        let made = try repeating(money, url: URL(string: "hub://finance/roadmap/e-emi-nov"))
+        _ = try repeating(todo, url: nil)
+        app.launchArguments += ["-HubLinkToDo", todo]
         app.launch()
         try openConnections()
-        XCTAssertTrue(app.reveal(element("connections.only")), "the launch is not confined")
+        confined()
         try preview("Reminders")
         let checks = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH 'connections.row.action.todo-' AND label == 'Check'"))
-        XCTAssertTrue(app.reveal(checks.firstMatch), "the to-do says it is left alone")
+        XCTAssertTrue(find(checks.firstMatch), "the to-do says it is left alone")
         app.buttons["connections.discardPreview"].tap()
         agree()
 
-        // Ticked in Reminders: each rolls on to next month, and Hub moves and ticks nothing.
-        for title in ["Repeating money line", "Repeating to-do"] {
+        say("ticking both in Reminders")
+        for title in [money, todo] {
             let reminder = try await open(title)
             reminder.isCompleted = true
             try store.save(reminder, commit: true)
         }
-        let rolled = day(try await open("Repeating money line").dueDateComponents)
+        // Each rolls on to next month, and Hub moves and ticks nothing.
+        var rolled = "-"
+        for title in [todo, money] {
+            try await eventually("\(title) rolls on") {
+                let next = try await self.named(title).first { !$0.isCompleted }
+                rolled = self.day(next?.dueDateComponents)
+                return next != nil && rolled != made
+            }
+        }
         app.activate()
         app.openArea("Today")
         XCTAssertFalse(element("today.dates.headline").waitForExistence(timeout: 10), "nothing was taken in")
 
+        say("ticking the money line in Hub")
         // Ticked in Hub: the line closes there and its reminder is not touched.
         app.openArea("Finance")
         tap("roadmap.card")
-        tap("roadmap.todo.roadmap:e-tax-dec")
+        let line = "roadmap.todo.roadmap:e-emi-nov"
+        // Only the first five overdue rows are drawn until the rest are asked for.
+        if !app.buttons[line].firstMatch.waitForExistence(timeout: 30) { tap("roadmap.todo.moreOverdue") }
+        tap(line)
         XCTAssertTrue(element("linked.check.reminder").waitForExistence(timeout: 30), "the line says why")
         tap("todo.detail.act")
         try await Task.sleep(for: .seconds(8))
-        let after = try await open("Repeating money line")
+        let after = try await open(money)
         XCTAssertEqual(day(after.dueDateComponents), rolled, "Hub wrote nothing to it")
         XCTAssertTrue(after.hasRecurrenceRules)
     }
 
     func testTheWholeSeriesTimeIsTakenIntoTheRoutine() async throws {
         try await applied()
+        say("moving the whole series outside Hub")
         XCUIDevice.shared.press(.home)
-        let next = try XCTUnwrap(events("Health · Morning walk").first { $0.startDate > Date() })
-        next.startDate = next.startDate.addingTimeInterval(45 * 60)
-        next.endDate = next.endDate.addingTimeInterval(45 * 60)
+        let next = try await event("Health · Morning walk") { $0.startDate > Date() }
+        let start: Date = next.startDate, end: Date = next.endDate
+        next.startDate = start.addingTimeInterval(45 * 60)
+        next.endDate = end.addingTimeInterval(45 * 60)
         try store.save(next, span: .futureEvents, commit: true)
         app.activate()
         app.openArea("Today")
@@ -267,9 +340,10 @@ import XCTest
     /// only ones Hub is connected to.
     private func applied() async throws {
         try openConnections()
-        XCTAssertTrue(app.reveal(element("connections.only")), "the launch is not confined; nothing is written")
+        confined()
         for kind in ["Reminders", "Calendar"] {
             try preview(kind)
+            say("applying \(kind)")
             let apply = app.buttons["connections.apply"]
             XCTAssertTrue(apply.waitForExistence(timeout: 30))
             apply.tap()
@@ -278,23 +352,35 @@ import XCTest
                 XCTAssertTrue(confirm.waitForExistence(timeout: 30))
                 confirm.tap()
             }
-            XCTAssertTrue(app.buttons["connections.discardPreview"].waitForNonExistence(timeout: 90), "\(kind) applied")
+            if !app.buttons["connections.discardPreview"].waitForNonExistence(timeout: 90) {
+                XCTFail("\(kind) not applied: \(screenError())")
+            }
         }
-        try await eventually("Hub made its two reminders") { await self.reminders().count >= 2 }
-        XCTAssertFalse(events("Health · Morning walk").isEmpty, "Hub made its blocks in the test calendar")
+        say("waiting for what Hub made")
+        try await eventually("Hub made its two reminders") { try await self.reminders().count >= 2 }
+        try await eventually("Hub made its blocks in the test calendar") { !self.events("Health · Morning walk").isEmpty }
         agree()
+    }
+
+    /// Nothing is written before this: the launch says it is confined to the test's own list and calendar.
+    private func confined() {
+        let only = app.staticTexts["connections.only"].firstMatch
+        XCTAssertTrue(find(only), "the launch is not confined; nothing is written")
+        XCTAssertTrue(only.label.contains(Self.title), only.label)
     }
 
     /// Nothing is written without a preview before this.
     private func agree() {
+        say("saying yes on Today")
         app.openArea("Today")
         tap("sync.consent.agree")
         XCTAssertTrue(app.buttons["sync.consent.agree"].waitForNonExistence(timeout: 30))
     }
 
-    private func repeating(_ title: String, url: URL?) throws -> EKReminder {
+    /// Returns the day it is due.
+    private func repeating(_ title: String, url: URL?) throws -> String {
         let reminder = EKReminder(eventStore: store)
-        let own = try XCTUnwrap(store.calendars(for: .reminder).first { $0.title == Self.name })
+        let own = try XCTUnwrap(store.calendars(for: .reminder).first { $0.title == Self.title })
         reminder.calendar = own
         reminder.title = title
         reminder.url = url
@@ -304,29 +390,75 @@ import XCTest
         reminder.dueDateComponents = due
         reminder.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: nil)]
         try store.save(reminder, commit: true)
-        return reminder
+        return day(due)
     }
 
     private func open(_ title: String) async throws -> EKReminder {
-        let found = await reminders().filter { $0.title == title && !$0.isCompleted }
-        return try XCTUnwrap(found.first, "\(title), open")
+        try await eventually("\(title), open") { try await self.named(title).contains { !$0.isCompleted } }
+        let found = try await named(title).first { !$0.isCompleted }
+        return try XCTUnwrap(found, "\(title), open")
     }
 
-    private struct Missing: Error { let what: String }
+    private func say(_ step: String) {
+        // "-[EventKitSyncLiveTests testX]"
+        print("LIVE \(name.split(separator: " ").last?.dropLast() ?? ""): \(step)")
+        // Piped output is buffered, and a runner stopped at its time allowance would take the last lines with it.
+        fflush(nil)
+    }
 
     private func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
+    /// Scrolls until the element can be tapped. A List (Connections) keeps no element for a row far off screen, so
+    /// waiting for one never ends: the calendar preview button after Apply (iPad, 30 Dec 2026). Each drag is 40% of
+    /// the window and holds before lifting, so no row is flung past unseen, and the legs grow, so a row is found
+    /// above or below. In two columns one scroll view holds both.
+    @discardableResult
+    private func find(_ element: XCUIElement, timeout: TimeInterval = 30) -> Bool {
+        func shows() -> Bool { element.exists && element.isHittable }
+        let end = Date().addingTimeInterval(timeout)
+        _ = element.waitForExistence(timeout: 5)
+        repeat {
+            for (way, drags) in [(-1.0, 3), (1, 6), (-1, 9), (1, 12), (-1, 18), (1, 24)] {
+                for _ in 0..<drags {
+                    if shows() { return true }
+                    drag(way * 0.4)
+                }
+            }
+            if shows() { return true }
+            _ = element.waitForExistence(timeout: 2)
+        } while Date() < end
+        return shows()
+    }
+
+    /// Moves the page by a fraction of the window's height; negative shows what is further down.
+    private func drag(_ fraction: CGFloat) {
+        let height = app.windows.firstMatch.frame.height
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: fraction * height)),
+                    withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0.2)
+    }
+
+    /// Out from under the bars, including the Apply bar over the end of the Connections list, which isHittable
+    /// does not tell of.
+    private func clear(_ element: XCUIElement) {
+        app.bringClear(element)
+        let bar = app.buttons["connections.discardPreview"]
+        for _ in 0..<4 where bar.exists && element.frame.maxY > bar.frame.minY - 8 {
+            drag(max(-0.4, (bar.frame.minY - element.frame.maxY - 40) / app.windows.firstMatch.frame.height))
+        }
+    }
+
     private func tap(_ identifier: String) {
         let button = app.buttons[identifier].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 30), identifier)
-        XCTAssertTrue(app.reveal(button), "\(identifier) cannot be reached")
-        app.bringClear(button)
+        XCTAssertTrue(find(button), "\(identifier) cannot be reached")
+        clear(button)
         button.tap()
     }
 
     private func openConnections() throws {
+        say("opening Connections")
         app.openArea("Health")
         tap("health.planApps")
         tap("health.connections")
@@ -334,35 +466,45 @@ import XCTest
     }
 
     private func checkpoint(_ id: String) throws -> XCUIElement {
+        say("opening checkpoint \(id)")
         app.openArea("Health")
         tap("health.sprint")
         let row = element("health.checkpoint.\(id)")
-        guard app.reveal(row) else { throw Missing(what: "checkpoint \(id)") }
-        app.bringClear(row)
+        guard find(row) else { throw Missing(what: "checkpoint \(id)") }
+        clear(row)
         return row
     }
 
     /// Stops the run before any write if the preview is for any list or calendar but the test's own.
     private func preview(_ kind: String) throws {
+        say("previewing \(kind)")
         let discard = app.buttons["connections.discardPreview"]
         if discard.exists {
             discard.tap()
             XCTAssertTrue(discard.waitForNonExistence(timeout: 30))
         }
         tap(kind == "Reminders" ? "connections.previewReminders" : "connections.previewCalendar")
-        allowIfAsked()
-        guard discard.waitForExistence(timeout: 90) else { throw Missing(what: "\(kind) preview") }
+        // Hub's own access alert can come late, and the preview waits for its answer.
+        let end = Date().addingTimeInterval(90)
+        repeat { allowIfAsked() } while !discard.exists && Date() < end
+        guard discard.exists else { throw Missing(what: "\(kind) preview: \(screenError())") }
         let destination = element("connections.destination")
-        XCTAssertTrue(app.reveal(destination), "the preview's destination")
-        guard destination.label.caseInsensitiveCompare("\(kind) preview · \(Self.name)") == .orderedSame else {
+        XCTAssertTrue(find(destination), "the preview's destination")
+        guard destination.label.caseInsensitiveCompare("\(kind) preview · \(Self.title)") == .orderedSame else {
             throw Missing(what: "the test's own destination; Hub shows \(destination.label)")
         }
     }
 
-    /// A preview row's action, scrolled to if the list has not drawn it.
+    private func screenError() -> String {
+        let error = element("connections.error")
+        return find(error, timeout: 0) ? error.label : "no error on the page"
+    }
+
+    /// A preview row's action, scrolled to if the list has not drawn it. A row that is not there fails the test.
     private func action(_ id: String) -> String {
         let label = element("connections.row.action.\(id)")
-        return app.reveal(label) ? label.label : "(no row)"
+        XCTAssertTrue(find(label), "no preview row \(id)")
+        return label.label
     }
 
     private func allowIfAsked() {
@@ -404,45 +546,109 @@ import XCTest
         store.reset()
     }
 
-    private func container(_ type: EKEntityType, source: EKSource?) throws -> EKCalendar {
-        let made = EKCalendar(for: type, eventStore: store)
-        made.title = Self.name
-        made.source = try XCTUnwrap(source ?? store.sources.first { $0.sourceType == .local })
-        try store.saveCalendar(made, commit: true)
-        return made
+    /// An account may refuse new lists or calendars, so the default one's source is only tried first.
+    private func container(_ type: EKEntityType, preferred: EKSource?) throws {
+        let iCloud = store.sources.filter { $0.sourceType == .calDAV && $0.title.localizedCaseInsensitiveContains("icloud") }
+        let local = store.sources.filter { $0.sourceType == .local }
+        var seen = Set<String>(), refused: [String] = []
+        let sources = (([preferred].compactMap { $0 }) + iCloud + local).map(\.sourceIdentifier).filter { seen.insert($0).inserted }
+        for identifier in sources {
+            guard let source = store.source(withIdentifier: identifier) else { continue }
+            let made = EKCalendar(for: type, eventStore: store)
+            made.title = Self.title
+            made.source = source
+            do {
+                try store.saveCalendar(made, commit: true)
+                return
+            } catch {
+                refused.append("\(source.title): \(error.localizedDescription)")
+                store.reset()
+            }
+        }
+        throw Missing(what: "an account that takes a new \(type == .reminder ? "list" : "calendar"): \(refused)")
     }
 
-    /// Only containers of the test's own name; removing one removes what is in it.
-    private func removeContainers() throws {
-        store.reset()
+    /// Only containers of the test's own name; removing one removes what is in it. Each kind has a store and a time
+    /// limit of its own, and says what became of it. False when one could not be removed.
+    private func removeContainers() async -> Bool {
+        var clean = true
         for type in [EKEntityType.reminder, .event] {
-            for item in store.calendars(for: type) where item.title == Self.name {
-                try store.removeCalendar(item, commit: true)
+            let kind = type == .reminder ? "reminder list" : "calendar"
+            // Without access there is nothing of the test's to remove, and asking EventKit for the lists then waited
+            // on the unanswered alert for twenty minutes (iPhone, 29 Dec 2026).
+            guard EKEventStore.authorizationStatus(for: type) == .fullAccess else {
+                say("no access, no \(kind) looked for")
+                continue
+            }
+            do {
+                let count = try await Self.limited(30) {
+                    let own = EKEventStore()
+                    let found = own.calendars(for: type).filter { $0.title == Self.title }
+                    for item in found { try own.removeCalendar(item, commit: true) }
+                    return found.count
+                }
+                say("removed \(count) test \(kind)(s)")
+            } catch {
+                clean = false
+                say("COULD NOT REMOVE the \(kind) '\(Self.title)', remove it by hand: \(error)")
+            }
+        }
+        return clean
+    }
+
+    /// An EventKit call blocks its thread and cannot be cancelled, so it runs on a queue of its own and the test
+    /// goes on without it after `seconds`.
+    nonisolated private static func limited<T: Sendable>(_ seconds: Int,
+                                                         _ work: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            let once = Once(continuation)
+            DispatchQueue.global(qos: .userInitiated).async { once.finish(Result { try work() }) }
+            DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(seconds)) {
+                once.finish(.failure(Missing(what: "EventKit's answer within \(seconds) s")))
             }
         }
     }
 
-    private func reminders() async -> [EKReminder] {
+    /// A fetch that fails or never answers throws: read as empty, it would pass "not made again".
+    private func reminders() async throws -> [EKReminder] {
         store.reset()
-        guard let own = store.calendars(for: .reminder).first(where: { $0.title == Self.name }) else { return [] }
+        guard let own = store.calendars(for: .reminder).first(where: { $0.title == Self.title }) else { return [] }
         let predicate = store.predicateForReminders(in: [own])
-        let ids: [String] = await withCheckedContinuation { continuation in
+        let ids: [String] = try await withCheckedThrowingContinuation { continuation in
+            let once = Once(continuation)
             // EventKit answers on its own queue; an isolated closure would trap there.
-            let done: @Sendable ([EKReminder]?) -> Void = { continuation.resume(returning: ($0 ?? []).map(\.calendarItemIdentifier)) }
+            let done: @Sendable ([EKReminder]?) -> Void = {
+                guard let found = $0 else { return once.finish(.failure(Missing(what: "the test list's reminders"))) }
+                once.finish(.success(found.map(\.calendarItemIdentifier)))
+            }
             store.fetchReminders(matching: predicate, completion: done)
+            DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(30)) {
+                once.finish(.failure(Missing(what: "the test list's reminders within 30 s")))
+            }
         }
         return ids.compactMap { store.calendarItem(withIdentifier: $0) as? EKReminder }
     }
 
+    private func named(_ title: String) async throws -> [EKReminder] {
+        try await reminders().filter { $0.title == title }
+    }
+
+    /// Waited for: what Hub saved need not be in the runner's store at once.
     private func reminder(_ title: String) async throws -> EKReminder {
-        let found = await reminders().filter { $0.title == title }
-        return try XCTUnwrap(found.first, "\(title) in the test list")
+        try await eventually("\(title) in the test list") { try await !self.named(title).isEmpty }
+        let found = try await named(title).first
+        return try XCTUnwrap(found, "\(title) in the test list")
+    }
+
+    private func event(_ title: String, where wanted: (EKEvent) -> Bool = { _ in true }) async throws -> EKEvent {
+        try await eventually("\(title) in the test calendar") { self.events(title).contains(where: wanted) }
+        return try XCTUnwrap(events(title).first(where: wanted), "\(title) in the test calendar")
     }
 
     private func events(_ title: String) -> [EKEvent] {
         store.reset()
         // An empty list of calendars means every calendar to EventKit, so none is never passed.
-        guard let own = store.calendars(for: .event).first(where: { $0.title == Self.name }) else { return [] }
+        guard let own = store.calendars(for: .event).first(where: { $0.title == Self.title }) else { return [] }
         let predicate = store.predicateForEvents(withStart: Date().addingTimeInterval(-60 * 86400),
                                                  end: Date().addingTimeInterval(500 * 86400), calendars: [own])
         return store.events(matching: predicate).filter { $0.title == title }.sorted { $0.startDate < $1.startDate }
@@ -468,11 +674,35 @@ import XCTest
         date.map { day(Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: $0)) } ?? "-"
     }
 
-    private func eventually(_ what: String, within seconds: Int = 30, _ condition: () async throws -> Bool) async throws {
-        for _ in 0..<(seconds * 2) {
+    /// Bounded by the clock: what one side saves reaches the other when iCloud's daemons get to it.
+    private func eventually(_ what: String, within seconds: TimeInterval = 60,
+                            _ condition: () async throws -> Bool) async throws {
+        let end = Date().addingTimeInterval(seconds)
+        repeat {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(500))
-        }
-        XCTFail(what)
+        } while Date() < end
+        XCTFail("\(what): not within \(Int(seconds)) s")
+    }
+}
+
+private struct Missing: Error, CustomStringConvertible {
+    let what: String
+    var description: String { "missing: \(what)" }
+}
+
+/// Resumes a continuation with whichever comes first, the answer or the time limit.
+private final class Once<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Value, any Error>?
+
+    init(_ continuation: CheckedContinuation<Value, any Error>) { self.continuation = continuation }
+
+    func finish(_ result: Result<Value, any Error>) {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(with: result)
     }
 }
