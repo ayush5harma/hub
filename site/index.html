@@ -146,6 +146,10 @@
 <section id="new" aria-labelledby="new-h" style="--accent: var(--green)">
   <h2 id="new-h">What's new</h2>
   <div class="card">
+    <h3>3.10: insurance, and a skill that sets Hub up</h3>
+    <p>Keep your health covers and the term cover for the home loan, and compare the quotes you were given side by side: <a href="guide.html#healthcover">health cover</a>, <a href="guide.html#termcover">term cover</a>. With Claude Code, ask it to &ldquo;make my hub&rdquo; in your clone and it walks you from your own figures to the app.</p>
+  </div>
+  <div class="card">
     <h3>3.9: change it on the phone</h3>
     <p>Edit and delete to-dos, money plan lines, payments, open questions, holdings, job leads and move-in items. Fix a wrong sprint start without losing ticks, and see what a new start would change in Reminders and Calendar before it does. <a href="guide.html#backup">Export your data</a> as a plain folder.</p>
   </div>
@@ -502,6 +506,17 @@ python3 scripts/hub_profile.py leftovers ~/HubProfile</code></pre>
   <p>Every public release. Each has its own page with the file to download.</p>
 
   <details open>
+    <summary>Hub 3.10 (29 December 2026)</summary>
+    <ul>
+      <li><strong>Health cover</strong> on the Health page and <strong>Term cover for the loan</strong> on the Home page: the covers you have or mean to buy, an advisor call, and a term cover's lien to the lender.</li>
+      <li><strong>Compare quotes</strong> puts up to four typed-in offers side by side, with what is not known shown as not known. There is no score and Hub fetches no quote.</li>
+      <li>A term cover says <strong>Covers the loan</strong> only when it reaches the largest sum your records say the loan could come to; otherwise it says how far it goes.</li>
+      <li>The repository carries a Claude Code skill, <code>make-my-hub</code>, that builds your private profile folder with you and takes you to the phone.</li>
+      <li>A build made from Xcode in Debug now starts on a real iPhone or iPad.</li>
+    </ul>
+  </details>
+
+  <details>
     <summary>Hub 3.9 (29 December 2026)</summary>
     <ul>
       <li><strong>Change it yourself</strong>: edit and delete to-dos; delete money plan lines, repeat one monthly, or change this and later ones; correct holdings, job leads and payments to someone you hold money for; add and edit open questions, assumptions, construction payments, stages and move-in prices and options.</li>

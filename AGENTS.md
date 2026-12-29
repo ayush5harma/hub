@@ -25,6 +25,9 @@ taught it, so read the code it points at before altering that behaviour.
   project and one simulator.
 - Do not perform brokerage or bank transactions, and do not send anything to a
   real hub or service from a test.
+- Insurance (29 Dec 2026) is only what the person typed: no estimate, score, policy number or nominee, and
+  `insurance` is sent nowhere. "Covers the loan" is said only when the cover reaches the largest sum the
+  records could mean (`LoanCoverCheck.of`); a cover's to-do reads its record (`InsurancePlan.isOpen`).
 - No emoji in code, comments, documentation or commits. Comments say why and
   what was measured, with the date.
 

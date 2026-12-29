@@ -458,7 +458,7 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.9-54"
+    static let edition = "3.10-55"
     /// The version the list is named after on screen: the edition's own. `version` stopped being a name anyone
     /// should read once releases moved on without the tour (28 Dec 2026: 3.6 opened on "What's New in Hub 3.2").
     static var shown: String { String(edition.prefix { $0 != "-" }) }
@@ -472,6 +472,8 @@ enum HubWhatsNew {
     }
 
     static let items: [Item] = [
+        Item(symbol: "cross.case.fill", title: "Insurance, side by side",
+             detail: "Health keeps your health covers and Home keeps the term cover for the loan. Type in the quotes you were given and compare them fact by fact, with what is not known shown as not known. The term cover says whether it is assigned to the lender and whether it reaches what the loan could come to."),
         Item(symbol: "square.and.pencil", title: "Change it yourself",
              detail: "Rename or delete a to-do, delete a Money roadmap line or repeat it monthly, and edit payments, open questions, holdings, job leads and move-in items on the pages that list them."),
         Item(symbol: "figure.walk", title: "Move the sprint, and what goes with it",
@@ -484,8 +486,6 @@ enum HubWhatsNew {
              detail: "A new switch under Job switch > Shared sheet writes your balances, investments, tax, loan, house and sprint figures to a Snapshot tab in your own sheet, so an assistant with your Google access can read them. It is off until you turn it on, and turning it off clears the tab."),
         Item(symbol: "calendar.badge.checkmark", title: "Your plan wins",
              detail: "A payment you have already planned on the Money roadmap, such as advance tax or loan interest, now stands in for Hub's own reminder of it, so it is listed once, on the day you chose."),
-        Item(symbol: "lock.shield.fill", title: "Safer restore and updates",
-             detail: "Restoring a backup asks before it changes where Hub sends data. What you confirm after an AI update is exactly what is saved, its time and notes included."),
         Item(symbol: "arrow.down.circle.fill", title: "Update check",
              detail: "When you open Hub it asks GitHub, at most once a day, whether a newer version is out, and shows a banner on Today if one is. Switch it off in Settings."),
         Item(symbol: "doc.text.fill", title: "Résumé and job fit",
