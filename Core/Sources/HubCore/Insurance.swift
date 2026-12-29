@@ -323,8 +323,9 @@ public enum LoanCoverCheck: Equatable, Sendable {
     }
 
     public enum Basis: Equatable, Sendable {
-        /// The balance on the loan account statement dated `asOf`, with what the draws show was released
-        /// after it. `sameDay` (draws dated that day) and `unconfirmed` (dated before it, not confirmed) are
+        /// The balance on the loan account statement dated `asOf`. `releasedSince` is what is owed besides:
+        /// draws released after it, and unpaid interest applied after it. `sameDay` (draws dated that day)
+        /// and `unconfirmed` (dated before it, not confirmed) are
         /// set only when the chance that they are outside the balance is what stops a plain yes.
         case outstanding(asOf: String, releasedSince: Double = 0, sameDay: Double = 0, unconfirmed: Double = 0,
                          excess: Excess? = nil)
@@ -345,15 +346,24 @@ public enum LoanCoverCheck: Equatable, Sendable {
     /// Every outcome, first match wins. In the terms used here:
     ///   S        sanctioned amount (may be unrecorded); R: all draw rows added up
     ///   B        the statement's balance, dated D
-    ///   owed     B + draws marked drawn or not confirmed and dated after D
+    ///   dues     interest unpaid and charges at D, both inside B
+    ///   since    unpaid interest applied after D: outside B
+    ///   owed     B + since + draws marked drawn or not confirmed and dated after D
     ///   could    owed + draws still planned
     ///   same     draws marked drawn or not confirmed and dated D (taken as inside B)
     ///   earlier  draws not confirmed and dated before D (taken as inside B)
-    ///   dues     interest unpaid and charges at D, both part of B
-    ///   disagree no statement: R > S; with one: R or could - dues is over S by more than 1 rupee
-    ///   largest  could + same + earlier, held to R + dues and never under could;
-    ///            when they disagree, the larger of could and (what the records come to + dues)
+    ///   extra    dues + since: what is owed that no draw row holds
+    ///   disagree no statement: R > S; with one: R or could - extra is over S by more than 1 rupee
+    ///   largest  never under could. Rows that explain the balance (R + extra >= could): could + same +
+    ///            earlier, held to R + extra; when they disagree, (what the records come to + extra).
+    ///            Rows that do not: could + same + earlier, held to S + extra unless they disagree
     ///   all out  draws marked drawn reach S and none is still planned
+    ///
+    /// What is inside B: interest applied on or before D, and the statement's unpaid charges, because the
+    /// bank's balance is what it released plus those, less prepayments (HomeLoanPaymentAllocation). What
+    /// is not: interest applied after D, which a balance dated D cannot hold, and saving such an entry
+    /// leaves the balance as it was (HomeStatus.savingInterestEntry). No charge after D is recorded
+    /// anywhere: a payment's `charges` is money paid towards them.
     ///
     ///   inputs                                              wording (an active cover)
     ///   no cover amount, no loan, or unusable figures       Loan check not known
@@ -387,20 +397,24 @@ public enum LoanCoverCheck: Equatable, Sendable {
         let released = total { $0.status != .planned && day($0) > account.asOf }
         let sameDay = total { $0.status != .planned && day($0) == account.asOf }
         let earlier = total { $0.status == .unconfirmed && day($0) < account.asOf }
-        let owed = account.outstanding + released
+        let paid = HomeLoanPaymentAllocation(payments: account.payments ?? [], interest: account.interest).covered
+        func unpaidInterest(_ matches: (HomeLoanInterestEntry) -> Bool) -> Double {
+            account.interest.filter(matches).reduce(0) { $0 + max($1.amount - (paid[$1.id] ?? 0), 0) }
+        }
+        // Inside the statement's balance, or applied after it and so owed on top (see above).
+        let unpaid = unpaidInterest { $0.appliedOn <= account.asOf && ($0.paidOn.map { $0 > account.asOf } ?? true) }
+        let since = unpaidInterest { $0.appliedOn > account.asOf && $0.paidOn == nil }
+        let owed = account.outstanding + released + since
         let couldOwe = owed + total { $0.status == .planned }
         guard AmountLimit.holds(account.outstanding), account.outstanding >= 0, AmountLimit.holds(couldOwe) else { return .unknown }
         // The sanction is of principal, so a balance carrying unpaid interest or charges is not the records
         // disagreeing with it. As LoanPlan.terms takes them off.
-        let paid = HomeLoanPaymentAllocation(payments: account.payments ?? [], interest: account.interest).covered
-        let unpaid = account.interest.filter { $0.appliedOn <= account.asOf && ($0.paidOn.map { $0 > account.asOf } ?? true) }
-            .reduce(0) { $0 + max($1.amount - (paid[$1.id] ?? 0), 0) }
         let dues = max(account.charges ?? 0, 0) + unpaid
         let principal = max(account.outstanding - dues, 0)
-        let drawnAndDue = max(principal + couldOwe - account.outstanding, rows)
+        let drawnAndDue = max(principal + couldOwe - account.outstanding - since, rows)
         let excess = sanctioned.flatMap { drawnAndDue > $0 + 1 ? Excess(total: drawnAndDue, sanctioned: $0) : nil }
         func basis(sameDay: Double = 0, unconfirmed: Double = 0) -> Basis {
-            .outstanding(asOf: account.asOf, releasedSince: released, sameDay: sameDay, unconfirmed: unconfirmed,
+            .outstanding(asOf: account.asOf, releasedSince: released + since, sameDay: sameDay, unconfirmed: unconfirmed,
                          excess: excess)
         }
         if coverAmount < owed { return .short(by: owed - coverAmount, loan: owed, basis: basis()) }
@@ -412,9 +426,19 @@ public enum LoanCoverCheck: Equatable, Sendable {
         guard allDrawn || reachesSanction, coverAmount >= couldOwe else {
             return .coversSoFar(loan: owed, sanctioned: sanctioned, basis: basis())
         }
-        // A draw the balance may or may not hold cannot put more out than the rows add up to; records
-        // that disagree with the sanction are held to their own total instead.
-        let largest = max(couldOwe, excess.map { $0.total + dues } ?? min(couldOwe + sameDay + earlier, rows + dues))
+        // A draw the balance may or may not hold cannot put more out than the rows add up to, when the rows
+        // explain the balance. Rows that add to less bound nothing: only the sanction does, while the records
+        // keep within it. Records past the sanction are held to their own total.
+        let extra = dues + since
+        let unsure = couldOwe + sameDay + earlier
+        let largest: Double
+        if rows + extra + 1 < couldOwe {
+            largest = max(couldOwe, min(unsure, (excess == nil ? sanctioned.map { $0 + extra } : nil) ?? unsure))
+        } else if let excess {
+            largest = max(couldOwe, excess.total + extra)
+        } else {
+            largest = max(couldOwe, min(unsure, rows + extra))
+        }
         guard coverAmount >= largest else {
             return .coversSoFar(loan: owed, sanctioned: sanctioned,
                                 basis: basis(sameDay: sameDay, unconfirmed: earlier))
