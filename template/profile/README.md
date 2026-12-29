@@ -17,8 +17,9 @@ own rules to the plan, so a plan it passes is one the app loads; every field is 
 [docs/PLAN-FORMAT.md](https://github.com/ayush5harma/hub/blob/main/docs/PLAN-FORMAT.md). No Mac? Copy the
 folder's layout by hand in the Files app; the app checks it again before it imports anything.
 
-`check` passes this template as it stands. Run `leftovers` once you have replaced the content: it prints each
-value of the plan, cards and settings files, and each file, that is still the invented one.
+`check` passes this template as it stands. Run `leftovers` once you have replaced the content: it lists each
+value of the plan, cards and settings files, each file, and each line of a text file or update that is still
+the invented one. Add `--names-only` to leave the values out. Zeros and yes/no values are not compared.
 
 ## On the phone
 
