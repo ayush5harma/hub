@@ -3,6 +3,10 @@
 The order to do things in, from nothing to a new phone. Your data is never part of the source: it is in the
 app, in backups you save, and, if you want one, in a **profile folder** of your own.
 
+**Set it up with Claude:** open your clone in Claude Code and ask it to "make my hub", or run `/make-my-hub`.
+It does the steps below with you. What you tell it goes to the model. A figure you would rather keep to
+yourself you type into the app, or, for the purchase figures it has no screen for, into the plan file.
+
 ## 1. Choose how to start
 
 **In the app, with nothing.** Install Hub ([ways to install](../README.md#install)), open it and tap
@@ -14,12 +18,14 @@ files. Skip to step 3.
 ```sh
 python3 scripts/hub_profile.py init ~/HubProfile     # writes the invented template into an empty folder
 python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
+python3 scripts/hub_profile.py leftovers ~/HubProfile  # lists what is still the template's
 ```
 
-Replace the invented content with yours and run `check` again. Every part is optional: delete what you do not
-want. The layout is in the folder's own [README](../template/profile/README.md), the plan's fields in
-[PLAN-FORMAT.md](PLAN-FORMAT.md), and the other files in [PROFILE-FILES.md](PROFILE-FILES.md). The scripts
-need Python 3.9 or newer (the one that comes with Xcode's command line tools will do).
+Replace the invented content with yours and run `check` and `leftovers` again (`check` passes the untouched
+template). Every part is optional: delete what you do not want. The layout is in the folder's own
+[README](../template/profile/README.md), the plan's fields in [PLAN-FORMAT.md](PLAN-FORMAT.md), and the other
+files in [PROFILE-FILES.md](PROFILE-FILES.md). The scripts need Python 3.9 or newer (the one that comes with
+Xcode's command line tools will do).
 
 ## 2. Put the folder on the phone
 

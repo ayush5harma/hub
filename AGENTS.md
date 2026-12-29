@@ -35,6 +35,8 @@ taught it, so read the code it points at before altering that behaviour.
   shape, `scripts/hub_profile.py check` validates it, `scripts/release_personal.sh`
   builds from it). Nothing about one person may become a default in the source:
   no name, city, bank, employer, bundle id, team id or figure.
+- `.claude/skills/make-my-hub/` walks a person through setting this up; it quotes these scripts, docs and
+  screen labels, so change it with them (`scripts/tests/test_skill.py` catches a missing one).
 - A person's own changes to their plan travel as update groups (JSON-patch
   `test` then `replace`/`add`/`remove`). A built copy applies the groups listed
   in the bundled plan's `pendingPatches`, once, on first open; a file in the

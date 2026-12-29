@@ -9,12 +9,16 @@ Every part is optional. Hub ignores anything it does not know.
 
     python3 scripts/hub_profile.py init ~/HubProfile     # writes this template into an empty folder
     python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
+    python3 scripts/hub_profile.py leftovers ~/HubProfile    # lists what is still this template's
 
 `check` prints file names, counts, the paths of wrong fields and what is expected there. It never prints
 amounts, but it can print identifiers (such as your team and app ids) and file names from your profile. It applies the app's
 own rules to the plan, so a plan it passes is one the app loads; every field is in
 [docs/PLAN-FORMAT.md](https://github.com/ayush5harma/hub/blob/main/docs/PLAN-FORMAT.md). No Mac? Copy the
 folder's layout by hand in the Files app; the app checks it again before it imports anything.
+
+`check` passes this template as it stands. Run `leftovers` once you have replaced the content: it prints each
+value of the plan, cards and settings files, and each file, that is still the invented one.
 
 ## On the phone
 

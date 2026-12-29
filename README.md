@@ -23,6 +23,13 @@ No account, no Hub cloud, no analytics. What you enter stays on your phone unles
 
 **Making it yours:** [Your own Hub](docs/YOUR-OWN-HUB.md) goes from a first install to a new phone, in order.
 
+## Set it up with Claude
+
+Open your clone in [Claude Code](https://claude.com/claude-code) and ask it to "make my hub", or run
+`/make-my-hub`. It asks for your figures, keeps them in a profile folder outside git and walks you to the phone.
+What you tell it goes to the model. You can leave a figure out and type it into the app, or, for the purchase
+figures the app has no screen for, into the plan file yourself.
+
 [Releases](https://github.com/ayush5harma/hub/releases). Screenshots of the built-in sample data are on
 [the page](https://ayush5harma.github.io/hub/#look).
 

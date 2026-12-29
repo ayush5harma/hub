@@ -297,12 +297,15 @@ open Hub-local.xcodeproj</code></pre>
   <h2 id="yours-h">Make it yours</h2>
   <p>You can type everything into the app. If you would rather keep your plan, cards and papers as files, put them in a <strong>profile folder</strong>: a plain folder, kept anywhere you like, for example in iCloud Drive. Every part is optional. Keep it out of any git repository, and share it with nobody: anyone who can read the folder can read your plan.</p>
 
+  <p>With <a href="https://claude.com/claude-code">Claude Code</a>, open your clone and ask it to &ldquo;make my hub&rdquo; (or run <code>/make-my-hub</code>): it asks for your figures and writes the folder with you. What you tell it goes to the model.</p>
+
   <div class="card">
     <h3>Start from the template</h3>
     <p>On a Mac, in your clone of the repository:</p>
     <pre><code>python3 scripts/hub_profile.py init ~/HubProfile
-python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
-    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names, counts, the paths of wrong fields and what is expected there. It never prints amounts, but it can print identifiers (such as your team and app ids) and file names from your profile, so read the output before you share it. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
+python3 scripts/hub_profile.py check ~/HubProfile
+python3 scripts/hub_profile.py leftovers ~/HubProfile</code></pre>
+    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names, counts, the paths of wrong fields and what is expected there. It never prints amounts, but it can print identifiers (such as your team and app ids) and file names from your profile, so read the output before you share it. <code>check</code> passes the untouched template; <code>leftovers</code> lists what in your folder is still the invented content. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
     <ul>
       <li><code>plan/PersonalPlan.json</code>: your home, money, health and to-dos.</li>
       <li><code>plan/updates/*.json</code>: one small change to the plan per file.</li>
