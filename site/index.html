@@ -232,7 +232,7 @@
       <h3>Health</h3>
       <ul>
         <li>A <a href="guide.html#sprint">sprint</a> of days you choose, with a week plan and checkpoints.</li>
-        <li>Blocks can go to Calendar and checkpoints to Reminders. Move the start, and Hub lists the changes there before making them.</li>
+        <li>Blocks can go to Calendar and checkpoints to Reminders. If Hub has made any, moving the start lists the changes to them before making them.</li>
         <li>Measurements stay in Apple's Health and Fitness apps.</li>
       </ul>
     </div>
@@ -302,7 +302,7 @@ open Hub-local.xcodeproj</code></pre>
     <p>On a Mac, in your clone of the repository:</p>
     <pre><code>python3 scripts/hub_profile.py init ~/HubProfile
 python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
-    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names, counts and the paths of wrong fields, never what a field holds. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
+    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names, counts, the paths of wrong fields and what is expected there. It never prints amounts, but it can print identifiers (such as your team and app ids) and file names from your profile, so read the output before you share it. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
     <ul>
       <li><code>plan/PersonalPlan.json</code>: your home, money, health and to-dos.</li>
       <li><code>plan/updates/*.json</code>: one small change to the plan per file.</li>
@@ -358,7 +358,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <p>A small server you run yourself, from the <a href="https://github.com/ayush5harma/claude-for-safari">claude-for-safari</a> project, folder <code>bridge/</code>. There is no shared or hosted one, and it needs your own Anthropic access.</p>
       <dl>
         <dt>What goes where</dt>
-        <dd>What the feature you use needs goes to your server, and from it to Anthropic, whose model reads it: for example your question with a summary of that part of the app, or job titles and skills (never your current pay or employer in a job search). A card statement goes as text, with card numbers and other long numbers cut to their last four digits, PAN and e-mail addresses removed and the names and address lines you list replaced; anything else printed on it goes as printed.</dd>
+        <dd>What the feature you use needs goes to your server, and from it to Anthropic, whose model reads it: for example your question with a summary of that part of the app, or job titles and skills (never your current pay or employer in a job search). A card statement goes as text, with card numbers and other long numbers cut to their last four digits, PAN and e-mail addresses removed and the names and address lines you list replaced; anything else printed on it goes as printed. One gap: a run of nine or more digits followed by a dot and two digits is read as an amount and is not masked.</dd>
         <dt>When</dt>
         <dd>Mostly when you tap. Once a hub is connected, some things also run by themselves: waiting shopping research when the app comes forward, and a due loan rate check or a job search when you open those pages.</dd>
       </dl>
@@ -416,7 +416,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <p>A regional feature for Madhya Pradesh.</p>
       <dl>
         <dt>What goes where</dt>
-        <dd>The district, village and survey numbers, or the case reference, go to the state's portals. This happens when you press check, and by itself when you open that to-do and the last answer is a day old.</dd>
+        <dd>The district, village and survey numbers, or the case reference, go to the state's portals. This happens when you press check, and by itself when you open that to-do with no answer yet, or one a day old.</dd>
       </dl>
     </div>
   </div>
@@ -455,7 +455,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <li>No App Store or TestFlight build, and no widget in the downloaded build.</li>
       <li>No screen to edit the ownership facts, or which records a money plan line stands for (<code>covers</code>). Both come from your plan file or a plan update.</li>
       <li>A plan update that adds an item you have deleted brings it back.</li>
-      <li>Hub looks for calendars and lists by name: events from Ask Hub and Siri go to the iCloud calendar named Calendar, and a calendar named Family is never written. <a href="guide.html#sprint">Which names Hub looks for</a>.</li>
+      <li>Hub looks for calendars and lists by name: new events from Ask Hub and Siri go to the iCloud calendar named Calendar, and a calendar named Family is never written. <a href="guide.html#sprint">Which names Hub looks for</a>.</li>
       <li>Installing a re-signed copy and then checking that saved passwords and tokens still work has not been verified on a real device.</li>
     </ul>
   </div>

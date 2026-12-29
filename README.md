@@ -38,9 +38,9 @@ Five tabs: **Today**, **Home**, **Finance**, **Health** and **Search**.
   not cross, a home loan payoff plan, cards and rewards, investments, the tax
   year, money you hold for other people and a job switch.
 - **Health** runs a fixed-length sprint: daily blocks and checkpoints.
-  Measurements stay in Apple's Health and Fitness apps. When you move the
-  sprint's start, Hub lists what it would change in Reminders and Calendar and
-  waits for **Apply**.
+  Measurements stay in Apple's Health and Fitness apps. If Hub has made
+  reminders or calendar blocks for the sprint and you move its start, it lists
+  what it would change in them and waits for **Apply**.
 
 You add, change and delete things on the phone: to-dos, money plan lines,
 holdings, job leads, held money, house papers, stages and payments, move-in
@@ -282,11 +282,12 @@ going there.
 - **Rupees only.** The currency is written into the code and the field names.
 - **A plan update can undo a delete.** One that adds an item you have deleted
   brings it back.
-- **Hub looks for calendars and lists by name.** Events from Ask Hub and Siri go
-  to the iCloud calendar named **Calendar**, and Health blocks do too unless you
+- **Hub looks for calendars and lists by name.** New events from Ask Hub
+  and Siri go to the iCloud calendar named **Calendar**, and Health blocks do too unless you
   pick another under **Connections**. A calendar named **Family** is never
   written. Reminders go to the list you pick there; else to the one list with
-  "Master Plan" in its name; else to a list named **Hub Health**, which Hub makes
+  "Master Plan" in its name (with several,
+  Hub asks you to choose); else to a list named **Hub Health**, which Hub makes
   when needed (a reminder added by Ask Hub goes to your default list instead).
 
 [docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
