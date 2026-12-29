@@ -39,22 +39,30 @@ struct InsuranceWordsTests {
 
     @Test("only an active policy is said to cover the loan, and a shortfall rounds up")
     func loanWords() {
-        let covers = LoanCoverCheck.covers(loan: 4_000_000, basis: .outstanding)
+        let covers = LoanCoverCheck.covers(loan: 4_000_000, basis: .outstanding(asOf: ""))
         #expect(covers.words(active: true) == "Covers the loan")
         #expect(covers.words(active: false) == "Would cover the loan")
-        #expect(covers.basisText == "Against ₹40,00,000 outstanding on the loan")
+        #expect(LoanCoverCheck.covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")).basisText(today: today)
+                == "Against ₹40,00,000 outstanding on the loan on 1 Mar")
         #expect(!covers.isShort)
         let short = LoanCoverCheck.short(by: 500_000, loan: 6_000_000, basis: .sanctioned)
         #expect(short.words(active: true) == "Short by ₹5,00,000")
-        #expect(short.basisText == "Against ₹60,00,000 sanctioned")
+        #expect(short.basisText(today: today) == "Against ₹60,00,000 sanctioned")
         #expect(short.isShort)
-        #expect(LoanCoverCheck.short(by: 0.4, loan: 10, basis: .outstanding).words(active: true) == "Short by ₹1")
+        #expect(LoanCoverCheck.short(by: 0.4, loan: 10, basis: .outstanding(asOf: "")).words(active: true) == "Short by ₹1")
         #expect(LoanCoverCheck.unknown.words(active: true) == "Loan check not known")
-        #expect(LoanCoverCheck.unknown.basisText == "Needs the cover amount and the home loan")
+        #expect(LoanCoverCheck.unknown.basisText(today: today) == "Needs the cover amount and the home loan")
+        let soFar = LoanCoverCheck.coversSoFar(outstanding: 4_000_000, sanctioned: 8_000_000, asOf: "2027-03-01")
+        #expect(soFar.words(active: true) == "Covers the balance so far")
+        #expect(soFar.words(active: false) == "Would cover the balance so far")
+        #expect(soFar.basisText(today: today)
+                == "Against ₹40,00,000 outstanding on the loan on 1 Mar. ₹80,00,000 is sanctioned and more is still to be drawn")
+        #expect(!soFar.isShort)
         let term = InsuranceCover(id: "t", kind: .term, status: .active, assignmentStatus: .planned)
         #expect(term.termLine(short) == "Lien: to do · Short by ₹5,00,000")
         #expect(term.needsAttention(covers, today: today))
         #expect(!InsuranceCover(id: "t", kind: .term, status: .active).needsAttention(covers, today: today))
+        #expect(InsuranceCover(id: "t", kind: .term, status: .active).needsAttention(soFar, today: today))
         #expect(InsuranceCover(id: "t", kind: .term).needsAttention(short, today: today))
     }
 
@@ -100,9 +108,10 @@ struct InsuranceWordsTests {
             covers: [InsuranceCover(id: "t", kind: .term, status: .active, insurer: "Example Life", coverAmount: 10_000_000,
                                     assignmentStatus: .planned)],
             advisorCall: AdvisorCall(time: "09:00", note: "Ask about riders"))
-        #expect(insurance.isOpen(.advisorCall, "call") == true)
-        #expect(insurance.isOpen(.coverLien, "t") == true)
-        #expect(insurance.isOpen(.coverDue, "t") == nil)
+        #expect(insurance.isOpen(.advisorCall, "call", today: today))
+        #expect(insurance.isOpen(.coverLien, "t", today: today))
+        // Active with no renewal day: nothing to renew.
+        #expect(!insurance.isOpen(.termCoverDue, "t", today: today))
         #expect(!insurance.isDeleted(.coverLien, "t"))
         #expect(insurance.isDeleted(.coverDue, "gone"))
         #expect(!insurance.isDeleted(.task, "gone"))
@@ -112,10 +121,25 @@ struct InsuranceWordsTests {
         #expect(insurance.todoWhy(.coverDue, "gone") == "You set this day to buy it by.")
         insurance.advisorCall?.done = true
         insurance.setAssignment(cover: "t", .done)
-        #expect(insurance.isOpen(.advisorCall, "call") == false)
-        #expect(insurance.isOpen(.coverLien, "t") == false)
+        #expect(!insurance.isOpen(.advisorCall, "call", today: today))
+        #expect(!insurance.isOpen(.coverLien, "t", today: today))
         insurance.advisorCall = nil
         #expect(insurance.isDeleted(.advisorCall, "call"))
+    }
+
+    @Test("a cover's to-do stays open until the record settles it, not until it leaves the list")
+    func coverOpen() {
+        func open(_ status: CoverStatus, _ day: String) -> Bool {
+            InsurancePlan(covers: [InsuranceCover(id: "c", status: status, dueDate: day)])
+                .isOpen(.coverDue, "c", today: today)
+        }
+        #expect(open(.toBuy, ""))
+        #expect(open(.toBuy, "2028-01-01"))
+        #expect(!open(.applied, "2027-03-20"))
+        #expect(open(.active, "2027-04-09"))
+        #expect(open(.active, "2027-03-01"))
+        #expect(!open(.active, "2028-03-20"))
+        #expect(!InsurancePlan().isOpen(.coverDue, "c", today: today))
     }
 
     @Test("an edit is checked before it is written, and an emptied part leaves the plan")

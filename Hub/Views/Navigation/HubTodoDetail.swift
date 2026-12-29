@@ -325,8 +325,9 @@ struct HubTodoDetail: View {
         case .constructionTarget:
             listed || (home?.construction.map { $0.stages.isEmpty || $0.stages.contains { $0.status != .complete } } ?? false)
         case .cardDue: listed || typedBillOwed
-        case .tax, .loanRate, .holdingsSort, .holdingsStale, .coverDue, .termCoverDue: listed
-        case .advisorCall, .coverLien: store.insurance.isOpen(item.kind, item.sourceID) ?? false
+        case .tax, .loanRate, .holdingsSort, .holdingsStale: listed
+        case .advisorCall, .coverDue, .termCoverDue, .coverLien:
+            store.insurance.isOpen(item.kind, item.sourceID, today: today)
         }
     }
 

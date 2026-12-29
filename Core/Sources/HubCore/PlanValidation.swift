@@ -166,8 +166,6 @@ public enum PlanValidation {
         }
     }
 
-    /// Item ids are unique in the list and option ids within their item; a chosen option must be
-    /// one of the item's own. Prices and budgets are unknown or at least zero, links https.
     private static func insurance(_ plan: InsurancePlan) throws {
         func uniqueIDs(_ ids: [String], _ name: String) throws {
             guard Set(ids).count == ids.count, !ids.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
@@ -201,6 +199,8 @@ public enum PlanValidation {
         }
     }
 
+    /// Item ids are unique in the list and option ids within their item; a chosen option must be
+    /// one of the item's own. Prices and budgets are unknown or at least zero, links https.
     private static func moveIn(_ plan: MoveInPlan) throws {
         let month = plan.month.split(separator: "-", omittingEmptySubsequences: false)
         guard plan.month.count == 7, month.count == 2, month[0].count == 4, month[1].count == 2,

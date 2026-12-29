@@ -127,9 +127,21 @@ struct InsuranceTests {
     @Test("the cover is checked against the balance, else the sanction, and unknown stays unknown")
     func loanCheck() {
         let balance = loan(outstanding: 4_000_000)
-        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: balance) == .covers(loan: 4_000_000, basis: .outstanding))
+        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: balance) == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
         #expect(LoanCoverCheck.of(coverAmount: 3_500_000, loan: balance)
-                == .short(by: 500_000, loan: 4_000_000, basis: .outstanding))
+                == .short(by: 500_000, loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+        // While a draw is still to come, meeting today's balance is not meeting the loan.
+        var drawing = balance
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-05-01", amount: 2_000_000)]
+        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: drawing)
+                == .coversSoFar(outstanding: 4_000_000, sanctioned: 6_000_000, asOf: "2027-03-01"))
+        #expect(LoanCoverCheck.of(coverAmount: 6_000_000, loan: drawing)
+                == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+        #expect(LoanCoverCheck.of(coverAmount: 3_500_000, loan: drawing)
+                == .short(by: 500_000, loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+        drawing.draws[0].status = .drawn
+        #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: drawing)
+                == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
         #expect(LoanCoverCheck.of(coverAmount: 5_000_000, loan: loan())
                 == .short(by: 1_000_000, loan: 6_000_000, basis: .sanctioned))
         #expect(LoanCoverCheck.of(coverAmount: nil, loan: balance) == .unknown)

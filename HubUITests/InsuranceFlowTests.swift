@@ -5,9 +5,9 @@ import XCTest
 final class InsuranceFlowTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    @MainActor private func launch(_ extra: [String], run: String = "insurance-" + String(UUID().uuidString.prefix(8))) -> XCUIApplication {
+    @MainActor private func launch(_ extra: [String]) -> XCUIApplication {
         let app = XCUIApplication.hub()
-        app.launchArguments += ["-HubPlanEphemeral", run, "-HubCardsEphemeral"] + extra
+        app.launchArguments += ["-HubPlanEphemeral", "insurance-" + String(UUID().uuidString.prefix(8)), "-HubCardsEphemeral"] + extra
         app.launch()
         return app
     }
@@ -69,7 +69,7 @@ final class InsuranceFlowTests: XCTestCase {
         XCTAssertTrue(lowest.label.contains("Lowest premium"), lowest.label)
         let check = element("quote.demo-quote-b.check", in: app)
         XCTAssertTrue(check.label.contains("Room rent is limited"), check.label)
-        XCTAssertTrue(check.label.contains("You pay 10%"), check.label)
+        XCTAssertTrue(check.label.contains("you pay 10%"), check.label)
         shot("insurance-compare")
 
         tap("insurance.quote.add", in: app)
@@ -97,8 +97,8 @@ final class InsuranceFlowTests: XCTestCase {
     }
 
     @MainActor func testTheTermCoverLienIsMarkedDone() {
-        let run = "lien-" + String(UUID().uuidString.prefix(8))
-        let app = launch(["-HubDemoRich"], run: run)
+        // No relaunch: -HubDemoRich starts from a new folder each launch. InsuranceAppTests checks the save.
+        let app = launch(["-HubDemoRich"])
         openTermCover(app)
         let lien = element("cover.demo-cover-term.lien", in: app)
         XCTAssertTrue(lien.waitForExistence(timeout: 10))
@@ -110,12 +110,6 @@ final class InsuranceFlowTests: XCTestCase {
         tap("cover.demo-cover-term.lienDone", in: app)
         XCTAssertTrue(app.buttons["cover.demo-cover-term.lienDone"].waitForNonExistence(timeout: 10))
         XCTAssertTrue(lien.label.contains("assigned to Example Bank A"), lien.label)
-
-        app.terminate()
-        app.launch()
-        openTermCover(app)
-        XCTAssertTrue(lien.waitForExistence(timeout: 10))
-        XCTAssertTrue(lien.label.contains("assigned to Example Bank A"), "the lien stays done: \(lien.label)")
     }
 
     @MainActor func testTheFormsSaveOnAnEmptyPlan() {

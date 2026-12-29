@@ -294,13 +294,16 @@ enum InsuranceText {
 /// How a term cover stands against the home loan.
 public enum LoanCoverCheck: Equatable, Sendable {
     public enum Basis: Equatable, Sendable {
-        /// The balance on the loan account statement.
-        case outstanding
+        /// The balance on the loan account statement dated `asOf`.
+        case outstanding(asOf: String)
         /// The sanctioned amount, used while no statement is in.
         case sanctioned
     }
 
     case covers(loan: Double, basis: Basis)
+    /// Meets the statement's balance but not the sanctioned amount while draws are still to come, so
+    /// the debt can pass the cover.
+    case coversSoFar(outstanding: Double, sanctioned: Double, asOf: String)
     case short(by: Double, loan: Double, basis: Basis)
     /// The cover amount or the loan figure is missing.
     case unknown
@@ -311,13 +314,17 @@ public enum LoanCoverCheck: Equatable, Sendable {
         let basis: Basis
         if let account = loan.account {
             figure = account.outstanding
-            basis = .outstanding
+            basis = .outstanding(asOf: account.asOf)
         } else {
             guard loan.sanctionedAmount > 0 else { return .unknown }
             figure = loan.sanctionedAmount
             basis = .sanctioned
         }
         guard AmountLimit.holds(figure), figure >= 0 else { return .unknown }
+        if let account = loan.account, coverAmount >= figure, coverAmount < loan.sanctionedAmount,
+           AmountLimit.holds(loan.sanctionedAmount), loan.draws.contains(where: { $0.status != .drawn }) {
+            return .coversSoFar(outstanding: figure, sanctioned: loan.sanctionedAmount, asOf: account.asOf)
+        }
         return coverAmount >= figure ? .covers(loan: figure, basis: basis)
             : .short(by: figure - coverAmount, loan: figure, basis: basis)
     }

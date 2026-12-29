@@ -109,7 +109,7 @@ private struct CoverCard: View {
                 if cover.kind.isTerm {
                     let check = LoanCoverCheck.of(coverAmount: cover.coverAmount, loan: store.data.homeStatus?.loan)
                     HubValueRow(title: cover.lienText).accessibilityIdentifier("cover.\(cover.id).lien")
-                    HubValueRow(title: check.words(active: cover.status == .active), subtitle: check.basisText)
+                    HubValueRow(title: check.words(active: cover.status == .active), subtitle: check.basisText(today: today))
                         .accessibilityIdentifier("cover.\(cover.id).loanCheck")
                 }
                 HubListRow("Compare quotes", symbol: "rectangle.split.3x1", area: area,

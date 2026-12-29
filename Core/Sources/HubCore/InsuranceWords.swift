@@ -41,9 +41,10 @@ public extension InsuranceCover {
         "\(lienText) · \(check.words(active: status == .active))"
     }
 
-    /// A term cover to look at: short of the loan, a lien still to do, or a date that presses.
+    /// A term cover to look at: short of the loan or only of what is drawn so far, a lien still to
+    /// do, or a date that presses.
     func needsAttention(_ check: LoanCoverCheck, today: String) -> Bool {
-        check.isShort || assignmentStatus == .planned || isPressing(today: today)
+        check.isShort || check.isOnlySoFar || assignmentStatus == .planned || isPressing(today: today)
     }
 
     /// With a lien planned or done and no lender named, the home loan's lender, for the form to show
@@ -58,22 +59,35 @@ public extension InsuranceCover {
 
 public extension LoanCoverCheck {
     var isShort: Bool { if case .short = self { true } else { false } }
+    var isOnlySoFar: Bool { if case .coversSoFar = self { true } else { false } }
 
     /// The one check a term cover gets. A cover that is not active yet covers nothing, so it says
     /// what it would do. A shortfall is rounded up: never "Short by ₹0".
     func words(active: Bool) -> String {
         switch self {
         case .covers: active ? "Covers the loan" : "Would cover the loan"
+        case .coversSoFar: active ? "Covers the balance so far" : "Would cover the balance so far"
         case .short(let gap, _, _): "Short by \(Rupees.text(gap.rounded(.up)))"
         case .unknown: "Loan check not known"
         }
     }
 
-    var basisText: String {
+    /// What the check was made against, with the statement's date when it is the statement's figure.
+    func basisText(today: String) -> String {
+        func outstanding(_ amount: Double, _ asOf: String) -> String {
+            let day = DayWording.short(asOf, today: today).map { " on \($0)" } ?? ""
+            return "Against \(Rupees.text(amount)) outstanding on the loan\(day)"
+        }
         switch self {
         case .covers(let loan, let basis), .short(_, let loan, let basis):
-            "Against \(Rupees.text(loan)) " + (basis == .outstanding ? "outstanding on the loan" : "sanctioned")
-        case .unknown: "Needs the cover amount and the home loan"
+            switch basis {
+            case .outstanding(let asOf): return outstanding(loan, asOf)
+            case .sanctioned: return "Against \(Rupees.text(loan)) sanctioned"
+            }
+        case .coversSoFar(let balance, let sanctioned, let asOf):
+            return outstanding(balance, asOf) + ". \(Rupees.text(sanctioned)) is sanctioned and more is still to be drawn"
+        case .unknown:
+            return "Needs the cover amount and the home loan"
         }
     }
 }
@@ -110,13 +124,24 @@ public extension InsurancePlan {
         save(changed)
     }
 
-    /// Whether an insurance to-do is still to be done; nil for the rows whose only test is that the
-    /// list still holds them (a cover to buy or renew) and for every other kind.
-    func isOpen(_ kind: OverdueKind, _ sourceID: String) -> Bool? {
+    /// Whether an insurance to-do is still to be done, read from its record: leaving the list is not
+    /// the same as being settled, since a day moved past the two months, or cleared, also takes a row
+    /// off it. False for every other kind.
+    func isOpen(_ kind: OverdueKind, _ sourceID: String, today: String) -> Bool {
         switch kind {
-        case .advisorCall: advisorCall?.done == false
-        case .coverLien: cover(sourceID).map { $0.status == .active && $0.assignmentStatus == .planned } ?? false
-        default: nil
+        case .advisorCall:
+            return advisorCall?.done == false
+        case .coverLien:
+            return cover(sourceID).map { $0.status == .active && $0.assignmentStatus == .planned } ?? false
+        case .coverDue, .termCoverDue:
+            guard let cover = cover(sourceID) else { return false }
+            switch cover.status {
+            case .toBuy: return true
+            case .applied: return false
+            case .active: return cover.daysToRenewal(today: today).map { $0 <= InsuranceCover.renewalNoticeDays } ?? false
+            }
+        default:
+            return false
         }
     }
 
