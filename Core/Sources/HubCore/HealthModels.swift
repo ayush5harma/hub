@@ -85,7 +85,11 @@ public struct HealthMilestone: Identifiable, Codable, Equatable, Sendable {
     public var reminderID: String?
     public var calendarEventID: String?
     public var requiresClinicalConfirmation: Bool
-    public init(id: String = UUID().uuidString, title: String, dayOffset: Int? = nil, fixedDate: String? = nil, time: String = "", detail: String = "", completed: Bool = false, reminderID: String? = nil, calendarEventID: String? = nil, requiresClinicalConfirmation: Bool = false) {
+    /// The day the person moved a counted checkpoint to, in Reminders or Calendar. It outlasts a new
+    /// sprint start; choosing a day in Hub clears it.
+    public var movedDate: String?
+    public init(id: String = UUID().uuidString, title: String, dayOffset: Int? = nil, fixedDate: String? = nil, time: String = "", detail: String = "", completed: Bool = false, reminderID: String? = nil, calendarEventID: String? = nil, requiresClinicalConfirmation: Bool = false, movedDate: String? = nil) {
+        self.movedDate = movedDate
         self.id=id; self.title=title; self.dayOffset=dayOffset; self.fixedDate=fixedDate; self.time=time; self.detail=detail; self.completed=completed; self.reminderID=reminderID; self.calendarEventID=calendarEventID; self.requiresClinicalConfirmation=requiresClinicalConfirmation
     }
 }

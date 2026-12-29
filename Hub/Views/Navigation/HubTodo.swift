@@ -107,14 +107,15 @@ import HubCore
     /// item's page, where a day or a payment is asked for.
     static func tick(_ item: OverdueItem, store: PlanStore) -> (() throws -> HubDoneTick)? {
         let id = item.sourceID
-        func done(_ undo: @escaping @MainActor () -> Void) -> HubDoneTick {
-            HubDoneTick(title: item.title, area: category(item.kind).area, item: item.id, undo: undo)
+        func done(_ note: String? = nil, _ undo: @escaping @MainActor () -> Void) -> HubDoneTick {
+            HubDoneTick(title: note.map { "\(item.title). \($0)" } ?? item.title,
+                        area: category(item.kind).area, item: item.id, undo: undo)
         }
         switch item.kind {
         case .task:
             return {
-                try store.setTaskComplete(id, true)
-                return done { try? store.setTaskComplete(id, false) }
+                let note = try store.setTaskComplete(id, true)
+                return done(note) { _ = try? store.setTaskComplete(id, false) }
             }
         case .roadmap:
             guard let before = store.financeWorkspace.roadmap?.events.first(where: { $0.id == id })?.status else { return nil }

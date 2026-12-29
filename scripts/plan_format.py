@@ -61,7 +61,7 @@ def takes(field: plan_schema.F) -> str:
         else:
             words = f"list; each is {plan_schema.kind_words(plan_schema.F('', field.of or 'any', blank=field.blank))}"
     elif field.kind == "map":
-        words = "object; any keys"
+        words = f"object; each value is {anchor(field.of)}" if field.of in plan_schema.TYPES else "object; any keys"
     else:
         words = field.says or plan_schema.kind_words(field)
     if field.count:
@@ -80,7 +80,7 @@ def needed(name: str, field: plan_schema.F) -> str:
 
 
 def example(field: plan_schema.F) -> str:
-    if field.legacy or field.kind == "object" or (field.kind == "list" and field.of in plan_schema.TYPES):
+    if field.legacy or field.kind == "object" or (field.kind in ("list", "map") and field.of in plan_schema.TYPES):
         return ""
     if field.example is plan_schema.ABSENT:
         return ""
@@ -109,6 +109,9 @@ def required_keys() -> str:
                     required.append(where)
             if field.kind == "object":
                 walk(value[field.name], field.of, where)
+            elif field.kind == "map" and field.of in plan_schema.TYPES:
+                for key, row in value[field.name].items():
+                    walk(row, field.of, f"{where}/{key}")
             elif field.kind == "list" and field.of in plan_schema.TYPES:
                 for index, row in enumerate(value[field.name]):
                     walk(row, field.of, f"{where}/{index}")

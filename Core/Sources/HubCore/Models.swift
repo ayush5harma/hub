@@ -185,6 +185,9 @@ public struct JourneyTask: Identifiable, Codable, Sendable {
     /// An office's status page Hub reads itself, with the last answer. Absent in plans saved before
     /// it existed, and never written for a to-do without one.
     public var liveCheck: TaskLiveCheck?
+    /// Ticked in Hub while its reminder repeated, so only Hub has the tick: it stands until the reminder is
+    /// ticked too or the person unticks it here. Absent in plans saved before it existed.
+    public var tickedInHub: Bool?
     public init(id: String, stage: PurchaseStage, title: String, detail: String, required: Bool = true, complete: Bool = false, dueDate: String = "", notes: String = "", retired: Bool? = nil, reminderID: String? = nil, link: TaskLink? = nil, liveCheck: TaskLiveCheck? = nil) {
         self.id=id; self.stage=stage; self.title=title; self.detail=detail; self.required=required; self.complete=complete; self.dueDate=dueDate; self.notes=notes; self.retired=retired; self.reminderID=reminderID; self.link=link; self.liveCheck=liveCheck
     }

@@ -79,7 +79,7 @@ extension HealthCalendarPlanner {
     static func moment(_ parts: DateComponents?) -> String {
         guard let parts else { return "" }
         let fields = [parts.year, parts.month, parts.day, parts.hour, parts.minute, parts.second].map { String($0 ?? 0) }
-        return (fields + [(parts.timeZone ?? parts.calendar?.timeZone)?.identifier ?? ""]).joined(separator: " ")
+        return (fields + [LinkedSync.zone(of: parts)?.identifier ?? ""]).joined(separator: " ")
     }
     /// To the whole second: EventKit drops the fraction of an event's date.
     static func moment(_ date: Date?) -> String { date.map { String($0.timeIntervalSinceReferenceDate.rounded(.down)) } ?? "" }

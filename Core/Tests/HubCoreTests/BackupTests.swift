@@ -317,6 +317,54 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(PlanData.self, from: data).financeWorkspace, finance)
     }
 
+    // MARK: writing to Reminders and Calendar is this phone's choice
+
+    private func writeSync(_ sync: AppleSync?) throws {
+        var plan = PlanData()
+        var connections = HubConnections(); connections.sync = sync
+        plan.hubConnections = connections
+        try phone.write(planPath, JSONEncoder().encode(plan))
+    }
+
+    private func savedSync() throws -> AppleSync? {
+        try JSONDecoder().decode(PlanData.self, from: XCTUnwrap(phone.files[planPath])).hubConnections?.sync
+    }
+
+    private let theirs = AppleSync(agreed: true, items: ["reminder/todo/papers": LinkedState(link: "R", when: "2031-06-03")])
+
+    func testARestoreCannotSwitchAutomaticWritingOn() throws {
+        for mine in [AppleSync(automatic: false), AppleSync(agreed: true), nil] {
+            try phone.fill("a")
+            try writeSync(theirs)
+            let url = try phone.backUp(password: nil)
+            phone.wipe()
+            try phone.fill("a")
+            try writeSync(mine)
+            try phone.restore(url)
+            XCTAssertEqual(try savedSync(), mine, "this phone's switch and yes, and none of the file's agreed values")
+            phone.wipe()
+        }
+        // A phone with no plan yet has said yes to nothing.
+        try phone.fill("a")
+        try writeSync(theirs)
+        let url = try phone.backUp(password: nil)
+        phone.wipe()
+        try phone.restore(url)
+        XCTAssertNil(try savedSync())
+    }
+
+    func testUndoingARestoreKeepsTheSwitchAsItIsNow() throws {
+        try phone.fill("a")
+        try writeSync(theirs)
+        let url = try phone.backUp(password: nil)
+        try writeSync(theirs)
+        try phone.restore(url)
+        // Turned off after the restore; the plan undo brings back gets no say.
+        try writeSync(AppleSync(automatic: false))
+        try phone.engine.undoRestore()
+        XCTAssertEqual(try savedSync(), AppleSync(automatic: false))
+    }
+
     /// The same address is restored without a question, so the switch cannot ride in with it.
     func testARestoreOntoTheSameSheetDoesNotSwitchTheFiguresOn() throws {
         try phone.fill("a")

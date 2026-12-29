@@ -64,14 +64,20 @@ final class LinkedReminderStore {
         refresh()
     }
 
-    /// Ticks or unticks the reminder itself, so a tick in Hub and in Reminders never disagree.
-    func setCompleted(_ reminderID: String, _ completed: Bool) throws {
+    /// Ticks or unticks the reminder itself, so a tick in Hub and in Reminders never disagree. False for one that
+    /// repeats: a tick would roll it on to its next date, so nothing is written to it.
+    func setCompleted(_ reminderID: String, _ completed: Bool) throws -> Bool {
         guard let reminder = reminder(for: reminderID) else {
             throw HubScheduleError.message("The linked reminder could not be found.")
+        }
+        guard !reminder.hasRecurrenceRules else {
+            refresh()
+            return false
         }
         reminder.isCompleted = completed
         try events.save(reminder, commit: true)
         refresh()
+        return true
     }
 
     /// The reminder's own page in the Reminders app; Reminders opens on its lists if the id is stale.
@@ -101,7 +107,7 @@ final class LinkedReminderStore {
                                dueDate: reminder.dueDateComponents.flatMap(day),
                                completed: reminder.isCompleted,
                                completedOn: reminder.completionDate.map(HealthEngine.dateString),
-                               notes: reminder.notes)
+                               notes: reminder.notes, repeats: reminder.hasRecurrenceRules)
     }
 
     /// A due date as YYYY-MM-DD in the reminder's own calendar fields; a floating date has no time
@@ -119,13 +125,19 @@ extension PlanStore {
     var linkedTasks: [LinkedTask] { LinkedTasks.merge(data.tasks, source: LinkedReminderStore.shared.table) }
 
     /// Ticks a to-do. A to-do whose reminder Hub can read ticks the reminder too, since the live
-    /// value wins on the next read; its own flag follows, so the fallback agrees.
-    func setTaskComplete(_ taskID: String, _ complete: Bool) throws {
-        guard let index = data.tasks.firstIndex(where: { $0.id == taskID }) else { return }
+    /// value wins on the next read; its own flag follows, so the fallback agrees. A repeating reminder is left as
+    /// it is and only Hub's flag changes: the line returned says so.
+    @discardableResult
+    func setTaskComplete(_ taskID: String, _ complete: Bool) throws -> String? {
+        guard let index = data.tasks.firstIndex(where: { $0.id == taskID }) else { return nil }
         let linked = LinkedTasks.merge(data.tasks[index], source: LinkedReminderStore.shared.table)
-        if linked.isLive, let id = data.tasks[index].reminderID {
-            try LinkedReminderStore.shared.setCompleted(id, complete)
+        var note: String?
+        if linked.isLive, let id = data.tasks[index].reminderID,
+           try !LinkedReminderStore.shared.setCompleted(id, complete), complete {
+            note = LinkedTasks.repeatingNote
         }
         data.tasks[index].complete = complete
+        data.tasks[index].tickedInHub = note == nil ? nil : true
+        return note
     }
 }

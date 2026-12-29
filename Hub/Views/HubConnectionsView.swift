@@ -25,10 +25,23 @@ struct HubConnectionsView: View {
                         HubPill(text: "Preview before apply", tone: .tint(HubTheme.Area.home.tint), symbol: "eye")
                     }
                     Text("Your plan, where you use it.").font(.title3.weight(.semibold))
-                    Text("Grant access, choose a destination, and review a preview. Apple records change only when you tap Apply, after a local backup.")
+                    Text("Grant access, choose a destination, and review a preview. Hub creates and removes Apple records only when you tap Apply, after a local backup. Items it has linked can also stay in step on their own.")
                         .font(.subheadline).foregroundStyle(HubTheme.secondaryText)
                 }
                 .padding(.vertical, 4)
+            }
+            // A debug launch confined to one list and calendar says so; a test on a device waits for this.
+            if let only = HubScheduleService.onlyTitle {
+                Section { Text("This launch sees only the list and calendar named \(only).").accessibilityIdentifier("connections.only") }
+            }
+            Section("Keep in step") {
+                Toggle("Keep in step automatically", isOn: Binding(
+                    get: { store.connections.sync?.isAutomatic ?? true },
+                    set: { HubAppleSync.shared.setAutomatic($0, store: store); preview = nil }))
+                    .accessibilityIdentifier("connections.autoSync")
+                Text("On, after your one-time yes: a date, time or tick changed on a linked item, and the name of a to-do or money line, is copied both ways while Hub is open. Before it, and when off, neither side changes by itself and a difference is marked Check. Making, removing and replacing always wait for Apply.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                if LinkedSyncConsent.isAsking(store) { LinkedSyncConsent() }
             }
             Section("Reminders") {
                 Button("Allow access & load lists", systemImage: "checklist") {
@@ -74,7 +87,7 @@ struct HubConnectionsView: View {
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
             if let preview {
-                Section("\(preview.kind) preview · \(preview.destination)") {
+                Section {
                     Text("\(preview.writableCount) proposed changes · \(preview.rows.count) items reviewed")
                         .font(.headline)
                         .accessibilityIdentifier("connections.headline")
@@ -84,15 +97,23 @@ struct HubConnectionsView: View {
                                 Text(item.title).accessibilityIdentifier("connections.row.title.\(item.id)")
                                 Spacer()
                                 Text(item.action).font(.caption.weight(.semibold))
-                                    .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .foregroundStyle(["Conflict", "Check", "Removed", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
                                     .accessibilityIdentifier("connections.row.action.\(item.id)")
                             }
                             Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
                                 .accessibilityIdentifier("connections.row.detail.\(item.id)")
+                            if item.action == "Removed" {
+                                Button("Add it again") { addAgain(item, in: preview.kind) }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("connections.addAgain.\(item.id)")
+                            }
                         }
                     }
                     Text("Apply is in the bar below. A private local backup is saved before records are changed. Read the result below for actual counts and any skipped conflicts.")
                         .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                } header: {
+                    Text("\(preview.kind) preview · \(preview.destination)")
+                        .accessibilityIdentifier("connections.destination")
                 }
             }
             if busy { Section { ProgressView("Working…") } }
@@ -115,7 +136,7 @@ struct HubConnectionsView: View {
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
             Section("Existing Apple records") {
-                Text("Existing Apple records are unchanged until an Apply action succeeds. This preview shows what this \(HubDevice.name) can match. Unmatched historical records are retained for review in Apple’s apps.")
+                Text("Only items Hub made or the plan links to are ever changed. This preview shows what this \(HubDevice.name) can match. Unmatched historical records are retained for review in Apple’s apps.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
         }
@@ -154,6 +175,19 @@ struct HubConnectionsView: View {
             .controlSize(.large)
             .padding(.horizontal, HubTheme.Space.margin)
             .padding(.vertical, 8)
+        }
+    }
+
+    /// The preview's row ids carry the kind of item they are about.
+    private func addAgain(_ row: HubSchedulePreviewRow, in kind: String) {
+        let app: LinkedApp = kind == "Calendar" ? .calendar : .reminders
+        let prefixes: [(String, LinkedKind)] = [("event-", .checkpoint), ("routine-", .routine), ("todo-", .todo)]
+        let match = prefixes.first { row.id.hasPrefix($0.0) }
+        let key = LinkedKey(app, match?.1 ?? .checkpoint, String(row.id.dropFirst(match?.0.count ?? 0)))
+        run {
+            try await service.addAgain(key, store: store)
+            preview = app == .calendar ? try await service.previewHealthCalendar(store: store)
+                : try await service.previewHealthReminders(store: store)
         }
     }
 
