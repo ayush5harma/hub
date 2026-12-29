@@ -523,7 +523,7 @@ final class HubScheduleService {
         let ending = Dictionary(grouping: recent, by: seriesKey).mapValues { series in
             let facts = series.map(occurrence)
             return HealthCalendarPlanner.seriesRemoval(series, detached: \.isDetached,
-                                                       kept: { HealthCalendarPlanner.keptOccurrenceReason(occurrence($0), in: facts) != nil },
+                                                       kept: { HealthCalendarPlanner.keptOccurrenceReason(occurrence($0), in: facts, now: now) != nil },
                                                        start: \.startDate, original: { $0.occurrenceDate ?? $0.startDate }, now: now)
         }
         // Every event is passed in: Hub's own by their marker, and the owner's repeating series so

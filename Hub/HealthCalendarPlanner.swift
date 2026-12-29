@@ -184,9 +184,11 @@ enum HealthCalendarPlanner {
         }
         let series = Dictionary(grouping: occurrences, by: \.seriesID)
         let ahead = occurrences.filter { ($0.start ?? now) >= now }
-        func own(_ occurrence: Occurrence) -> String? { keptOccurrenceReason(occurrence, in: series[occurrence.seriesID] ?? []) }
+        func own(_ occurrence: Occurrence) -> String? {
+            keptOccurrenceReason(occurrence, in: series[occurrence.seriesID] ?? [], now: now)
+        }
         func day(_ occurrence: Occurrence) -> String { occurrence.start.map { HealthEngine.dateString($0) } ?? "" }
-        let hubSeries = Set(series.filter { isHubSeries($0.value) }.keys)
+        let hubSeries = Set(series.filter { isHubSeries($0.value, now: now) }.keys)
         /// Series with something of Hub's still ahead, so that there is something to end.
         let removable = Set(ahead.filter { hubSeries.contains($0.seriesID) && own($0) == nil }.map(\.seriesID))
         for occurrence in ahead where (series[occurrence.seriesID] ?? []).contains(where: { isRoutineMarker(URL(string: $0.marker)) }) {
@@ -194,7 +196,7 @@ enum HealthCalendarPlanner {
                 row("routine-check-\(occurrence.id)", occurrence.title ?? "Hub routine", "Check", "Dated \(day(occurrence)). \(why)")
             }
         }
-        let groups = Dictionary(grouping: ahead.filter { isRoutineMarker(URL(string: $0.marker)) && hubSeries.contains($0.seriesID) }, by: \.marker)
+        let groups = Dictionary(grouping: ahead.filter { isRoutineMarker(URL(string: $0.marker)) }, by: \.marker)
         let ownersEvents = ahead.filter(isOwnersEvent)
         /// A series that goes, goes with the occurrences its owner only moved; each is named.
         func movedAlong(_ seriesID: String) -> String {
@@ -222,24 +224,21 @@ enum HealthCalendarPlanner {
                 row(id, habit.title, "Keep", "Your own series in Calendar matches this block (title, days and time). Hub adds no copy."); continue
             }
             keepMarkers.insert(url.absoluteString)
-            // A series of which only the person's own occurrences are left does not compete with a live one.
-            let marked = groups[url.absoluteString] ?? []
-            let live = marked.filter { removable.contains($0.seriesID) }
-            let matches = live.isEmpty ? marked : live
-            if Set(live.map(\.seriesID)).count > 1 {
+            // A series of which only the person's own occurrences are left is not the habit's series: read
+            // as that, it kept a sprint "existing" while Apply removed the only live one (29 Dec 2026).
+            let matches = (groups[url.absoluteString] ?? []).filter { removable.contains($0.seriesID) }
+            if Set(matches.map(\.seriesID)).count > 1 {
                 row(id, habit.title, "Conflict", "Several owned series share this marker. Resolve duplicate series in Calendar."); continue
             }
             let signature = routineSignature(habit, workspace: workspace)
-            // A changed occurrence's notes and title are its owner's, so the series is read from a regular one.
-            let current = matches.first { !$0.detached } ?? matches.first
+            // The person's own occurrence says nothing about the series.
+            let current = matches.first { !$0.detached } ?? matches.first { own($0) == nil }
             if let match = current, match.notes == signature {
                 row(id, habit.title, "Keep", "Existing future series through \(endString).", revision: stamp(match.seriesID)); continue
             }
-            if let match = current, removable.contains(match.seriesID), !plan.removals.contains(match.seriesID) {
-                plan.removals.append(match.seriesID)
-            }
+            if let match = current, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }
             let repeats = habit.weekdays.isEmpty || Set(habit.weekdays).count == 7 ? "Daily" : "Weekly"
-            row(id, habit.title, live.isEmpty ? "Create" : "Replace future",
+            row(id, habit.title, matches.isEmpty ? "Create" : "Replace future",
                 "\(repeats) routine from \(HealthEngine.dateString(first)) through \(endString), \(habit.time) \(HubCalendar.timeZoneName), "
                 + "\(HubFormat.duration(minutes: habit.calendarMinutes)), alerts 10 min before and at start. Past occurrences retained."
                 + (current.map { movedAlong($0.seriesID) } ?? ""),
