@@ -214,6 +214,16 @@ struct HubRestoreSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                // First in the form, so it is on screen in every state. Below the list of what a backup holds
+                // it was off the screen, and a restore that failed looked as if the button did nothing
+                // (seen 29 Dec 2026, rehearsing a move between two builds).
+                if let problem {
+                    Section {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier("restore.problem")
+                    }
+                }
                 if let contents {
                     preview(contents)
                 } else if needsPassword {
@@ -229,13 +239,6 @@ struct HubRestoreSheet: View {
                     }
                 }
                 if working { ProgressView("Checking the file") }
-                if let problem {
-                    Section {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.primary)
-                            .accessibilityIdentifier("restore.problem")
-                    }
-                }
             }
             .navigationTitle("Restore")
             .navigationBarTitleDisplayMode(.inline)
