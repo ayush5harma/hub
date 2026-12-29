@@ -90,7 +90,9 @@ final class HubScheduleService {
         let resolvedID: String?
         let clinicalConfirmed: Bool
         let additions: [HealthCalendarPlanner.RoutineAddition]
-        let removals: [EKEvent]
+        /// Series to end from now on: how many, and what to delete for them, in order.
+        let removedSeries: Int
+        let removals: [(item: EKEvent, span: HealthCalendarPlanner.RemovalSpan)]
         let milestones: [(HealthMilestone, EKEvent?, Date)]
         /// Future checkpoint blocks of removed checkpoints.
         let leftovers: [EKEvent]
@@ -506,20 +508,23 @@ final class HubScheduleService {
         let horizon = max(end, HealthEngine.calendar.date(byAdding: .day, value: 366, to: now)!)
         let existing = futureEvents(in: calendar, now: now, through: horizon)
         // Routine decisions are pure (HealthCalendarPlanner); EventKit objects are only mapped in and out.
-        let firstOccurrence = HealthCalendarPlanner.nextOccurrences(existing, series: \.calendarItemIdentifier, start: \.startDate, now: now)
+        // A changed occurrence has an identifier of its own, so series are told apart by `seriesKey`.
+        let ending = Dictionary(grouping: existing, by: seriesKey).mapValues {
+            HealthCalendarPlanner.seriesRemoval($0, detached: \.isDetached, start: \.startDate, now: now)
+        }
         // Every event is passed in: Hub's own by their marker, and the owner's repeating series so
         // the planner can adopt one that is already the same block instead of adding a copy.
         let occurrences = existing.map { event in
-            HealthCalendarPlanner.Occurrence(seriesID: event.calendarItemIdentifier, marker: event.url?.absoluteString ?? "",
+            HealthCalendarPlanner.Occurrence(seriesID: seriesKey(event), marker: event.url?.absoluteString ?? "",
                                                     notes: event.notes, title: event.title, start: event.startDate,
-                                                    weekdays: Self.repeatingWeekdays(event))
+                                                    weekdays: Self.repeatingWeekdays(event), detached: event.isDetached)
         }
         let routinePlan = HealthCalendarPlanner.routines(workspace: workspace, occurrences: occurrences, now: now) { id in
-            firstOccurrence[id].map(stamp) ?? UUID().uuidString
+            ending[id].map { $0.map { stamp($0.item) }.joined(separator: ";") } ?? UUID().uuidString
         }
         var rows = routinePlan.rows
         let additions = routinePlan.additions
-        let removals = routinePlan.removals.compactMap { firstOccurrence[$0] }
+        let removals = routinePlan.removals.flatMap { ending[$0] ?? [] }
         var milestoneOperations: [(HealthMilestone, EKEvent?, Date)] = []
         var repeatingCheckpoints: Set<String> = []
         for milestone in workspace.milestones {
@@ -572,7 +577,7 @@ final class HubScheduleService {
         }
         rows.sort { $0.id < $1.id }
         let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
-        preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removals: removals, milestones: milestoneOperations, leftovers: leftovers)
+        preparedCalendar = CalendarPlan(preview: preview, workspace: workspace, selectedID: store.connections.eventCalendarID, resolvedID: calendar.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, additions: additions, removedSeries: routinePlan.removals.count, removals: removals, milestones: milestoneOperations, leftovers: leftovers)
         return preview
     }
 
@@ -602,12 +607,12 @@ final class HubScheduleService {
             throw HubScheduleError.message("Calendar or the destination changed since the preview. Review a fresh preview before applying.")
         }
         plan = refreshedPlan
-        let backup = try saveBackup(kind: "calendar", records: plan.removals + plan.leftovers + plan.milestones.compactMap { $0.1 })
+        let backup = try saveBackup(kind: "calendar", records: plan.removals.map(\.item) + plan.leftovers + plan.milestones.compactMap { $0.1 })
         var next = store.healthWorkspace
         var savedMilestones: [(String, EKEvent)] = []
         do {
             let calendar = try destination(.event, resolvedID: plan.resolvedID)
-            for old in plan.removals { try events.remove(old, span: span(HealthCalendarPlanner.seriesRemovalSpan), commit: false) }
+            for old in plan.removals { try events.remove(old.item, span: span(old.span), commit: false) }
             let gone = Set(plan.leftovers.compactMap(\.eventIdentifier))
             for old in plan.leftovers { try events.remove(old, span: span(HealthCalendarPlanner.blockRemovalSpan), commit: false) }
             next = HealthCalendarPlanner.clearingBlockLinks(next, removed: gone)
@@ -650,9 +655,9 @@ final class HubScheduleService {
             store.connections.lastCalendarSync = ISO8601DateFormatter().string(from: Date())
         } catch { events.reset(); preparedCalendar = nil; throw error }
         preparedCalendar = nil
-        let count = plan.additions.count + plan.removals.count + plan.leftovers.count + savedMilestones.count
+        let count = plan.additions.count + plan.removedSeries + plan.leftovers.count + savedMilestones.count
         let old = plan.leftovers.isEmpty ? "" : ", \(plan.leftovers.count) old checkpoint blocks removed"
-        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removals.count) future series removed, \(savedMilestones.count) checkpoint blocks\(old). Backup: \(backup.lastPathComponent)."
+        let message = "Saved \(count) calendar operations: \(plan.additions.count) routine series, \(plan.removedSeries) future series removed, \(savedMilestones.count) checkpoint blocks\(old). Backup: \(backup.lastPathComponent)."
         store.connections.syncNote = message
         return message
     }

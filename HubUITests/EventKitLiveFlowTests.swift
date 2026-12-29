@@ -198,12 +198,24 @@ import XCTest
         next.startDate = next.startDate.addingTimeInterval(3600)
         next.endDate = next.endDate.addingTimeInterval(3600)
         try store.save(next, span: .thisEvent, commit: true)
-        let edited = await dump("next Morning walk moved one hour").events.filter { $0.title == title }
+        // And one further on: "this and future" takes a later changed one by itself, never an earlier one.
+        store.reset()
+        let later = try XCTUnwrap(events(titled: title).dropFirst(3).first)
+        later.startDate = later.startDate.addingTimeInterval(3600)
+        later.endDate = later.endDate.addingTimeInterval(3600)
+        try store.save(later, span: .thisEvent, commit: true)
+        let edited = await dump("next and fourth Morning walk moved one hour").events.filter { $0.title == title }
+        XCTAssertEqual(edited.filter(\.detached).count, 2)
 
         try openConnections()
-        _ = try preview("Calendar")
+        let shown = try preview("Calendar")
+        XCTAssertEqual(shown.filter { $0.action == "Conflict" }.map(\.summary), [], "one series with changed occurrences is one series")
+        XCTAssertEqual(shown.first { $0.id == "routine-h2" }?.action, "Keep")
         try restartToday()
-        _ = try moveRows()
+        let moving = try moveRows()
+        let ends = moving.filter { $0.detail.hasPrefix("Health · Morning walk, Remove future,") }
+        XCTAssertEqual(ends.count, 1, "one row ends the series")
+        XCTAssertTrue(ends.first?.detail.contains("Includes 2 occurrences you changed by hand.") == true, ends.first?.detail ?? "")
         try applyMove()
         let after = await dump("after restart Apply").events.filter { $0.title == title }
         // The first new occurrence's day bounds what may remain of the old cycle.

@@ -331,8 +331,8 @@ final class HealthRecordRulesTests: XCTestCase {
 
     func testASeriesGoesFromItsNextOccurrenceOnwards() {
         let items = [("s", "2030-02-01"), ("s", "2030-04-02"), ("s", "2030-04-01")]
-        let next = Rules.nextOccurrences(items, series: { $0.0 }, start: { self.instant($0.1) }, now: instant("2030-03-02"))
-        XCTAssertEqual(next["s"]?.1, "2030-04-01", "never a past one")
+        let targets = Rules.seriesRemoval(items, detached: { _ in false }, start: { self.instant($0.1) }, now: instant("2030-03-02"))
+        XCTAssertEqual(targets.map(\.item.1), ["2030-04-01"], "never a past one")
         XCTAssertEqual(Rules.seriesRemovalSpan, .thisAndFuture)
     }
 
@@ -355,6 +355,49 @@ final class HealthRecordRulesTests: XCTestCase {
         let result = Rules.routines(workspace: sprint, occurrences: [other], now: instant("2030-03-02")) { $0 }
         XCTAssertEqual(result.removals, [])
         XCTAssertEqual(result.rows.first { $0.id == "unknown-S" }?.action, "Check")
+    }
+
+    /// One daily series as EventKit gives it after its owner moved the next occurrence (29 Dec 2026).
+    private func walk(_ day: String, changed: Bool = false, cycle: String = "now", notes: String? = nil) -> Rules.Occurrence {
+        .init(seriesID: Rules.seriesKey(external: changed ? "S/RID=1" : "S", item: changed ? "B" : "A", detached: changed),
+              marker: Rules.marker("routine", "walk", cycle: cycle).absoluteString, notes: notes, title: "Health · Walk",
+              start: instant(day), detached: changed)
+    }
+    private var walking: HealthWorkspace {
+        HealthWorkspace(cycleID: "now", startDate: "2030-03-01", habits: [HealthHabit(id: "walk", title: "Walk", time: "07:00")],
+                        archivedCycles: [HealthCycleArchive(cycleID: "old", startDate: "2030-01-01", durationDays: 60, milestones: [])])
+    }
+
+    func testAChangedOccurrenceNeitherConflictsNorDecidesTheSeries() {
+        let signature = Rules.routineSignature(walking.habits[0], workspace: walking)
+        let items = [walk("2030-03-03", changed: true, notes: "Moved, with my own note."), walk("2030-03-04", notes: signature)]
+        let result = Rules.routines(workspace: walking, occurrences: items, now: instant("2030-03-02")) { $0 }
+        XCTAssertEqual(result.rows.map(\.action), ["Keep"])
+        XCTAssertEqual(result.removals, [])
+    }
+
+    func testEndingASeriesSaysAChangedOccurrenceGoesWithIt() {
+        let items = [walk("2030-03-03", changed: true, cycle: "old"), walk("2030-03-04", cycle: "old")]
+        let result = Rules.routines(workspace: walking, occurrences: items, now: instant("2030-03-02")) { $0 }
+        XCTAssertEqual(result.removals, ["S"])
+        let row = result.rows.first { $0.id == "remove-S" }
+        XCTAssertTrue(row?.detail.contains("Includes 1 occurrence you changed by hand.") == true, row?.detail ?? "")
+        XCTAssertEqual(result.rows.filter { $0.action == "Remove future" }.count, 1)
+        let untouched = Rules.routines(workspace: walking, occurrences: [walk("2030-03-04", cycle: "old")], now: instant("2030-03-02")) { $0 }
+        XCTAssertFalse(untouched.rows.contains { $0.detail.contains("changed by hand") })
+        let replaced = Rules.routines(workspace: walking, occurrences: [walk("2030-03-03", changed: true), walk("2030-03-04", notes: "older")],
+                                      now: instant("2030-03-02")) { $0 }
+        XCTAssertEqual(replaced.rows.first?.action, "Replace future")
+        XCTAssertTrue(replaced.rows.first?.detail.contains("Includes 1 occurrence you changed by hand.") == true)
+    }
+
+    /// Measured 29 Dec 2026: removing "this and future" from the first regular occurrence takes changed
+    /// ones after it and leaves those before it, so each is removed by itself, first.
+    func testEndingASeriesRemovesItsChangedOccurrencesAndThenTheRest() {
+        let items = [("moved", true, "2030-03-03"), ("past", true, "2030-02-01"), ("first", false, "2030-03-04"), ("next", false, "2030-03-05")]
+        let targets = Rules.seriesRemoval(items, detached: { $0.1 }, start: { self.instant($0.2) }, now: instant("2030-03-02"))
+        XCTAssertEqual(targets.map(\.item.0), ["moved", "first"])
+        XCTAssertEqual(targets.map(\.span), [.thisOccurrence, .thisAndFuture])
     }
 
     func testABlocksDayIsReadWhereItWasWritten() {

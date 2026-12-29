@@ -25,6 +25,8 @@ enum HealthCalendarPlanner {
         /// The series' days, Calendar weekdays 1 Sunday ... 7 Saturday, empty for every day; nil
         /// when the event does not repeat daily or weekly, so it is never adopted as a routine.
         var weekdays: [Int]? = nil
+        /// An occurrence of the series that was changed on its own.
+        var detached = false
     }
     struct RoutineAddition: Equatable {
         let habit: HealthHabit
@@ -179,6 +181,11 @@ enum HealthCalendarPlanner {
         }
         let groups = Dictionary(grouping: occurrences.filter { isRoutineMarker(URL(string: $0.marker)) }, by: \.marker)
         let ownersEvents = occurrences.filter(isOwnersEvent)
+        /// A series that goes, goes with the occurrences its owner changed; the row has to say so.
+        func changedByHand(_ seriesID: String) -> String {
+            let count = occurrences.filter { $0.seriesID == seriesID && $0.detached }.count
+            return count == 0 ? "" : " Includes \(count) occurrence\(count == 1 ? "" : "s") you changed by hand."
+        }
         var keepMarkers = Set<String>()
         var adoptedMarkers = Set<String>()
         for habit in workspace.habits where habit.enabled {
@@ -204,15 +211,18 @@ enum HealthCalendarPlanner {
                 row(id, habit.title, "Conflict", "Several owned series share this marker. Resolve duplicate series in Calendar."); continue
             }
             let signature = routineSignature(habit, workspace: workspace)
-            if let match = matches.first, match.notes == signature {
+            // A changed occurrence's notes and title are its owner's, so the series is read from a regular one.
+            let current = matches.first { !$0.detached } ?? matches.first
+            if let match = current, match.notes == signature {
                 row(id, habit.title, "Keep", "Existing future series through \(endString).", revision: stamp(match.seriesID)); continue
             }
-            if let match = matches.first, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }
+            if let match = current, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }
             let repeats = habit.weekdays.isEmpty || Set(habit.weekdays).count == 7 ? "Daily" : "Weekly"
             row(id, habit.title, matches.isEmpty ? "Create" : "Replace future",
                 "\(repeats) routine from \(HealthEngine.dateString(first)) through \(endString), \(habit.time) \(HubCalendar.timeZoneName), "
-                + "\(HubFormat.duration(minutes: habit.calendarMinutes)), alerts 10 min before and at start. Past occurrences retained.",
-                revision: matches.first.map { stamp($0.seriesID) } ?? "")
+                + "\(HubFormat.duration(minutes: habit.calendarMinutes)), alerts 10 min before and at start. Past occurrences retained."
+                + (current.map { changedByHand($0.seriesID) } ?? ""),
+                revision: current.map { stamp($0.seriesID) } ?? "")
             plan.additions.append(RoutineAddition(habit: habit, marker: url, title: routineTitle(habit), start: first,
                                                   end: end.addingTimeInterval(-1), minutes: habit.calendarMinutes, signature: signature))
         }
@@ -230,7 +240,7 @@ enum HealthCalendarPlanner {
         var unknownSeries: Set<String> = []
         for (url, series) in groups.sorted(by: { $0.key < $1.key }) where !keepMarkers.contains(url) {
             for (seriesID, items) in Dictionary(grouping: series, by: \.seriesID).sorted(by: { $0.key < $1.key }) {
-                guard let first = items.first, !plan.removals.contains(seriesID) else { continue }
+                guard let first = items.first(where: { !$0.detached }) ?? items.first, !plan.removals.contains(seriesID) else { continue }
                 guard knownSeries.contains(seriesID) else {
                     if unknownSeries.insert(seriesID).inserted {
                         row("unknown-\(seriesID)", first.title ?? "Hub routine", "Check",
@@ -242,9 +252,9 @@ enum HealthCalendarPlanner {
                 plan.removals.append(seriesID)
                 let why = adoptedMarkers.contains(url) ? "Hub's copy of a block you already keep in Calendar."
                     : "Owned series from another cycle or disabled routine. If another device runs this sprint, check it there first."
-                let next = first.start.map { "Next on \(HealthEngine.dateString($0)). " } ?? ""
+                let next = items.compactMap(\.start).min().map { "Next on \(HealthEngine.dateString($0)). " } ?? ""
                 row("remove-\(seriesID)", first.title ?? "Hub routine", "Remove future",
-                    "\(next)\(why) Past occurrences retained.", revision: stamp(seriesID))
+                    "\(next)\(why) Past occurrences retained.\(changedByHand(seriesID))", revision: stamp(seriesID))
             }
         }
         return plan

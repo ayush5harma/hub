@@ -312,10 +312,13 @@ extension HealthCalendarPlanner {
 
     // MARK: plain values
 
-    /// The occurrence a series is removed or replaced from: the next one, never a past one.
-    static func nextOccurrences<Item>(_ items: [Item], series: (Item) -> String, start: (Item) -> Date, now: Date) -> [String: Item] {
-        items.filter { start($0) >= now }.sorted { start($0) < start($1) }
-            .reduce(into: [:]) { result, item in if result[series(item)] == nil { result[series(item)] = item } }
+    /// What to delete to end one series from now on, in the order to delete it: each changed occurrence
+    /// by itself, then the series from its next regular one, never a past one. Removing "this and future"
+    /// takes changed occurrences after that one but leaves those before it (iOS 27.0, 29 Dec 2026).
+    static func seriesRemoval<Item>(_ items: [Item], detached: (Item) -> Bool, start: (Item) -> Date, now: Date) -> [(item: Item, span: RemovalSpan)] {
+        let ahead = items.filter { start($0) >= now }.sorted { start($0) < start($1) }
+        return ahead.filter(detached).map { ($0, blockRemovalSpan) }
+            + ahead.filter { !detached($0) }.prefix(1).map { ($0, seriesRemovalSpan) }
     }
 
     /// The day an instant falls on where it was written, so a block read after travelling keeps its date.
