@@ -184,7 +184,8 @@ struct HubConnectionsView: View {
             ? "Health blocks, Ask Hub and Siri add new events to the calendar chosen here; on automatic, to this \(HubDevice.name)'s default calendar."
             : "Blocks go to your iCloud calendar named \(name) unless you choose another; Ask Hub and Siri add to \(name) until you choose one here."
         guard !rules.leftAlone.isEmpty else { return goes }
-        return goes + " Hub never writes to \(ListFormatter.localizedString(byJoining: rules.leftAlone)), which is not listed."
+        let they = rules.leftAlone.count == 1 ? "it is" : "they are"
+        return goes + " Hub never writes to \(ListFormatter.localizedString(byJoining: rules.leftAlone)), so \(they) not listed."
     }
 
     /// Apply sits in a bottom bar once a preview is on screen, the one prominent
