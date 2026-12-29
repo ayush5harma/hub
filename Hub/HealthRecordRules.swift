@@ -20,6 +20,15 @@ extension HealthCalendarPlanner {
         var listID = ""
         var completed = false
         var repeats = false
+        /// One occurrence of a repeating event that was changed on its own. EventKit gives it no
+        /// recurrence rule and an identifier of its own (iOS 27.0, 29 Dec 2026).
+        var detached = false
+        /// The same for every occurrence of one series, detached ones included; see `seriesKey`.
+        var seriesID = ""
+
+        /// A Hub block is made as a single event. Once it repeats, or is an occurrence of one that
+        /// does, the person has made it theirs.
+        var madeRepeating: Bool { repeats || detached }
     }
 
     /// One preview row about a record Hub does not rewrite.
@@ -36,6 +45,20 @@ extension HealthCalendarPlanner {
     static let seriesRemovalSpan = RemovalSpan.thisAndFuture
 
     static let checkpointBlockPrefix = "Health checkpoint · "
+
+    /// EventKit gives a changed occurrence its series' external identifier with "/RID=…" added, and an
+    /// identifier of its own; a "this and future" edit gets a new external identifier, so a split series
+    /// stays two (iOS 27.0 local calendar, 29 Dec 2026).
+    static func seriesKey(external: String?, item: String, detached: Bool) -> String {
+        guard let external, !external.isEmpty else { return item }
+        guard detached, let suffix = external.range(of: "/RID=", options: .backwards) else { return external }
+        return String(external[..<suffix.lowerBound])
+    }
+
+    /// The row for a block the person made repeat: Hub neither rewrites nor removes any part of it.
+    static func madeRepeatingDetail(_ record: Record) -> String {
+        (record.day.map { "Dated \($0)." } ?? "It has no date.") + " You made this block repeat; Hub leaves it alone."
+    }
 
     // MARK: cycles and links
 
@@ -155,13 +178,19 @@ extension HealthCalendarPlanner {
         return Stranded(action: "Check", reason: "Its checkpoint's date has passed and this block is still ahead. Delete it in Calendar if it is not wanted.")
     }
 
-    /// Future, single blocks in the chosen calendar that carry Hub's checkpoint link.
+    /// Future blocks in the chosen calendar that carry Hub's checkpoint link. Only a single one is ever
+    /// removed; a repeating one, or a changed occurrence, is only shown.
     static func blockFindings(_ records: [Record], calendarID: String, linked: Set<String>, now: Date,
                               in workspace: HealthWorkspace) -> [Finding] {
         let saved = linked.subtracting([""])
         return records.compactMap { record in
-            guard record.listID == calendarID, !record.repeats, let start = record.start, start >= now,
+            guard record.listID == calendarID, let start = record.start, start >= now,
                   let link = checkpointLink(record.url), link.cycle == nil else { return nil }
+            if record.madeRepeating {
+                let gone = leftover(record.url, in: workspace)?.removed == true
+                    ? " Its checkpoint was removed from the sprint. Delete it in Calendar if it is not wanted." : ""
+                return Finding(recordID: record.id, action: "Check", detail: madeRepeatingDetail(record) + gone)
+            }
             let isLinked = !saved.isDisjoint(with: record.linkIDs)
             let stranded = stranded(record.url, eventID: record.linkIDs.first ?? "", eventDay: record.day ?? "",
                                     today: HealthEngine.dateString(now), in: workspace)
@@ -177,15 +206,27 @@ extension HealthCalendarPlanner {
 
     /// `blockFindings`, each kept with the very item it was judged from. Occurrences of one event share an
     /// identifier, so finding it again by id could delete a different one from the one listed (29 Dec 2026).
+    /// A repeating block is listed once, by its next occurrence, and not at all when `rowed` names its
+    /// checkpoint, which then has a row already.
     static func judgedBlocks<Item>(_ items: [Item], record: (Item) -> Record, calendarID: String, linked: Set<String>,
-                                   now: Date, in workspace: HealthWorkspace) -> [(item: Item, finding: Finding)] {
-        items.flatMap { item in
-            blockFindings([record(item)], calendarID: calendarID, linked: linked, now: now, in: workspace).map { (item, $0) }
+                                   now: Date, in workspace: HealthWorkspace, rowed: Set<String> = []) -> [(item: Item, finding: Finding)] {
+        var listed: Set<String> = []
+        return items.flatMap { item -> [(item: Item, finding: Finding)] in
+            let value = record(item)
+            return blockFindings([value], calendarID: calendarID, linked: linked, now: now, in: workspace).compactMap { finding in
+                if finding.action == "Check", value.madeRepeating,
+                   rowed.contains(checkpointLink(value.url)?.id ?? "") || !listed.insert(value.seriesID.isEmpty ? value.id : value.seriesID).inserted {
+                    return nil
+                }
+                return (item, finding)
+            }
         }
     }
 
     enum BlockMatch: Equatable {
         case conflict(String)
+        /// The person made it their own: listed as "Check", never rewritten and never removed.
+        case theirs(String)
         /// Rewrite `existing`, or create one when it is nil.
         case write(existing: String?, keepsPast: Bool)
     }
@@ -194,10 +235,16 @@ extension HealthCalendarPlanner {
     /// the future ones carrying its link.
     static func blockMatch(savedID: String?, linked: [Record], marked: [Record], calendarID: String,
                            url: URL, now: Date) -> BlockMatch {
+        // Before every other question: nothing of a block made repeating is written, and no second block
+        // is made beside it. The row names its next occurrence.
+        let repeating = (linked + marked).filter(\.madeRepeating).sorted { ($0.start ?? now) < ($1.start ?? now) }
+        if let shown = repeating.first(where: { ($0.start ?? now) >= now }) ?? repeating.last {
+            return .theirs(madeRepeatingDetail(shown))
+        }
         if linked.count > 1 { return .conflict("The stored identifier matches several calendar events.") }
         // Hub's own block already in the past stays as history, and the new date gets a new one, as a
         // finished reminder does. Without this a moved sprint left its passed checkpoints in conflict.
-        let passed = linked.first.map { ($0.start ?? now) < now && $0.url == url && !$0.repeats } ?? false
+        let passed = linked.first.map { ($0.start ?? now) < now && $0.url == url } ?? false
         let byID = passed ? nil : linked.first
         // Against the linked block even when it is past: a future one under the same checkpoint that this
         // plan did not link may be another device's, and must not be taken over.
@@ -210,8 +257,8 @@ extension HealthCalendarPlanner {
         if let savedID, !savedID.isEmpty, match == nil, !passed {
             return .conflict("Legacy event identifier not found. Skipped to avoid a duplicate.")
         }
-        if let match, (match.start ?? now) < now || (match.url != nil && match.url != url) || match.repeats {
-            return .conflict("Linked event is past, recurring, or has another owner URL. It was retained.")
+        if let match, (match.start ?? now) < now || (match.url != nil && match.url != url) {
+            return .conflict("Linked event is past or has another owner URL. It was retained.")
         }
         return .write(existing: match?.id, keepsPast: passed)
     }

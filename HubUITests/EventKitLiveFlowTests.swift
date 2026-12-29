@@ -164,7 +164,10 @@ import XCTest
 
         try openConnections()
         let rows = try preview("Calendar")
-        XCTAssertEqual(rows.filter { $0.id == "event-m3" }.map(\.action), ["Conflict"], "the edited block is only pointed out")
+        XCTAssertEqual(rows.filter { $0.id == "event-m3" }.map(\.action), ["Check"], "the edited block is only pointed out")
+        XCTAssertEqual(rows.filter { $0.title.contains("Day 50 review") }.count, 1, "one row for the whole block")
+        XCTAssertTrue(rows.first { $0.id == "event-m3" }?.detail.contains("You made this block repeat; Hub leaves it alone.") == true)
+        let occurrences = await read().events.count
         try applyPreview("Calendar")
         var now = await dump("after Apply with the edited block").events.filter { $0.title == title }
         XCTAssertEqual(now.map(\.fingerprint), edited.map(\.fingerprint), "no occurrence changed")
@@ -173,9 +176,12 @@ import XCTest
         try openConnections()
         let removal = try preview("Calendar")
         XCTAssertEqual(removal.filter { $0.action.hasPrefix("Remove") }.map(\.summary), [], "nothing of the person's edit is deleted")
+        XCTAssertEqual(removal.filter { $0.title.contains("Day 50 review") }.map(\.action), ["Check"], "still pointed out")
         if removal.contains(where: { Self.writingActions.contains($0.action) }) { try applyPreview("Calendar") }
         now = await dump("after removing the checkpoint of the edited block").events.filter { $0.title == title }
         XCTAssertEqual(now.map(\.fingerprint), edited.map(\.fingerprint), "every occurrence is still there")
+        let left = await read().events.count
+        XCTAssertEqual(left, occurrences, "no occurrence anywhere was removed")
     }
 
     /// 6b: a routine whose next occurrence the person moved, then a restart: the old series must end

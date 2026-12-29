@@ -117,8 +117,9 @@ final class HealthRecordRulesTests: XCTestCase {
 
     private func instant(_ day: String) -> Date { HealthEngine.date(day)!.addingTimeInterval(9 * 3600) }
     private func block(_ url: URL?, day: String = "2030-04-01", calendar: String = "cal", repeats: Bool = false,
-                       title: String = "Health checkpoint · Week 4") -> Rules.Record {
-        .init(id: "e", linkIDs: ["event"], title: title, url: url, day: day, start: instant(day), listID: calendar, repeats: repeats)
+                       title: String = "Health checkpoint · Week 4", detached: Bool = false) -> Rules.Record {
+        .init(id: "e", linkIDs: ["event"], title: title, url: url, day: day, start: instant(day), listID: calendar,
+              repeats: repeats, detached: detached, seriesID: "series")
     }
     private func blocks(_ record: Rules.Record, linked: Set<String> = []) -> [Rules.Finding] {
         Rules.blockFindings([record], calendarID: "cal", linked: linked, now: instant("2030-03-02"), in: workspace())
@@ -137,8 +138,37 @@ final class HealthRecordRulesTests: XCTestCase {
         XCTAssertEqual(blocks(block(link("gone", nil), day: "2030-02-01")), [])
     }
 
-    func testRepeatingBlockIsLeft() {
-        XCTAssertEqual(blocks(block(link("gone", nil), repeats: true)), [])
+    /// Measured 29 Dec 2026 on iOS 27.0: a moved occurrence has no recurrence rule, and Apply deleted it.
+    func testABlockThePersonMadeRepeatIsOnlyShown() {
+        for record in [block(link("gone", nil), repeats: true), block(link("gone", nil), detached: true),
+                       block(link("kept", nil), detached: true), block(link("kept", nil), repeats: true)] {
+            let findings = blocks(record, linked: ["event"])
+            XCTAssertEqual(findings.map(\.action), ["Check"])
+            XCTAssertTrue(findings.first?.detail.hasPrefix("Dated 2030-04-01. You made this block repeat; Hub leaves it alone.") == true,
+                          findings.first?.detail ?? "")
+        }
+    }
+
+    func testARepeatingBlockOrAChangedOccurrenceIsNeverRewritten() {
+        let url = link("kept", nil), now = instant("2030-03-02")
+        func match(linked: [Rules.Record], marked: [Rules.Record]) -> Rules.BlockMatch {
+            Rules.blockMatch(savedID: "event", linked: linked, marked: marked, calendarID: "cal", url: url, now: now)
+        }
+        let theirs = Rules.BlockMatch.theirs("Dated 2030-04-01. You made this block repeat; Hub leaves it alone.")
+        XCTAssertEqual(match(linked: [block(url, repeats: true)], marked: []), theirs)
+        XCTAssertEqual(match(linked: [], marked: [block(url, detached: true)]), theirs)
+        XCTAssertEqual(match(linked: [block(url, day: "2030-02-01", repeats: true)], marked: [block(url, detached: true)]), theirs,
+                       "the date is the next one ahead")
+    }
+
+    func testOneRepeatingBlockIsListedOnce() {
+        let items = [block(link("gone", nil), day: "2030-04-01", repeats: true), block(link("gone", nil), day: "2030-04-08", detached: true)]
+        func judged(rowed: Set<String>) -> [Rules.Finding] {
+            Rules.judgedBlocks(items, record: { $0 }, calendarID: "cal", linked: [], now: instant("2030-03-02"),
+                               in: workspace(), rowed: rowed).map(\.finding)
+        }
+        XCTAssertEqual(judged(rowed: []).map(\.action), ["Check"])
+        XCTAssertEqual(judged(rowed: ["gone"]), [], "the checkpoint already has its row")
     }
 
     func testBlockInAnotherCalendarOrWithAnotherLinkIsLeft() {
@@ -176,20 +206,18 @@ final class HealthRecordRulesTests: XCTestCase {
         }
         XCTAssertEqual(match(linked: [], marked: [record("a", url: url), record("b", url: url)]),
                        .conflict("Several owned events match this milestone."))
-        let retained = Rules.BlockMatch.conflict("Linked event is past, recurring, or has another owner URL. It was retained.")
+        let retained = Rules.BlockMatch.conflict("Linked event is past or has another owner URL. It was retained.")
         let someones = record("mine", url: URL(string: "https://example.com/dentist"))
         XCTAssertEqual(match(linked: [someones], marked: []), retained, "a person's own linked event is never rewritten")
-        XCTAssertEqual(match(linked: [record("r", url: url, repeats: true)], marked: []), retained)
         XCTAssertEqual(match(linked: [record("p", "2030-02-01", url: nil)], marked: []), retained)
     }
 
     func testADeletionStaysWithTheOccurrenceItWasJudgedFrom() {
-        func occurrence(_ day: String, url: URL?, repeats: Bool) -> Rules.Record {
-            .init(id: "same", url: url, day: day, start: instant(day), listID: "cal", repeats: repeats)
+        func occurrence(_ day: String, url: URL?) -> Rules.Record {
+            .init(id: "same", url: url, day: day, start: instant(day), listID: "cal")
         }
-        // A block someone made repeat, with one later occurrence edited on its own: one identifier.
-        let items = [occurrence("2030-03-20", url: link("gone", nil), repeats: true),
-                     occurrence("2030-03-27", url: link("gone", nil), repeats: false)]
+        // Two events under one identifier, only one of them Hub's.
+        let items = [occurrence("2030-03-20", url: nil), occurrence("2030-03-27", url: link("gone", nil))]
         let judged = Rules.judgedBlocks(items, record: { $0 }, calendarID: "cal", linked: [],
                                         now: instant("2030-03-02"), in: workspace())
         XCTAssertEqual(judged.map(\.item.day), ["2030-03-27"])
@@ -210,6 +238,17 @@ final class HealthRecordRulesTests: XCTestCase {
         sprint.milestones[0].calendarEventID = "event"
         XCTAssertNil(Rules.clearingBlockLinks(sprint, removed: ["event"]).milestones[0].calendarEventID)
         XCTAssertEqual(Rules.clearingBlockLinks(sprint, removed: ["other"]), sprint)
+    }
+
+    /// The shapes measured on iOS 27.0, 29 Dec 2026.
+    func testAChangedOccurrenceBelongsToItsSeries() {
+        XCTAssertEqual(Rules.seriesKey(external: "ABC/RID=820459800", item: "other", detached: true), "ABC")
+        XCTAssertEqual(Rules.seriesKey(external: "ABC", item: "item", detached: false), "ABC")
+        XCTAssertEqual(Rules.seriesKey(external: "ABC", item: "item", detached: true), "ABC")
+        XCTAssertEqual(Rules.seriesKey(external: "ABC/RID=1", item: "item", detached: false), "ABC/RID=1", "only a changed occurrence")
+        XCTAssertEqual(Rules.seriesKey(external: "DEF", item: "item", detached: false), "DEF", "a split series keeps its own")
+        XCTAssertEqual(Rules.seriesKey(external: nil, item: "item", detached: true), "item")
+        XCTAssertEqual(Rules.seriesKey(external: "", item: "item", detached: false), "item")
     }
 
     // MARK: routine series

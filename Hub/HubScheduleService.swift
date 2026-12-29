@@ -430,7 +430,12 @@ final class HubScheduleService {
     private func record(_ event: EKEvent) -> HealthCalendarPlanner.Record {
         .init(id: event.calendarItemIdentifier, linkIDs: [event.eventIdentifier ?? ""], title: event.title ?? "", url: event.url,
               day: HealthCalendarPlanner.day(of: event.startDate, zone: event.timeZone), start: event.startDate,
-              listID: event.calendar?.calendarIdentifier ?? "", repeats: event.hasRecurrenceRules)
+              listID: event.calendar?.calendarIdentifier ?? "", repeats: event.hasRecurrenceRules,
+              detached: event.isDetached, seriesID: seriesKey(event))
+    }
+    private func seriesKey(_ event: EKEvent) -> String {
+        HealthCalendarPlanner.seriesKey(external: event.calendarItemExternalIdentifier, item: event.calendarItemIdentifier,
+                                        detached: event.isDetached)
     }
     private func span(_ span: HealthCalendarPlanner.RemovalSpan) -> EKSpan {
         span == .thisOccurrence ? .thisEvent : .futureEvents
@@ -472,6 +477,7 @@ final class HubScheduleService {
         let additions = routinePlan.additions
         let removals = routinePlan.removals.compactMap { firstOccurrence[$0] }
         var milestoneOperations: [(HealthMilestone, EKEvent?, Date)] = []
+        var repeatingCheckpoints: Set<String> = []
         for milestone in workspace.milestones {
             if milestone.completed { rows.append(row("event-\(milestone.id)", milestone.title, "Skip", "Completed checkpoint.")); continue }
             if milestone.requiresClinicalConfirmation && !clinicalItemsConfirmed {
@@ -493,6 +499,9 @@ final class HubScheduleService {
             switch decision {
             case .conflict(let why):
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", why)); continue
+            case .theirs(let why):
+                repeatingCheckpoints.insert(milestone.id)
+                rows.append(row("event-\(milestone.id)", milestone.title, "Check", why)); continue
             case .write(let existing, let keepsPast):
                 // A kept past block can share its identifier with the future one that was judged.
                 match = (keepsPast ? marked : linkedItems + marked).first { $0.calendarItemIdentifier == existing }
@@ -505,7 +514,7 @@ final class HubScheduleService {
         let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
         var leftovers: [EKEvent] = []
         let judged = HealthCalendarPlanner.judgedBlocks(existing, record: { record($0) }, calendarID: calendar.calendarIdentifier,
-                                                        linked: linkedEvents, now: now, in: workspace)
+                                                        linked: linkedEvents, now: now, in: workspace, rowed: repeatingCheckpoints)
         for (event, finding) in judged {
             let id = finding.recordID
             guard !rows.contains(where: { $0.id == "event-remove-\(id)" || $0.id == "event-check-\(id)" }) else { continue }
