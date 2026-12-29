@@ -23,10 +23,16 @@ public enum HealthEngine {
     }
     public static func scheduledDate(for milestone: HealthMilestone, in workspace: HealthWorkspace) -> String? {
         if let fixed = milestone.fixedDate, !fixed.isEmpty { return date(fixed) == nil ? nil : fixed }
+        if let moved = milestone.movedDate, !moved.isEmpty { return date(moved) == nil ? nil : moved }
         guard let offset = milestone.dayOffset, offset >= 0, let start = date(workspace.startDate),
               let day = calendar.date(byAdding: .day, value: offset, to: start) else { return nil }
         return dateString(day)
     }
+    /// Open checkpoints that keep a day of their own when the sprint start moves.
+    public static func movedByHand(_ workspace: HealthWorkspace) -> [HealthMilestone] {
+        workspace.milestones.filter { !$0.completed && !($0.movedDate ?? "").isEmpty && ($0.fixedDate ?? "").isEmpty }
+    }
+
     /// What a checkpoint links to in Apple's apps.
     public enum MilestoneLink: Sendable { case reminder, event }
 
@@ -52,6 +58,7 @@ public enum HealthEngine {
             milestone.fixedDate = day
         }
         if let time { milestone.time = time }
+        milestone.movedDate = nil
         result.milestones[index] = milestone
         return (result, milestone.title)
     }
@@ -135,7 +142,7 @@ public enum HealthEngine {
             try require(habit.durationMinutes.map { HealthHabit.durationRange.contains($0) } ?? true, "Routine length must be from 5 to 600 minutes.")
         }
         for milestone in workspace.milestones {
-            try require(validDate(milestone.fixedDate ?? "") && validTime(milestone.time), "Milestone date or time is invalid.")
+            try require(validDate(milestone.fixedDate ?? "") && validDate(milestone.movedDate ?? "") && validTime(milestone.time), "Milestone date or time is invalid.")
             try require(milestone.dayOffset.map { (0...36599).contains($0) } ?? true, "Milestone day offset must be nonnegative and within 100 years.")
         }
         for log in workspace.logs {
