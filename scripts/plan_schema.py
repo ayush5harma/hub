@@ -412,7 +412,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         word("kind", ("salary", "emi", "construction", "tax", "insurance", "investment", "bill", "transfer",
                       "milestone", "deadline", "review", "prepayment", "other"), "\"other\" when absent"),
         word("direction", ("inflow", "outflow", "neutral"),
-             "\"neutral\" when absent, which moves no money"),
+             "\"neutral\" when absent, which moves no money; a prepayment with none is \"outflow\""),
         money("amount", "rupees, never negative: `direction` says which way", 50000, high=1e12),
         word("status", ("planned", "toConfirm", "done", "skipped"), "\"toConfirm\" when absent"),
         text("source"), text("note"), flag("remind", "whether to add a reminder", False),

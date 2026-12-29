@@ -11,7 +11,7 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
     public var reserveFloor: Double?
     public var reserveNote: String?
     public var assumptions: [RoadmapAssumption]
-    public var events: [RoadmapEvent]
+    public var events: [RoadmapEvent] { didSet { forgetReturnedDeletions() } }
     /// Ids of lines deleted on a phone, so their reminders can be completed (`retiredReminder`). Kept
     /// because the Reminders app would otherwise keep a deleted line's alert going, and "no such line here"
     /// cannot tell it from a line only another device on the same list has.
@@ -23,6 +23,15 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
         self.asOf = asOf; self.title = title; self.openingBalance = openingBalance
         self.reserveFloor = reserveFloor; self.reserveNote = reserveNote
         self.assumptions = assumptions; self.events = events; self.deletedEventIDs = deletedEventIDs
+        forgetReturnedDeletions()
+    }
+
+    /// A line that is here again, put back by a plan update or an import, is no longer a deleted one.
+    private mutating func forgetReturnedDeletions() {
+        guard let deleted = deletedEventIDs else { return }
+        let here = Set(events.map(\.id))
+        let gone = deleted.filter { !here.contains($0) }
+        if gone.count != deleted.count { deletedEventIDs = gone.isEmpty ? nil : gone }
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -39,6 +48,7 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
         assumptions = try c.decodeIfPresent([RoadmapAssumption].self, forKey: .assumptions) ?? []
         events = try c.decodeIfPresent([RoadmapEvent].self, forKey: .events) ?? []
         deletedEventIDs = try c.decodeIfPresent([String].self, forKey: .deletedEventIDs)
+        forgetReturnedDeletions()
     }
 }
 
@@ -195,7 +205,9 @@ public struct RoadmapEvent: Codable, Equatable, Identifiable, Sendable {
         time = try c.decodeIfPresent(String.self, forKey: .time)
         title = try c.decode(String.self, forKey: .title)
         kind = try c.decodeIfPresent(RoadmapKind.self, forKey: .kind) ?? .other
-        direction = try c.decodeIfPresent(RoadmapDirection.self, forKey: .direction) ?? .neutral
+        // A prepayment is money going out; one written with no direction must go on counting on the loan.
+        direction = try c.decodeIfPresent(RoadmapDirection.self, forKey: .direction)
+            ?? (kind == .prepayment ? .outflow : .neutral)
         amount = try c.decodeIfPresent(Double.self, forKey: .amount)
         status = try c.decodeIfPresent(RoadmapStatus.self, forKey: .status) ?? .toConfirm
         source = try c.decodeIfPresent(String.self, forKey: .source)

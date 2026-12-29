@@ -37,7 +37,9 @@ final class FinanceEditFlowTests: XCTestCase {
     /// has to start above the keys.
     @MainActor private func scrollForm(_ app: XCUIApplication, to target: XCUIElement) {
         let window = app.windows.firstMatch.frame
-        let keys = app.keyboards.firstMatch.frame.minY
+        // The keyboard's frame starts below the iPad's shortcut bar (461 against about 406), which takes
+        // drags and taps as the keys do.
+        let keys = app.keyboards.firstMatch.frame.minY - 60
         let bars = app.navigationBars
         let top = bars.count > 0 ? bars.element(boundBy: bars.count - 1).frame.maxY : 0
         let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
@@ -120,6 +122,7 @@ final class FinanceEditFlowTests: XCTestCase {
                        "The months field is not focused", file: file, line: line)
         sleep(1)
         shot("roadmap-repeat-focus")
+        XCTAssertTrue(keyboardIsUp(app), "The months field has no keys", file: file, line: line)
         XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY,
                                  "The months field is under the keys", file: file, line: line)
         field.typeText(text)

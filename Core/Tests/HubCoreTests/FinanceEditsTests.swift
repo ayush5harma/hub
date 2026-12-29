@@ -73,16 +73,64 @@ struct RoadmapEditsTests {
         #expect(roadmap.savingThisAndLater(edited).events.map(\.date) == ["2026-12-31", "2027-01-31", "2027-02-28"])
     }
 
-    @Test("this and later changes only what changed, so later amounts that differ are kept")
-    func keepsWhatDidNotChange() {
-        let roadmap = FinanceRoadmap(events: [line("a", "2027-01-05"), line("b", "2027-02-05", amount: 99)])
+    @Test("a later line with another amount is not part of the run")
+    func anotherAmountIsAnotherRun() {
+        let roadmap = FinanceRoadmap(events: [line("a", "2027-01-05"), line("b", "2027-02-05", amount: 99), line("c", "2027-03-05")])
         var edited = roadmap.events[0]
         edited.title = "Sample new title"
         let next = roadmap.savingThisAndLater(edited)
-        #expect(next.events[1].amount == 99)
-        #expect(next.events[1].title == "Sample new title")
-        #expect(next.events[1].date == "2027-02-05")
+        #expect(next.events.map(\.title) == ["Sample new title", "Sample rent", "Sample new title"])
+        #expect(next.events[1] == roadmap.events[1])
         #expect(roadmap.savingThisAndLater(line("gone", "2027-01-05")) == roadmap)
+    }
+
+    /// Every prepayment Hub adds has one title and the EMI's day, so only the amount tells two runs apart.
+    @Test("changing one monthly run leaves another with the same title and day alone")
+    func twoRunsStayApart() {
+        let roadmap = FinanceRoadmap(events: [
+            line("small-1", "2027-01-05", amount: 500), line("large-1", "2027-01-05", amount: 900),
+            line("small-2", "2027-02-05", amount: 500), line("large-2", "2027-02-05", amount: 900),
+        ])
+        var edited = roadmap.events[0]
+        edited.amount = 600
+        #expect(roadmap.savingThisAndLater(edited).events.map(\.amount) == [600, 900, 600, 900])
+    }
+
+    @Test("two lines alike in a month leave no telling which run is meant, so only this one is offered")
+    func alikeRunsOfferNothing() {
+        let sameMonthLater = FinanceRoadmap(events: [line("a", "2027-01-05"), line("b", "2027-02-05"), line("c", "2027-02-05")])
+        #expect(sameMonthLater.laterInSeries(of: sameMonthLater.events[0]).isEmpty)
+        let sameMonthAsThis = FinanceRoadmap(events: [line("a", "2027-01-05"), line("twin", "2027-01-05"), line("b", "2027-02-05")])
+        #expect(sameMonthAsThis.laterInSeries(of: sameMonthAsThis.events[0]).isEmpty)
+    }
+
+    @Test("a deleted line that is put back is no longer recorded as deleted")
+    func returnedLineIsNotDeleted() throws {
+        let gone = FinanceRoadmap(events: [line("a", "2027-01-05", remind: true)]).removingEvent(id: "a").removingEvent(id: "x")
+        #expect(gone.deletedEventIDs == ["a"])
+        var appended = gone
+        appended.events.append(line("a", "2027-01-05", remind: true))
+        #expect(appended.deletedEventIDs == nil)
+        #expect(appended.retiredReminder(eventID: "a") == nil)
+        let read = try JSONDecoder().decode(FinanceRoadmap.self, from: JSONEncoder().encode(
+            FinanceRoadmap(events: [line("b", "2027-01-05")], deletedEventIDs: ["a", "b"])))
+        #expect(read.deletedEventIDs == ["a"])
+    }
+
+    @Test("a plan update that adds a deleted line brings it back and clears the record")
+    func updateBringsALineBack() throws {
+        var plan = try PlanData.read(Data(contentsOf: templateProfile.appendingPathComponent("plan/PersonalPlan.json"))).plan
+        let id = try #require(plan.financeWorkspace?.roadmap?.events.first?.id)
+        let back = try #require(plan.financeWorkspace?.roadmap?.events.first)
+        let without = plan.financeWorkspace?.roadmap?.removingEvent(id: id)
+        plan.financeWorkspace?.roadmap = without
+        let value = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(back))
+        let group = PlanPatchGroup(id: "sample-return", summary: "Sample",
+                                   ops: [PlanPatchOp(op: "add", path: "/financeWorkspace/roadmap/events/-", value: value)])
+        let applied = PlanPatchEngine.apply(groups: [group], to: plan, today: "2027-01-15")
+        #expect(applied.decided.map(\.result) == [.applied])
+        #expect(applied.plan.financeWorkspace?.roadmap?.events.contains { $0.id == id } == true)
+        #expect(applied.plan.financeWorkspace?.roadmap?.deletedEventIDs == nil)
     }
 
     @Test("a deleted line leaves, and only it has its reminder completed")
@@ -129,6 +177,95 @@ struct RoadmapEditsTests {
     }
 }
 
+@Suite("Loan prepayments on the roadmap")
+struct PrepaymentDirectionTests {
+    private func sample() throws -> PlanData {
+        let file = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../Hub/Resources/DemoRichPlan.json").standardized
+        return try PlanData.read(Data(contentsOf: file)).plan
+    }
+
+    @Test("only money going out shortens the loan")
+    func onlyOutflows() throws {
+        let plan = try sample()
+        var finance = try #require(plan.financeWorkspace)
+        let before = LoanPlan(loan: plan.homeStatus?.loan, finance: finance, today: "2026-12-29")
+        for (index, direction) in [RoadmapDirection.neutral, .inflow].enumerated() {
+            finance.roadmap?.events.append(RoadmapEvent(id: "stray-\(index)", date: "2027-03-01", title: "Loan prepayment",
+                                                        kind: .prepayment, direction: direction, amount: 400_000))
+        }
+        let after = LoanPlan(loan: plan.homeStatus?.loan, finance: finance, today: "2026-12-29")
+        #expect(after.events == before.events)
+        #expect(after.onPlan?.closedOn == before.onPlan?.closedOn)
+    }
+
+    @Test("a prepayment saved with no direction still counts")
+    func olderLinesCount() throws {
+        let data = Data(#"{"id":"p","date":"2027-03-01","title":"Loan prepayment","kind":"prepayment","amount":100}"#.utf8)
+        #expect(try JSONDecoder().decode(RoadmapEvent.self, from: data).direction == .outflow)
+        let other = Data(#"{"id":"b","date":"2027-03-01","title":"Sample","kind":"bill"}"#.utf8)
+        #expect(try JSONDecoder().decode(RoadmapEvent.self, from: other).direction == .neutral)
+    }
+
+    @Test("the sample plan's payoff month counts every prepayment it did before")
+    func samplePlanUnchanged() throws {
+        let plan = try sample()
+        let loan = LoanPlan(loan: plan.homeStatus?.loan, finance: plan.financeWorkspace, today: "2026-12-29")
+        let every = RoadmapEngine.sorted(plan.financeWorkspace?.roadmap?.events ?? [])
+            .filter { $0.kind == .prepayment && $0.status != .skipped }
+        #expect(!every.isEmpty)
+        #expect(loan.events == every)
+        #expect(loan.onPlan?.closedOn != nil)
+    }
+}
+
+@Suite("What a delete changes besides the line")
+struct DeletionEffectTests {
+    private let today = "2026-12-29"
+
+    private func plan(_ events: [RoadmapEvent], tax: Bool = false) -> PlanData {
+        var finance = FinanceWorkspace()
+        finance.roadmap = FinanceRoadmap(events: events)
+        if tax {
+            finance.taxYear = TaxYearRecord(year: "2026-27", salary: TaxSalary(
+                taxableIncome: 2_400_000, taxForYear: 0, taxCutToDate: 0, asOfMonth: "2026-11",
+                source: TaxSource(kind: .manual, importedOn: "2026-12-01")))
+        }
+        var plan = PlanData.blank(today: today)
+        plan.financeWorkspace = finance
+        return plan
+    }
+
+    private func effects(_ plan: PlanData, _ id: String) -> [String] {
+        RoadmapDeletionEffects.sentences(deleting: id, plan: plan, cards: CardsWorkspace(), today: today)
+    }
+
+    @Test("deleting a line that stood for a bill says the bill comes back")
+    func billReturns() {
+        let done = RoadmapEvent(id: "adv-tax-dec", date: "2026-12-15", title: "Sample advance tax", kind: .tax,
+                                direction: .outflow, status: .done)
+        #expect(effects(plan([done], tax: true), "adv-tax-dec") == ["The to-do \u{201C}Advance tax\u{201D} will be listed again."])
+        let covering = RoadmapEvent(id: "own", date: "2027-03-01", title: "Sample plan", direction: .outflow,
+                                    covers: [RoadmapCover(kind: .tax, sourceID: "2026-27")])
+        #expect(effects(plan([covering], tax: true), "own") == ["The to-do \u{201C}Advance tax\u{201D} will be listed again."])
+    }
+
+    @Test("deleting a prepayment says how the debt-free month moves")
+    func payoffMoves() throws {
+        let file = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../../Hub/Resources/DemoRichPlan.json").standardized
+        let sample = try PlanData.read(Data(contentsOf: file)).plan
+        let said = effects(sample, "demo-prepay-1")
+        #expect(said.count == 1)
+        #expect(said.first?.hasPrefix("Your debt-free month moves from ") == true, "\(said)")
+    }
+
+    @Test("nothing is added when nothing else changes")
+    func plainLine() {
+        let line = RoadmapEvent(id: "own", date: "2027-03-01", title: "Sample dues", direction: .outflow, amount: 10)
+        #expect(effects(plan([line], tax: true), "own").isEmpty)
+        #expect(effects(plan([line]), "missing").isEmpty)
+    }
+}
+
 @Suite("Job lead edits")
 struct JobLeadEditsTests {
     private let today = "2027-01-15"
@@ -146,6 +283,36 @@ struct JobLeadEditsTests {
 
     private func row(_ link: String, company: String = "Sample Company") -> LedgerLead {
         LedgerLead(link: link, company: company, role: "Sheet role", pay: "Sheet pay", status: "new")
+    }
+
+    @Test("a job added again after deleting keeps the phone's status and note over the old row's")
+    func retypedIsNew() throws {
+        let link = "https://example.com/jobs/1"
+        let gone = finance([lead()]).removingJobLead(id: "lead-1", today: today)
+        var draft = JobLeadDraft()
+        draft.company = "Sample Company"
+        draft.role = "Sample role"
+        draft.link = link
+        let typed = gone.savingJobLead(draft, today: today)
+        let pasted = gone.addingJobLeads([lead("lead-9")], today: today)
+        for next in [typed, pasted] {
+            let record = try #require(next.jobSwitch)
+            #expect(record.removedLinks == nil)
+            var state = LedgerState()
+            state.known = [try #require(JobLink.key(link))]
+            state.noteLeadEdits(before: [], after: record.leads, removed: Set(gone.jobSwitch?.removedLinks ?? []))
+            var old = row(link)
+            old.status = "rejected"
+            old.note = "Sample old note"
+            let merged = LedgerMerge.apply(LedgerAnswer(leads: [old], inbox: []), to: record.leads, state: state, at: today)
+            #expect(merged.leads.map(\.status) == record.leads.map(\.status))
+            #expect(merged.leads.map(\.note) == [nil])
+            #expect(merged.leads.map(\.company) == ["Sample Company"])
+        }
+        // A job that was never deleted takes the sheet's marks as before.
+        var state = LedgerState()
+        state.noteLeadEdits(before: [], after: [lead()], removed: [])
+        #expect(state.changes.isEmpty)
     }
 
     @Test("a typed job needs a company, a role and a new web address")

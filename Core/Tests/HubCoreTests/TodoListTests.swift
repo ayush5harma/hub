@@ -299,9 +299,9 @@ struct TodoListCoverTests {
         }
     }
 
-    /// A closed tax line of the same month takes the bill with it when it names nothing; one that names it does not.
+    /// A closed advance-tax line of the same month takes the bill with it when it names nothing; one that names it does not.
     @Test func aClosedLineNamingTheTaxLeavesItOwed() {
-        var event = line("tax", "2026-12-15", [taxCover], status: .done, direction: .outflow)
+        var event = line("adv-tax-dec", "2026-12-15", [taxCover], status: .done, direction: .outflow)
         event.kind = .tax
         #expect(items(finance: taxed([event])).map(\.id) == ["tax:2026-27"])
         event.covers = nil
@@ -367,5 +367,24 @@ struct TodoListCoverTests {
         let list = items(home: owing, finance: money).filter { $0.kind != .loanRate }
         #expect(list.map(\.id) == ["loanInterest:oct", "roadmap:tax"])
         #expect(list.last?.merged == [TodoRef(kind: .tax, sourceID: "2026-27")])
+    }
+}
+
+@Suite("The to-do list: a line typed by hand and a derived bill")
+struct TodoListHandLineTests {
+    private func property(status: RoadmapStatus = .planned) -> RoadmapEvent {
+        RoadmapEvent(id: "own-1", date: "2026-12-20", title: "Sample property tax", kind: .tax, direction: .outflow,
+                     amount: 300, status: status)
+    }
+
+    /// The Kind picker offers Tax, so sharing a kind and a month says nothing about what a line pays.
+    @Test func aHandTypedTaxLineNeverStandsInForTheAdvanceTax() {
+        let bill = items(finance: taxed([])).filter { $0.kind == .tax }
+        #expect(bill.map(\.id) == ["tax:2026-27"])
+        for status in [RoadmapStatus.planned, .done, .skipped] {
+            let list = items(finance: taxed([property(status: status)]))
+            #expect(list.contains { $0.id == "tax:2026-27" }, "\(status)")
+            #expect(list.contains { $0.id == "roadmap:own-1" } == (status == .planned))
+        }
     }
 }

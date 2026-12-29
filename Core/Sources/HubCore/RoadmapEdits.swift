@@ -87,14 +87,19 @@ public enum RoadmapSeries {
 }
 
 extension FinanceRoadmap {
-    /// The later lines of the monthly run `event` belongs to: the same title and kind on the same day of a
-    /// later month, and still open. Lines marked done or skipped are never part of a change.
+    /// The later lines of the monthly run `event` belongs to: the same title, kind and amount on the same day
+    /// of a later month, and still open. Lines marked done or skipped are never part of a change. Empty when
+    /// any month holds two such lines: they are two runs that nothing stored can tell apart.
     public func laterInSeries(of event: RoadmapEvent) -> [RoadmapEvent] {
         let month = String(event.date.prefix(7))
-        return RoadmapEngine.sorted(events).filter {
+        // Every prepayment Hub adds has one title and the EMI's day, so the amount is what separates two runs.
+        let alike = RoadmapEngine.sorted(events).filter {
             $0.id != event.id && $0.status.isOpen && $0.title == event.title && $0.kind == event.kind
-                && String($0.date.prefix(7)) > month && RoadmapSeries.sameDayOfMonth($0.date, event.date)
+                && $0.amount == event.amount && String($0.date.prefix(7)) >= month
+                && RoadmapSeries.sameDayOfMonth($0.date, event.date)
         }
+        let months = [month] + alike.map { String($0.date.prefix(7)) }
+        return Set(months).count == months.count ? alike : []
     }
 
     /// Saves `edited` and carries what changed of its amount, title and date to the later lines of the run it
@@ -160,5 +165,40 @@ extension FinanceRoadmap {
         var next = self
         next.assumptions.removeAll { $0.id == id }
         return next
+    }
+}
+
+/// What else changes when a line is deleted, for the confirmation to say before it happens. Worked out from
+/// the plan with and without the line, so a `covers` link, a ticked bill and the loan are all seen.
+public enum RoadmapDeletionEffects {
+    public static func sentences(deleting id: String, plan: PlanData, cards: CardsWorkspace, today: String) -> [String] {
+        guard let finance = plan.financeWorkspace, let roadmap = finance.roadmap,
+              roadmap.events.contains(where: { $0.id == id }) else { return [] }
+        var left = finance
+        left.roadmap = roadmap.removingEvent(id: id)
+        var without = plan
+        without.financeWorkspace = left
+
+        // Ten years ahead, so a bill the line stood for counts though it is not due this week.
+        func listed(_ plan: PlanData) -> [OverdueItem] {
+            TodoList.items(plan: plan, cards: cards, today: today, days: 3_653)
+        }
+        let before = Set(listed(plan).map(\.id))
+        var said = listed(without)
+            .filter { $0.kind != .roadmap && !before.contains($0.id) }
+            .map { "The to-do \u{201C}\($0.title)\u{201D} will be listed again." }
+
+        func payoffMonth(_ finance: FinanceWorkspace) -> String? {
+            LoanPlan(loan: plan.homeStatus?.loan, finance: finance, today: today).onPlan?.closedOn
+                .map { String($0.prefix(7)) }
+        }
+        if let was = payoffMonth(finance) {
+            if let now = payoffMonth(left) {
+                if now != was { said.append("Your debt-free month moves from \(HeldMoneyText.month(was)) to \(HeldMoneyText.month(now)).") }
+            } else {
+                said.append("Without it the loan has no payoff month.")
+            }
+        }
+        return said
     }
 }

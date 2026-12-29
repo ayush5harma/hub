@@ -46,9 +46,12 @@ extension PlanStore {
 enum RoadmapDeletion {
     static let title = "Delete this item?"
 
-    static func message(_ event: RoadmapEvent) -> String {
-        "\(event.title), \(HubFormat.date(event.date)), comes off the roadmap."
-            + (event.remind ? " Its reminder is completed when you next apply alerts." : "")
+    static func message(_ event: RoadmapEvent, plan: PlanData, cards: CardsWorkspace) -> String {
+        let also = RoadmapDeletionEffects.sentences(deleting: event.id, plan: plan, cards: cards,
+                                                    today: HealthEngine.dateString(Date()))
+        return (["\(event.title), \(HubFormat.date(event.date)), comes off the roadmap."]
+            + (event.remind ? ["Its reminder is completed when you next apply alerts."] : []) + also)
+            .joined(separator: " ")
     }
 }
 
@@ -189,6 +192,7 @@ struct RoadmapEventEditor: View {
     private enum Scope: Hashable { case one, later }
 
     @Environment(PlanStore.self) private var store
+    @Environment(CardsStore.self) private var cards
     @Environment(\.dismiss) private var dismiss
     @State private var title: String
     @State private var date: String
@@ -234,12 +238,15 @@ struct RoadmapEventEditor: View {
                 Section {
                     HubTextField(title: "Title", text: $title, axis: .vertical, identifier: "roadmap.editor.title")
                     HubDateField("Date", iso: $date, identifier: "roadmap.editor.date", clearable: false)
-                    Picker("Money", selection: $direction) {
-                        Text("Out").tag(RoadmapDirection.outflow)
-                        Text("In").tag(RoadmapDirection.inflow)
-                        Text("None").tag(RoadmapDirection.neutral)
+                    // A prepayment is money out: left at None it shortened the loan without leaving the bank.
+                    if kind != .prepayment {
+                        Picker("Money", selection: $direction) {
+                            Text("Out").tag(RoadmapDirection.outflow)
+                            Text("In").tag(RoadmapDirection.inflow)
+                            Text("None").tag(RoadmapDirection.neutral)
+                        }
+                        .accessibilityIdentifier("roadmap.editor.direction")
                     }
-                    .accessibilityIdentifier("roadmap.editor.direction")
                     OptionalAmountField(title: "Amount", value: $amount, identifier: "roadmap.editor.amount")
                     Picker("Kind", selection: $kind) {
                         ForEach(RoadmapKind.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -258,7 +265,7 @@ struct RoadmapEventEditor: View {
                     } header: {
                         Text("Change")
                     } footer: {
-                        Text("\(HubFormat.count(later.count, "later item")) with this title and kind, on the same day of the month. "
+                        Text("\(HubFormat.count(later.count, "later item")) with this title, kind and amount, on the same day of the month. "
                              + "This and later ones changes their amount, title and day; the rest is this one only. "
                              + "Paid and skipped items stay as they are.")
                     }
@@ -269,12 +276,13 @@ struct RoadmapEventEditor: View {
                             .accessibilityIdentifier("roadmap.editor.repeats")
                             // The months row appears under the number pad (iPhone simulator, 2026-12-29): the
                             // switch seemed to do nothing and Save went grey. Focus brings the row above the keys.
+                            // On the iPad simulator the switch closes the keyboard, and focus asked for while it
+                            // was still closing (100 ms) left a caret with no keys that a tap did not bring back.
                             .onChange(of: repeats) { _, on in
                                 guard on else { return }
-                                // The row does not exist until the form has laid it out.
                                 Task {
-                                    try? await Task.sleep(for: .milliseconds(100))
-                                    monthsFocused = true
+                                    try? await Task.sleep(for: .milliseconds(700))
+                                    monthsFocused = repeats
                                 }
                             }
                         if repeats {
@@ -327,7 +335,8 @@ struct RoadmapEventEditor: View {
                         }
                         .accessibilityIdentifier("roadmap.editor.confirmDelete")
                     } message: {
-                        Text(RoadmapDeletion.message(event))
+                        // Only while asking: it works out the to-do list and the loan, too much for every keystroke.
+                        if deleting { Text(RoadmapDeletion.message(event, plan: store.data, cards: cards.workspace)) }
                     }
                 }
             }
@@ -365,7 +374,7 @@ struct RoadmapEventEditor: View {
         saved.date = date
         saved.time = time.isEmpty ? nil : time
         saved.kind = kind
-        saved.direction = direction
+        saved.direction = kind == .prepayment ? .outflow : direction
         saved.amount = amount
         // Untouched text is left exactly as a data update wrote it.
         if note != (event?.note ?? "") { saved.note = trimmed(note).isEmpty ? nil : trimmed(note) }

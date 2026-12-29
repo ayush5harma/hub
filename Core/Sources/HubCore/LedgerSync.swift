@@ -102,11 +102,15 @@ public struct LedgerState: Codable, Equatable, Sendable {
     public var suggestions: [LedgerInboxItem] { inbox.filter { decisions[$0.id] == nil } }
     public var handled: [LedgerHandled] { decisions.sorted { $0.key < $1.key }.map { LedgerHandled(id: $0.key, status: $0.value) } }
 
-    /// Marks what an edit on this phone changed.
-    public mutating func noteLeadEdits(before: [JobLead], after: [JobLead]) {
+    /// Marks what an edit on this phone changed. `removed` are the link keys deleted before the edit.
+    public mutating func noteLeadEdits(before: [JobLead], after: [JobLead], removed: Set<String> = []) {
         let old = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for lead in after {
-            guard let was = old[lead.id] else { continue }
+            guard let was = old[lead.id] else {
+                // Added again after a delete is a new job: the row the sheet kept must not bring its marks back.
+                if let key = JobLink.key(lead.link), removed.contains(key) { changes[lead.id] = LedgerLeadField.allCases.sorted() }
+                continue
+            }
             // A new address may already have a row with older marks; what is set here goes with the job.
             let moved = JobLink.key(was.link) != JobLink.key(lead.link)
             let changed = LedgerLeadField.allCases.filter {

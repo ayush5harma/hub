@@ -58,7 +58,7 @@ public struct LoanPlan: Sendable {
         self.finance = finance
         self.today = today
         let events = RoadmapEngine.sorted(finance.roadmap?.events ?? [])
-            .filter { $0.kind == .prepayment && $0.status != .skipped }
+            .filter { $0.kind == .prepayment && $0.direction == .outflow && $0.status != .skipped }
         self.events = events
         unknownAmountCount = events.filter { $0.amount == nil }.count
 
