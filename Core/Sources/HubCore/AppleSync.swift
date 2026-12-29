@@ -70,14 +70,34 @@ public struct LinkedState: Codable, Equatable, Sendable {
     public var was: String?
     /// A tick taken in from Reminders.
     public var tick: LinkedChange?
+    /// Why a date changed in Hub was not written by itself. It holds nothing up: a preview offers the change.
+    public var unsent: String?
+    /// What Hub's own last write replaced, until a read shows something newer.
+    public var last: LinkedWrite?
+    /// How many other items its list or calendar returned when it was last seen.
+    public var others: Int?
 
     public init(link: String? = nil, base: String? = nil, when: String? = nil, done: Bool? = nil, title: String? = nil,
                 change: LinkedChange? = nil, retitle: LinkedChange? = nil, check: String? = nil, removed: String? = nil,
                 held: String? = nil, at: String? = nil, place: String? = nil, was: String? = nil,
-                tick: LinkedChange? = nil) {
+                tick: LinkedChange? = nil, unsent: String? = nil, last: LinkedWrite? = nil, others: Int? = nil) {
         self.link = link; self.base = base; self.when = when; self.done = done; self.title = title
         self.change = change; self.retitle = retitle; self.check = check; self.removed = removed; self.held = held
         self.at = at; self.place = place; self.was = was; self.tick = tick
+        self.unsent = unsent; self.last = last; self.others = others
+    }
+}
+
+/// The values one reminder or event had before Hub wrote to it. A read that still shows one of them may simply
+/// not have caught up with the write, so it is not believed without proof that the item changed afterwards.
+public struct LinkedWrite: Codable, Equatable, Sendable {
+    /// The instant Hub wrote (ISO 8601).
+    public var at: String?
+    public var when: String?
+    public var done: Bool?
+    public var title: String?
+    public init(at: String? = nil, when: String? = nil, done: Bool? = nil, title: String? = nil) {
+        self.at = at; self.when = when; self.done = done; self.title = title
     }
 }
 
@@ -343,10 +363,10 @@ extension PlanData {
         }
     }
 
-    /// Puts back what the plan held before the changes on the notice. Nothing is written to Apple's apps:
-    /// the values are held, so they wait in the preview.
+    /// Puts back what the plan held before the changes on the notice. Dates and names are held, so they wait in
+    /// the preview. A tick is taken off the reminder too where this device has said yes (`LinkedSync.afterUndo`).
     public mutating func undoLinkedChanges() {
-        var restored: Set<LinkedItem> = []
+        var restored: [LinkedItem: Set<Int>] = [:]
         for notice in linkedNotices() {
             let item = notice.key.item, change = notice.change
             // Something chosen since it came in is the newer word, and stays.
@@ -356,7 +376,8 @@ extension PlanData {
             case .done: linkedDone(item) == true
             }
             guard stands else { continue }
-            restored.insert(item)
+            // The held value's parts are the date, the tick and the title.
+            restored[item, default: []].insert(notice.kind == .date ? 0 : notice.kind == .done ? 1 : 2)
             if notice.kind == .title { setLinkedTitle(change.from, item) }
             if notice.kind == .done { setLinkedDone(false, item, was: change.from) }
             guard notice.kind == .date else { continue }
@@ -376,7 +397,14 @@ extension PlanData {
             case .todo: editTask(item.id) { $0.dueDate = change.previousDate ?? "" }
             }
         }
-        let held = Dictionary(uniqueKeysWithValues: restored.map { ($0, linkedHoldValue($0)) })
+        let writes = hubConnections?.sync?.mode == .on
+        let held = Dictionary(uniqueKeysWithValues: restored.map { item, kinds in
+            var parts = LinkedSync.heldParts(linkedHoldValue(item))
+            for part in parts.indices where !kinds.contains(part) || (part == 1 && writes) {
+                parts[part] = LinkedSync.released
+            }
+            return (item, LinkedSync.heldValue(parts))
+        })
         editStates { key, state in
             guard let value = held[key.item] else { return }
             state.held = value

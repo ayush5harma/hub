@@ -39,7 +39,7 @@ struct HubConnectionsView: View {
                     get: { store.connections.sync?.isAutomatic ?? true },
                     set: { HubAppleSync.shared.setAutomatic($0, store: store); preview = nil }))
                     .accessibilityIdentifier("connections.autoSync")
-                Text("On: a date, time or tick changed on a linked item in Reminders or Calendar, and the name of a to-do or money line, is taken into Hub while Hub is open. After your one-time yes, changes made in Hub are written there too. Off: neither happens, and a difference is marked Check. Making, removing and replacing always wait for Apply.")
+                Text("On, after your one-time yes: a date, time or tick changed on a linked item, and the name of a to-do or money line, is copied both ways while Hub is open. Before it, and when off, neither side changes by itself and a difference is marked Check. Making, removing and replacing always wait for Apply.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
                 if LinkedSyncConsent.isAsking(store) { LinkedSyncConsent() }
             }

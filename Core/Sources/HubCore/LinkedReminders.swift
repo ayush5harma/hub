@@ -12,10 +12,11 @@ public struct LinkedReminderSnapshot: Equatable, Sendable {
     public var completed: Bool
     public var completedOn: String?
     public var notes: String?
+    public var repeats: Bool
     public init(identifier: String, title: String, dueDate: String? = nil, completed: Bool = false,
-                completedOn: String? = nil, notes: String? = nil) {
+                completedOn: String? = nil, notes: String? = nil, repeats: Bool = false) {
         self.identifier = identifier; self.title = title; self.dueDate = dueDate; self.completed = completed
-        self.completedOn = completedOn; self.notes = notes
+        self.completedOn = completedOn; self.notes = notes; self.repeats = repeats
     }
 }
 
@@ -75,6 +76,8 @@ public struct LinkedTask: Sendable {
 
 public enum LinkedTasks {
     public static let previewLines = 2
+    /// Said where a to-do was ticked in Hub and its repeating reminder was not.
+    public static let repeatingNote = "The reminder repeats, so Hub left it as it is"
 
     /// Live wins: a readable reminder's due date and completion replace the task's. A reminder
     /// without a due date keeps the task's own date (the owner cleared it, or never set one).
@@ -90,13 +93,15 @@ public enum LinkedTasks {
             return LinkedTask(task: task, source: .reminderMissing, note: "Linked reminder not found · showing Hub’s date")
         case .found(let reminder):
             var live = task
-            live.complete = reminder.completed
+            // One that repeats is ticked in Hub alone, so Hub's own tick is the one shown.
+            live.complete = reminder.repeats ? task.complete : reminder.completed
             var note: String?
             if let due = reminder.dueDate, !due.isEmpty {
                 live.dueDate = due
             } else {
                 note = "The reminder has no date · showing Hub’s date"
             }
+            if reminder.repeats && task.complete { note = repeatingNote }
             return LinkedTask(task: live, source: .reminder, reminder: reminder,
                               notesPreview: preview(reminder.notes), note: note)
         }

@@ -48,6 +48,8 @@ final class HubScheduleService {
     /// What the last sync read found, by app and link, so that it can write to the same items.
     @ObservationIgnored var syncRecords: [String: LinkedSync.Record] = [:]
     @ObservationIgnored let reader = AppleReader()
+    /// Items "Add it again" is making now.
+    @ObservationIgnored var addingAgain: Set<LinkedKey> = []
     /// Debug builds only: `-HubScheduleOnly <title>` confines every list and calendar Hub sees to the ones of
     /// that title, so a test on a device cannot reach any other (EventKitLiveFlowTests).
     static let onlyTitle: String? = {

@@ -41,17 +41,20 @@ public enum LinkedSync {
             public var writable = true
             /// A routine whose coming days are not all at one time, in words.
             public var mixed: String?
-            /// The day and time as the item itself has them; `moment` is the same instant in this device's zone.
-            public var written: LinkedMoment?
+            /// The instant of `moment`, where the item has a time zone of its own.
             public var at: String?
             public var place: String?
             /// A reminder or event the person made repeat: never written and never taken in.
             public var repeats = false
+            public var modified: Date?
+            /// Why a date changed in Hub may not be written here by itself.
+            public var foreign: String?
+            public var others: Int?
             public init(link: String, moment: LinkedMoment? = nil, done: Bool? = nil, title: String? = nil,
-                        writable: Bool = true, mixed: String? = nil, written: LinkedMoment? = nil, at: String? = nil,
-                        place: String? = nil, repeats: Bool = false) {
+                        writable: Bool = true, mixed: String? = nil, at: String? = nil, place: String? = nil,
+                        repeats: Bool = false) {
                 self.link = link; self.moment = moment; self.done = done; self.title = title
-                self.writable = writable; self.mixed = mixed; self.written = written; self.at = at
+                self.writable = writable; self.mixed = mixed; self.at = at
                 self.place = place; self.repeats = repeats
             }
         }
@@ -88,11 +91,13 @@ public enum LinkedSync {
         public var writes: [Write]
         /// What would be written once the person says yes.
         public var pending: [Write] = []
+        /// What would be taken in once the person says yes.
+        public var incoming: [Write] = []
     }
 
     /// Takes in what was changed outside and says what to write. `mode` is the plan's own unless given: off
-    /// takes nothing in and writes nothing, only remembering what agrees and saying what differs; asking takes
-    /// changes in and lists what it would write (`pending`).
+    /// takes nothing in and writes nothing, only remembering what agrees and saying what differs; asking moves
+    /// nothing either way, and lists what it would write (`pending`) and take in (`incoming`).
     public static func reconcile(_ plan: PlanData, observed: [Observation], today: String,
                                  mode: AppleSync.Mode? = nil) -> Result {
         var next = plan
@@ -100,13 +105,14 @@ public enum LinkedSync {
         var sync = before
         let mode = mode ?? sync.mode
         var items = sync.items ?? [:]
-        var writes: [Write] = []
+        var writes: [Write] = [], incoming: [Write] = []
         let stopped = Set((plan.healthWorkspace?.habits ?? []).filter { !$0.enabled || $0.appleCoverage != nil }.map(\.id))
         for raw in items.keys {
             guard let key = LinkedKey(raw: raw), plan.linkedTitle(key.item) != nil,
                   !(key.item.kind == .routine && stopped.contains(key.item.id)) else { items[raw] = nil; continue }
             // A doubt is worked out afresh each pass; one left from an item no longer seen blocked its preview.
             items[raw]?.check = nil
+            items[raw]?.unsent = nil
         }
         var order: [LinkedItem] = []
         var groups: [LinkedItem: [Observation]] = [:]
@@ -115,24 +121,29 @@ public enum LinkedSync {
             groups[observation.key.item, default: []].append(observation)
         }
         for item in order {
-            settle(item, groups[item] ?? [], plan: &next, items: &items, writes: &writes, today: today, mode: mode)
+            settle(item, groups[item] ?? [], plan: &next, items: &items, writes: &writes, incoming: &incoming,
+                   today: today, mode: mode)
         }
         sync.items = items.isEmpty ? nil : items
         if sync != before { store(sync, in: &next) }
-        return Result(plan: next, writes: mode == .on ? writes : [], pending: mode == .ask ? writes : [])
+        return Result(plan: next, writes: mode == .on ? writes : [], pending: mode == .ask ? writes : [], incoming: incoming)
     }
 
     /// Records what was just written as agreed by both sides.
-    public static func wrote(_ plan: PlanData, _ writes: [Write], today: String) -> PlanData {
+    public static func wrote(_ plan: PlanData, _ writes: [Write], today: String, at: Date = Date()) -> PlanData {
         guard !writes.isEmpty else { return plan }
         var next = plan
         var sync = plan.hubConnections?.sync ?? AppleSync()
         for write in writes {
             guard var state = sync.items?[write.key.raw] else { continue }
-            // Where it stands now is read on the next pass; written in this zone, its fields say it until then.
-            if let moment = write.moment { state.when = moment.text; state.at = nil }
-            if let done = write.done { state.done = done }
-            if let title = write.title { state.title = title }
+            // What it replaces is kept until a read shows otherwise: the next one may not have caught up.
+            var replaced = state.last ?? LinkedWrite()
+            replaced.at = at.formatted(.iso8601)
+            // Where it stands now is read on the next pass; until then its fields say it.
+            if let moment = write.moment { replaced.when = state.when; state.when = moment.text; state.at = nil }
+            if let done = write.done { replaced.done = state.done; state.done = done }
+            if let title = write.title { replaced.title = state.title; state.title = title }
+            state.last = replaced.when == nil && replaced.done == nil && replaced.title == nil ? nil : replaced
             release(&state, write)
             state.check = nil
             sync.items?[write.key.raw] = state
@@ -166,7 +177,7 @@ public enum LinkedSync {
     }
 
     /// The date, the tick and the title of a held value.
-    private static func heldParts(_ value: String) -> [String] {
+    static func heldParts(_ value: String) -> [String] {
         let split = value.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
         return split + Array(repeating: "", count: max(0, 3 - split.count))
     }
@@ -175,13 +186,18 @@ public enum LinkedSync {
     /// undone date out with the next rename (29 Dec 2026).
     private static func release(_ state: inout LinkedState, _ write: Write) {
         guard let held = state.held else { return }
-        // A character no date, tick or title carries, so the part matches nothing the plan says.
-        let released = "\u{1}"
         var parts = heldParts(held)
         if write.moment != nil { parts[0] = released }
         if write.done != nil { parts[1] = released }
         if write.title != nil { parts[2] = released }
-        state.held = parts.allSatisfy { $0 == released } ? nil : parts.joined(separator: "|")
+        state.held = heldValue(parts)
+    }
+
+    /// A character no date, tick or title carries, so a part so marked matches nothing the plan says.
+    static let released = "\u{1}"
+
+    static func heldValue(_ parts: [String]) -> String? {
+        parts.allSatisfy { $0 == released } ? nil : parts.joined(separator: "|")
     }
 
     private static func store(_ sync: AppleSync, in plan: inout PlanData) {
@@ -198,18 +214,20 @@ public enum LinkedSync {
         let sprintMoved: Bool
         var checks: [String] = []
         var write = Write(key: LinkedKey(.reminders, .todo, ""))
+        /// What the yes would take in from this side.
+        var take = Write(key: LinkedKey(.reminders, .todo, ""))
         var app: LinkedApp { observation.key.app }
     }
 
     private static func settle(_ item: LinkedItem, _ observed: [Observation], plan: inout PlanData,
-                               items: inout [String: LinkedState], writes: inout [Write], today: String,
-                               mode: AppleSync.Mode) {
+                               items: inout [String: LinkedState], writes: inout [Write],
+                               incoming: inout [Write], today: String, mode: AppleSync.Mode) {
         var sides: [Side] = []
         for observation in observed {
             let raw = observation.key.raw
             var state = items[raw] ?? LinkedState()
             var moved = state.base != nil && observation.base != nil && state.base != observation.base
-            guard let found = observation.found else {
+            guard var found = observation.found else {
                 // Never seen here is not deleted, and one left behind by a new sprint is the preview's.
                 guard state.link != nil else { continue }
                 if moved || (item.kind == .routine && state.link != observation.base) { items[raw] = nil; continue }
@@ -232,17 +250,18 @@ public enum LinkedSync {
             }
             state.link = found.link
             state.place = found.place ?? state.place
+            state.others = found.others ?? state.others
             state.removed = nil
             state.check = nil
             if found.repeats {
                 // Nothing agreed is kept, so that once it stops repeating a difference is asked about.
                 var kept = LinkedState(link: found.link, change: state.change, retitle: state.retitle,
-                                       place: state.place, tick: state.tick)
+                                       place: state.place, tick: state.tick, others: state.others)
                 kept.check = repeatNote(observation.key.app)
                 items[raw] = kept
                 continue
             }
-            if state.when == nil, observation.base != nil, let outside = found.written ?? found.moment,
+            if state.when == nil, observation.base != nil, let outside = found.moment,
                let earlier = earlierSprint(of: item, on: outside, in: plan) {
                 // A new sprint saved before anything was recorded: this is the day it has not been moved from
                 // yet, which the preview's batch does.
@@ -250,8 +269,13 @@ public enum LinkedSync {
                 state.base = earlier
                 moved = true
             }
+            let behind = withoutStale(&found, &state)
             var side = Side(observation: observation, found: found, state: state, sprintMoved: moved)
             side.write.key = observation.key
+            side.take.key = observation.key
+            if behind {
+                side.checks.append("\(observation.key.app.name) still shows what Hub replaced. Hub takes nothing from it until it shows something newer.")
+            }
             sides.append(side)
         }
         settleDone(item, &sides, plan: &plan, today: today, mode: mode)
@@ -261,7 +285,31 @@ public enum LinkedSync {
             side.state.check = side.checks.isEmpty ? nil : side.checks.joined(separator: " ")
             items[side.observation.key.raw] = side.state
             if side.write.moment != nil || side.write.done != nil || side.write.title != nil { writes.append(side.write) }
+            if side.take.moment != nil || side.take.done != nil || side.take.title != nil { incoming.append(side.take) }
         }
+    }
+
+    /// Takes out of a read what may only be Hub's own last write not yet showing: a value Hub replaced, on an item
+    /// not changed since. One read that has moved past it, or a later change to the item, ends the doubt.
+    private static func withoutStale(_ found: inout Observation.Found, _ state: inout LinkedState) -> Bool {
+        guard var last = state.last else { return false }
+        let written = last.at.flatMap { try? Date($0, strategy: .iso8601) }
+        // The instant is kept to the second.
+        let later = written.flatMap { written in found.modified.map { $0.timeIntervalSince(written) > 1 } } ?? false
+        var behind = false
+        if let old = last.when.flatMap(LinkedMoment.init(text:)), let seen = found.moment {
+            if !later, seen.matches(old), state.when.flatMap(LinkedMoment.init(text:))?.matches(seen) != true {
+                found.moment = nil; found.at = nil; behind = true
+            } else { last.when = nil }
+        }
+        if let old = last.done, let seen = found.done {
+            if !later, seen == old, state.done != seen { found.done = nil; behind = true } else { last.done = nil }
+        }
+        if let old = last.title, let seen = found.title {
+            if !later, seen == old, state.title != seen { found.title = nil; behind = true } else { last.title = nil }
+        }
+        state.last = last.when == nil && last.done == nil && last.title == nil ? nil : last
+        return behind
     }
 
     /// The base of an earlier sprint that put this checkpoint on the day Apple's app still shows.
@@ -280,6 +328,7 @@ public enum LinkedSync {
     }
 
     private static let off = "Keeping in step is off, so Hub does not change either by itself."
+    private static let waits = "It is taken in once you say yes on Today."
     static let unseenNote = "Cannot be checked right now. The list or calendar it was in is not available."
     static func repeatNote(_ app: LinkedApp) -> String {
         "It repeats in \(app.name), so Hub neither writes it nor takes anything from it."
@@ -297,7 +346,10 @@ public enum LinkedSync {
             let differs = outside ? "It is ticked in \(app) and open in Hub." : "It is open in \(app) and ticked in Hub."
             switch result {
             case .same, .record: sides[index].state.done = outside
-            case .adopt where mode != .off:
+            case .adopt where mode == .ask:
+                sides[index].take.done = outside
+                sides[index].checks.append("\(differs) \(waits)")
+            case .adopt where mode == .on:
                 // A tick that was already there before anything was recorded did not just arrive.
                 let arrived = outside && sides[index].state.done != nil
                 let before = plan.linkedStatus(item) ?? "open"
@@ -314,20 +366,17 @@ public enum LinkedSync {
         }
     }
 
-    /// Which way one side's date goes. A side is unchanged when its instant is the one agreed, whatever zone the
-    /// phone is in now, and the plan when it still says what was agreed.
+    /// Which way one side's date goes, comparing the plan's day and time with the item's in its own zone. A side
+    /// is unmoved when those are the ones agreed, or the instant is: one only re-zoned has not been moved.
     private static func verdict(of side: Side, against mine: LinkedMoment) -> SyncVerdict? {
         guard let outside = side.found.moment else { return nil }
-        let written = side.found.written ?? outside
         let synced = side.state.when.flatMap(LinkedMoment.init(text:))
         if outside.matches(mine) {
             return synced?.matches(mine) == true && (side.found.at == nil || side.found.at == side.state.at)
                 ? .same : .record
         }
-        guard let synced else { return written.matches(mine) ? .record : .check }
-        let stands: Bool
-        if let at = side.found.at, let then = side.state.at { stands = at == then }
-        else { stands = outside.matches(synced) || written.matches(synced) }
+        guard let synced else { return .check }
+        let stands = outside.matches(synced) || (side.found.at != nil && side.found.at == side.state.at)
         if mine.matches(synced) { return stands ? .same : .adopt }
         return stands ? .write : .check
     }
@@ -343,8 +392,8 @@ public enum LinkedSync {
         }
         guard var mine = plan.linkedMoment(item) else { return }
         // What is finished is not re-dated; agreement is still recorded.
-        let open = plan.linkedDone(item) != true
-        let acts = open && mode != .off
+        let open = plan.linkedDone(item) != true && !sides.contains { $0.take.done == true }
+        let acts = open && mode == .on
         let adopting = sides.indices.filter { verdict(of: sides[$0], against: mine) == .adopt }
         if acts, let first = adopting.first {
             let values = adopting.compactMap { index in
@@ -382,14 +431,15 @@ public enum LinkedSync {
                 if outside.matches(mine) {
                     sides[index].state.when = outside.text
                     sides[index].state.at = sides[index].found.at
-                } else if result == .record {
-                    // Never recorded, and it reads in its own zone as the plan does: written from another zone.
-                    sides[index].state.when = sides[index].found.written?.text
-                    sides[index].state.at = sides[index].found.at
                 }
-            case .write where acts && sides[index].found.writable && !sides[index].sprintMoved && !held
+            case .write where open && mode != .off && sides[index].found.writable && !sides[index].sprintMoved && !held
                     && item.kind != .routine:
-                sides[index].write.moment = mine
+                // Hub never changes an item's time zone by itself.
+                if let reason = sides[index].found.foreign { sides[index].state.unsent = reason }
+                else { sides[index].write.moment = mine }
+            case .adopt where open && mode == .ask:
+                sides[index].take.moment = outside
+                sides[index].checks.append("\(differs) \(waits)")
             case .adopt where open && mode == .off: sides[index].checks.append("\(differs) \(off)")
             case .check where open:
                 sides[index].checks.append("\(differs) \(mode == .off ? off : "Make them match and Hub carries on.")")
@@ -410,11 +460,12 @@ public enum LinkedSync {
             let differs = "Hub calls it “\(mine)” and \(app) “\(outside)”."
             switch verdict(plan: mine, outside: outside, synced: sides[index].state.title, matches: ==) {
             case .same, .record: sides[index].state.title = outside
-            case .adopt where mode != .off:
-                guard theirs else {
-                    sides[index].checks.append("\(app) calls it “\(outside)”. Hub keeps its own wording.")
-                    continue
-                }
+            case .adopt where mode != .off && !theirs:
+                sides[index].checks.append("\(app) calls it “\(outside)”. Hub keeps its own wording.")
+            case .adopt where mode == .ask:
+                sides[index].take.title = outside
+                sides[index].checks.append("\(differs) \(waits)")
+            case .adopt where mode == .on:
                 plan.setLinkedTitle(outside, item)
                 sides[index].state.title = outside
                 let unread = sides[index].state.retitle.flatMap { $0.seen == true ? nil : $0 }

@@ -131,7 +131,7 @@ actor AppleReader {
             moment: moment(reminder.dueDateComponents), done: reminder.isCompleted,
             doneByHub: reminder.isCompleted && reminder.notes?.hasSuffix(HubScheduleService.completedByHub) == true,
             repeats: reminder.hasRecurrenceRules, zone: reminder.dueDateComponents?.timeZone?.identifier,
-            place: reminder.calendar?.calendarIdentifier ?? "")
+            place: reminder.calendar?.calendarIdentifier ?? "", modified: reminder.lastModifiedDate)
     }
 
     static func record(_ event: EKEvent, now: Date) -> LinkedSync.Record {
@@ -140,6 +140,6 @@ actor AppleReader {
             url: event.url?.absoluteString ?? "", title: event.title ?? "",
             moment: planMoment(event.startDate, allDay: event.isAllDay, zone: event.timeZone), repeats: event.hasRecurrenceRules,
             detached: event.isDetached, started: event.startDate < now, zone: event.isAllDay ? nil : event.timeZone?.identifier,
-            place: event.calendar?.calendarIdentifier ?? "")
+            place: event.calendar?.calendarIdentifier ?? "", modified: event.lastModifiedDate)
     }
 }

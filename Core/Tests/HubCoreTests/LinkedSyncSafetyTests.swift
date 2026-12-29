@@ -117,47 +117,6 @@ final class LinkedSyncSafetyTests: XCTestCase {
         }
     }
 
-    func testAMoveMadeAbroadComesInAsThePhonesOwnTime() {
-        let agreed = agreedInIndia()
-        inZone(london) {
-            // 14:00 in India is 08:30 in London on 28 March 2031, before the clocks go forward.
-            for (app, id, url) in [(LinkedApp.reminders, "R", weekLink), (.calendar, "V", blockLink)] {
-                let moved = record(id, url, "2031-03-28 14:00", zone: india.identifier)
-                let observed = app == .reminders ? observe(agreed, reminders: [moved], events: nil)
-                    : observe(agreed, reminders: nil, events: [moved])
-                let result = pass(agreed, observed)
-                XCTAssertEqual(result.plan.linkedMoment(week4)?.text, "2031-03-28 08:30", "\(app)")
-            }
-        }
-    }
-
-    func testAChangeMadeAbroadIsWrittenInThePhonesZone() {
-        var changed = agreedInIndia()
-        changed.healthWorkspace?.milestones[0].time = "09:00"
-        inZone(london) {
-            let observed = observe(changed, reminders: [record("R", weekLink, zone: india.identifier)],
-                                   events: [record("V", blockLink, zone: india.identifier)])
-            let result = pass(changed, observed)
-            XCTAssertEqual(result.writes.map(\.moment?.text), ["2031-03-28 09:00", "2031-03-28 09:00"])
-            var old = DateComponents(year: 2031, month: 3, day: 28, hour: 7, minute: 0, second: 0)
-            old.timeZone = india
-            let due = Rules.dueComponents(result.writes[0].moment!, replacing: old)
-            XCTAssertEqual(due?.hour, 9)
-            XCTAssertEqual(due?.timeZone?.identifier, london.identifier, "it rings at nine where the phone is")
-            var nine = Calendar(identifier: .gregorian)
-            nine.timeZone = london
-            let expected = nine.date(from: DateComponents(year: 2031, month: 3, day: 28, hour: 9))
-            XCTAssertEqual(due.flatMap(Rules.instant), expected)
-            XCTAssertEqual(Rules.eventStart(result.writes[1].moment!, allDay: false), expected)
-            // Read back as Hub wrote it, nothing further happens.
-            let written = Rules.wrote(result.plan, result.writes, today: today)
-            let after = pass(written, observe(written, reminders: [record("R", weekLink, "2031-03-28 09:00", zone: london.identifier)],
-                                              events: [record("V", blockLink, "2031-03-28 09:00", zone: london.identifier)]))
-            XCTAssertTrue(after.writes.isEmpty)
-            XCTAssertNil(state(after.plan, .reminders, week4)?.check)
-        }
-    }
-
     func testAnAllDayItemStaysADate() {
         inZone(london) {
             let due = Rules.dueComponents(LinkedMoment(day: "2031-04-02", time: "07:00"),
@@ -178,11 +137,12 @@ final class LinkedSyncSafetyTests: XCTestCase {
 
     private func looked(_ plan: PlanData, places: Set<String>, stillThere: Bool = false) -> PlanData {
         var observed = observe(plan, reminders: [], events: [])
-        var suspected: Set<LinkedKey> = []
+        var suspected: [LinkedKey: Date] = [:]
         var result = plan
-        for _ in 0..<2 {
-            let looked = Rules.confirmGone(observed, plan: result, places: places, stillThere: { _ in stillThere },
-                                           suspected: suspected)
+        for second in [0.0, 31] {
+            let looked = Rules.confirmGone(observed, plan: result, places: places, held: ["list": 5, "cal": 5, "family": 5],
+                                           stillThere: { _ in stillThere }, suspected: suspected,
+                                           now: Date(timeIntervalSinceReferenceDate: second))
             suspected = looked.suspected
             result = pass(result, looked.observed).plan
             observed = observe(result, reminders: [], events: [])
@@ -247,8 +207,8 @@ final class LinkedSyncSafetyTests: XCTestCase {
 
     func testOneFoundElsewhereIsRememberedWhereItNowIs() {
         var observed = observe(linked(), reminders: [], events: [])
-        observed = Rules.confirmGone(observed, plan: linked(), places: ["list", "cal", "family"], stillThere: { _ in true },
-                                     placeOf: { _ in "family" }, suspected: []).observed
+        observed = Rules.confirmGone(observed, plan: linked(), places: ["list", "cal", "family"], held: [:],
+                                     stillThere: { _ in true }, placeOf: { _ in "family" }, suspected: [:], now: Date()).observed
         let moved = pass(linked(), observed).plan
         XCTAssertEqual(state(moved, .calendar, walk)?.place, "family")
         let hidden = looked(moved, places: ["list", "cal"])

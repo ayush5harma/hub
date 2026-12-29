@@ -112,6 +112,31 @@ import XCTest
         try await eventually("the block moved with it") {
             self.day(self.events("Health checkpoint · Week 4 weigh-in").first?.startDate) == wanted
         }
+        // A later pass whose read had not caught up put the old date back: both sides are looked at again.
+        try await Task.sleep(for: .seconds(10))
+        let settled = try await reminder("Week 4 weigh-in")
+        XCTAssertEqual(day(settled.dueDateComponents), wanted)
+        XCTAssertEqual(day(events("Health checkpoint · Week 4 weigh-in").first?.startDate), wanted)
+        app.openArea("Today")
+        XCTAssertFalse(element("today.dates.headline").exists, "Hub took nothing back in")
+    }
+
+    func testUndoingATickUnticksTheReminder() async throws {
+        try await applied()
+        XCUIDevice.shared.press(.home)
+        let outside = try await reminder("Day 50 review")
+        outside.isCompleted = true
+        try store.save(outside, commit: true)
+        app.activate()
+        app.openArea("Today")
+        XCTAssertTrue(element("today.dates.headline").waitForExistence(timeout: 60))
+        tap("today.dates.undo")
+        try await eventually("the reminder is open again") {
+            let now = try await self.reminder("Day 50 review")
+            return !now.isCompleted
+        }
+        XCTAssertTrue(element("today.undone.line.0").waitForExistence(timeout: 30))
+        XCTAssertTrue(element("today.undone.line.0").label.contains("open again in Reminders"), element("today.undone.line.0").label)
     }
 
     func testTicksGoBothWays() async throws {
@@ -136,7 +161,8 @@ import XCTest
         try store.remove(try await reminder("Week 4 weigh-in"), commit: true)
         app.activate()
         let row = try checkpoint("m1")
-        try await eventually("Hub marks it") { row.label.contains("Removed in Reminders on ") }
+        // Two looks half a minute apart are needed before it is called removed.
+        try await eventually("Hub marks it", within: 90) { row.label.contains("Removed in Reminders on ") }
         try openConnections()
         try preview("Reminders")
         XCTAssertEqual(action("m1"), "Removed")
@@ -422,8 +448,8 @@ import XCTest
         date.map { day(Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: $0)) } ?? "-"
     }
 
-    private func eventually(_ what: String, _ condition: () async throws -> Bool) async throws {
-        for _ in 0..<60 {
+    private func eventually(_ what: String, within seconds: Int = 30, _ condition: () async throws -> Bool) async throws {
+        for _ in 0..<(seconds * 2) {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(500))
         }

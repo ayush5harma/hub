@@ -50,6 +50,8 @@ struct HubTodoDetail: View {
     @State private var editing: RoadmapEvent?
     @State private var reminding = false
     @State private var problem: String?
+    /// What a tick left as it was; the page stays until it is read.
+    @State private var said: String?
 
     private var today: String { HealthEngine.dateString(Date()) }
     private var home: HomeStatus? { store.data.homeStatus }
@@ -122,6 +124,11 @@ struct HubTodoDetail: View {
         .alert("Could not save it", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
         } message: {
             Text(problem ?? "")
+        }
+        .alert("Marked done in Hub", isPresented: Binding(get: { said != nil }, set: { if !$0 { said = nil } })) {
+            Button("OK") { said = nil; leave() }
+        } message: {
+            Text(said ?? "")
         }
     }
 
@@ -373,7 +380,7 @@ struct HubTodoDetail: View {
                 button("Mark answered") { store.setQuestionResolved(item.sourceID, true) }
             case .task:
                 button("Mark done") {
-                    do { try store.setTaskComplete(item.sourceID, true) } catch { problem = error.localizedDescription }
+                    do { said = try store.setTaskComplete(item.sourceID, true) } catch { problem = error.localizedDescription }
                 }
             case .roadmap:
                 // Settles no record the line covers: one still owed or unanswered is listed again, to be recorded.
@@ -459,7 +466,7 @@ struct HubTodoDetail: View {
     private func button(_ title: String, leaves: Bool = true, _ perform: @escaping () -> Void) -> some View {
         Button {
             perform()
-            if leaves && problem == nil { leave() }
+            if leaves && problem == nil && said == nil { leave() }
         } label: {
             Text(title).frame(maxWidth: .infinity)
         }

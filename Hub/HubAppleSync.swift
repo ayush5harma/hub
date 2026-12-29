@@ -24,6 +24,10 @@ final class HubAppleSync {
     @ObservationIgnored var records: any AppleRecords
     /// What would be written once the person says yes, as the last pass found it; nil before any pass.
     private(set) var pending: [LinkedSync.Write]?
+    /// What would be taken in once the person says yes.
+    private(set) var incoming: [LinkedSync.Write] = []
+    /// What became of the ticks the last Undo took back, until it is read.
+    private(set) var undone: [String] = []
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var last: Task<Void, Never>?
@@ -80,7 +84,7 @@ final class HubAppleSync {
 
     private func lookAgain(store: PlanStore) {
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(5))
+            try? await Task.sleep(for: .seconds(LinkedSync.removalGap + 1))
             await run(store: store)
         }
     }
@@ -107,13 +111,16 @@ final class HubAppleSync {
             let there = missing.isEmpty ? [:] : await records.present(missing, plan: store.data, window: window)
             guard revision == store.revision, changes == storeChanges else { continue }
             // Nothing below waits, so the plan cannot change between being read and being written back.
-            let looked = LinkedSync.confirmGone(observed, plan: store.data, places: read.places, stillThere: { there[$0] != nil }, placeOf: { there[$0] },
-                                                suspected: Set(suspected.filter { now.timeIntervalSince($0.value) >= 4 }.keys))
-            let fresh = !looked.suspected.isSubset(of: suspected.keys)
-            suspected = Dictionary(uniqueKeysWithValues: looked.suspected.map { ($0, suspected[$0] ?? now) })
+            let looked = LinkedSync.confirmGone(observed, plan: store.data, places: read.places,
+                                                held: LinkedSync.held(read.reminders, read.events),
+                                                stillThere: { there[$0] != nil }, placeOf: { there[$0] },
+                                                suspected: suspected, now: now)
+            let fresh = looked.suspected.keys.contains { suspected[$0] == nil }
+            suspected = looked.suspected
             if fresh { lookAgain(store: store) }
             let result = LinkedSync.reconcile(store.data, observed: looked.observed, today: today)
             pending = result.pending
+            incoming = result.incoming
             if result.plan.hubConnections?.sync != store.data.hubConnections?.sync { store.data = result.plan }
             guard !result.writes.isEmpty else { return }
             let written = records.write(result.writes, plan: store.data)
@@ -158,8 +165,24 @@ final class HubAppleSync {
         sync.agreed = true
         store.connections.sync = sync
         pending = nil
+        incoming = []
         schedule()
     }
+
+    /// Undo on the notice. A tick is taken off its reminder by the pass that follows, and what that came to is
+    /// said from what was written, not from what was meant.
+    func undo(store: PlanStore) async {
+        let ticks = store.data.linkedNotices().filter { $0.kind == .done }.map(\.key)
+        store.data.undoLinkedChanges()
+        undone = []
+        guard !ticks.isEmpty else { return }
+        await run(store: store)
+        let said = LinkedSync.afterUndo(store.data, ticks)
+        store.data = said.plan
+        undone = said.lines
+    }
+
+    func readUndone() { undone = [] }
 
     /// Either way the yes is forgotten: switched on again, Hub shows what is waiting before it writes.
     func setAutomatic(_ on: Bool, store: PlanStore) {
@@ -167,6 +190,7 @@ final class HubAppleSync {
         sync.automatic = on ? nil : false
         sync.agreed = nil
         pending = nil
+        incoming = []
         store.connections.sync = sync
     }
 }

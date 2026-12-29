@@ -151,8 +151,10 @@ import Testing
         #expect(plan.linkedNotices().isEmpty)
         let items = try #require(plan.hubConnections?.sync?.items)
         #expect(items["reminder/checkpoint/week4"]?.when == "2031-04-02 08:00", "what Reminders holds is still what was last seen")
-        #expect(items["calendar/checkpoint/week4"]?.held == plan.linkedHoldValue(week4))
-        #expect(items["reminder/checkpoint/week4"]?.held == plan.linkedHoldValue(week4))
+        // Only the date was taken back, so only the date is held: a tick or a name changed later still goes out.
+        let dateOnly = "2031-03-28 07:00|\u{1}|\u{1}"
+        #expect(items["calendar/checkpoint/week4"]?.held == dateOnly)
+        #expect(items["reminder/checkpoint/week4"]?.held == dateOnly)
     }
 
     @Test func aDismissedNoticeKeepsTheItemsOwnLine() throws {

@@ -33,7 +33,13 @@ import XCTest
         return row
     }
 
+    /// Nothing moves either way before this.
+    private func agree() {
+        tap("sync.consent.agree")
+    }
+
     func testTheNoticeNamesTheChangesAndTheRowSaysWhereItCameFrom() {
+        agree()
         let headline = element("today.dates.headline")
         XCTAssertTrue(headline.waitForExistence(timeout: 30))
         XCTAssertEqual(headline.label, "2 dates changed in Reminders")
@@ -44,6 +50,7 @@ import XCTest
     }
 
     func testUndoTakesTheWholeBatchBack() {
+        agree()
         let headline = element("today.dates.headline")
         XCTAssertTrue(headline.waitForExistence(timeout: 30))
         tap("today.dates.undo")
@@ -56,6 +63,7 @@ import XCTest
     func testWritingWaitsForTheOneTimeYes() {
         let title = element("sync.consent.title")
         XCTAssertTrue(title.waitForExistence(timeout: 30))
+        XCTAssertFalse(element("today.dates.headline").waitForExistence(timeout: 5), "nothing is taken in before the yes")
         tap("sync.consent.agree")
         XCTAssertTrue(title.waitForNonExistence(timeout: 10))
     }

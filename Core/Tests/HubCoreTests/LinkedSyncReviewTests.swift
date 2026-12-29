@@ -49,14 +49,19 @@ final class LinkedSyncReviewTests: XCTestCase {
     func testOnlyWhatIsAbsentTwiceAndNowhereElseIsGone() {
         let gone = LinkedSync.Observation(key: LinkedKey(.reminders, week4), found: nil)
         let here = seen(.calendar, week4, "2031-03-28 07:00")
-        let first = LinkedSync.confirmGone([gone, here], plan: agreedPlan, places: ["list"], stillThere: { _ in false }, suspected: [])
+        func look(_ observed: [LinkedSync.Observation], stillThere: Bool = false, suspected: [LinkedKey: Date], at: Double)
+            -> (observed: [LinkedSync.Observation], suspected: [LinkedKey: Date]) {
+            LinkedSync.confirmGone(observed, plan: agreedPlan, places: ["list"], held: ["list": 3], stillThere: { _ in stillThere },
+                                   suspected: suspected, now: Date(timeIntervalSinceReferenceDate: at))
+        }
+        let first = look([gone, here], suspected: [:], at: 0)
         XCTAssertEqual(first.observed, [here], "once is not enough")
-        XCTAssertEqual(first.suspected, [LinkedKey(.reminders, week4)])
-        let second = LinkedSync.confirmGone([gone, here], plan: agreedPlan, places: ["list"], stillThere: { _ in false }, suspected: first.suspected)
+        XCTAssertEqual(Array(first.suspected.keys), [LinkedKey(.reminders, week4)])
+        let second = look([gone, here], suspected: first.suspected, at: 31)
         XCTAssertEqual(second.observed, [gone, here])
-        let elsewhere = LinkedSync.confirmGone([gone], plan: agreedPlan, places: ["list"], stillThere: { _ in true }, suspected: first.suspected)
+        let elsewhere = look([gone], stillThere: true, suspected: first.suspected, at: 31)
         XCTAssertEqual(elsewhere.observed.map(\.presence), [.elsewhere], "moved to another list is not deleted")
-        XCTAssertEqual(elsewhere.suspected, [])
+        XCTAssertEqual(elsewhere.suspected, [:])
     }
 
     func testARoutineIsNotRemovedWhenItHasNoDayLeft() {

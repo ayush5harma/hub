@@ -11,7 +11,10 @@ struct LinkedSyncLines: View {
     @Environment(PlanStore.self) private var store
     @State private var busy = false
     @State private var problem: String?
-    @State private var gone: LinkedApp?
+    @State private var gone: Gone?
+
+    /// The question "make a new one" asks, worked out when it is tapped.
+    private struct Gone { let app: LinkedApp; let message: String; let canMake: Bool }
 
     var body: some View {
         ForEach(Array(LinkedSync.lines(store.data, item).enumerated()), id: \.offset) { _, line in
@@ -34,18 +37,19 @@ struct LinkedSyncLines: View {
                 }
                 // Only the person can know that a list or calendar was deleted and is not just out of sight.
                 if actions && line.kind == .unseen {
-                    Button("It was deleted, make a new one", systemImage: "arrow.clockwise") { gone = line.app }
+                    Button("It was deleted, make a new one", systemImage: "arrow.clockwise") { ask(line.app) }
                         .buttonStyle(.bordered)
                         .disabled(busy)
                         .accessibilityIdentifier("linked.makeAgain.\(line.app.rawValue)")
-                        .confirmationDialog("Make a new one?", isPresented: Binding(get: { gone == line.app }, set: { if !$0 { gone = nil } }),
+                        .confirmationDialog("Make a new one?",
+                                            isPresented: Binding(get: { gone?.app == line.app }, set: { if !$0 { gone = nil } }),
                                             titleVisibility: .visible) {
-                            Button("Make a new one") { add(LinkedKey(line.app, item), listIsGone: true) }
+                            if gone?.canMake == true {
+                                Button("Make a new one") { add(LinkedKey(line.app, item), listIsGone: true) }
+                            }
                             Button("Cancel", role: .cancel) {}
                         } message: {
-                            Text(item.kind == .routine
-                                ? "Only if that calendar was deleted: if it comes back, there will be two series. Then apply the Calendar preview in Connections."
-                                : "Only if that list or calendar was deleted: if it comes back, there will be two.")
+                            Text(gone?.message ?? "")
                         }
                 }
             }
@@ -53,7 +57,14 @@ struct LinkedSyncLines: View {
         if let problem { Text(problem).font(HubType.footnote).foregroundStyle(HubTheme.cautionText) }
     }
 
+    private func ask(_ app: LinkedApp) {
+        let destination = HubScheduleService.shared.destinationName(app, store: store)
+        let said = LinkedSync.makeAgain(item.kind, app, destination: destination)
+        gone = Gone(app: app, message: said.message, canMake: said.canMake)
+    }
+
     private func add(_ key: LinkedKey, listIsGone: Bool = false) {
+        guard !busy else { return }
         busy = true; problem = nil
         Task { @MainActor in
             defer { busy = false }
@@ -79,8 +90,24 @@ struct LinkedSyncSection: View {
 /// it, and until it is answered, the question before Hub writes to them on its own.
 struct LinkedSyncNotices: View {
     @Environment(PlanStore.self) private var store
+    @State private var sync = HubAppleSync.shared
 
     var body: some View {
+        if !sync.undone.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Undone").font(HubType.cardTitle)
+                ForEach(Array(sync.undone.enumerated()), id: \.offset) { index, line in
+                    Text(line).font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
+                        .accessibilityIdentifier("today.undone.line.\(index)")
+                }
+                Button("OK") { sync.readUndone() }
+                    .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
+                    .accessibilityIdentifier("today.undone.dismiss")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .hubCardSurface()
+        }
         let notices = store.data.linkedNotices()
         if !notices.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
@@ -92,13 +119,13 @@ struct LinkedSyncNotices: View {
                         .foregroundStyle(HubTheme.secondaryText)
                         .accessibilityIdentifier("today.dates.line.\(index)")
                 }
-                Text("Undo changes Hub only. Reminders and Calendar keep theirs until you apply a preview in Connections.")
+                Text(LinkedSync.undoHint(notices, store.connections.sync?.mode ?? .ask))
                     .font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
                 HStack(spacing: 12) {
                     Button("OK") { store.data.markLinkedNoticesSeen() }
                         .buttonStyle(.borderedProminent).tint(HubTheme.prominentFill)
                         .accessibilityIdentifier("today.dates.dismiss")
-                    Button("Undo") { store.data.undoLinkedChanges() }
+                    Button("Undo") { Task { await sync.undo(store: store) } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("today.dates.undo")
                 }
@@ -115,8 +142,8 @@ struct LinkedSyncNotices: View {
     }
 }
 
-/// The one-time yes (`AppleSync.agreed`): what keeping in step means and the edits waiting to go out. Until it
-/// is given on this device nothing is written without a preview.
+/// The one-time yes (`AppleSync.agreed`): what keeping in step means and what is waiting each way. Until it is
+/// given on this device nothing moves in either direction without a preview.
 struct LinkedSyncConsent: View {
     @Environment(PlanStore.self) private var store
     @State private var sync = HubAppleSync.shared
@@ -128,19 +155,15 @@ struct LinkedSyncConsent: View {
     }
 
     var body: some View {
-        let pending = sync.pending ?? []
+        let pending = sync.pending ?? [], incoming = sync.incoming
         VStack(alignment: .leading, spacing: 10) {
             Text("Keep Reminders and Calendar in step?").font(HubType.cardTitle)
                 .accessibilityIdentifier("sync.consent.title")
-            Text("If you say yes, a date, time, tick or to-do and money line name you change in Hub is written to its linked reminder or event without a preview. Nothing is made or removed that way.")
+            Text("If you say yes, Hub copies a change to a linked item both ways without a preview: a date, time or tick, and a to-do or money line name, changed in Hub or in Reminders and Calendar. Nothing is made or removed that way. Until then nothing moves either way.")
                 .font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
-            Text(pending.isEmpty ? "No edits are waiting." : "It would send these now:")
-                .font(HubType.supporting)
-            ForEach(Array(pending.enumerated()), id: \.offset) { index, write in
-                Text(LinkedSync.describe(write, store.data))
-                    .font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
-                    .accessibilityIdentifier("sync.consent.line.\(index)")
-            }
+            if pending.isEmpty && incoming.isEmpty { Text("Nothing is waiting either way.").font(HubType.supporting) }
+            waiting("It would send these now:", pending, "sync.consent.line")
+            waiting("It would take these in now:", incoming, "sync.consent.in")
             HStack(spacing: 12) {
                 Button("Keep in step") { sync.agree(store: store) }
                     .buttonStyle(.borderedProminent).tint(HubTheme.prominentFill)
@@ -154,5 +177,16 @@ struct LinkedSyncConsent: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func waiting(_ title: String, _ writes: [LinkedSync.Write], _ identifier: String) -> some View {
+        if !writes.isEmpty {
+            Text(title).font(HubType.supporting)
+            ForEach(Array(writes.enumerated()), id: \.offset) { index, write in
+                Text(LinkedSync.describe(write, store.data))
+                    .font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
+                    .accessibilityIdentifier("\(identifier).\(index)")
+            }
+        }
     }
 }

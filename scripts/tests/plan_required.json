@@ -975,7 +975,15 @@
        "previousDate": "2027-01-15",
        "previousTime": "09:30",
        "seen": true
-      }
+      },
+      "unsent": "",
+      "last": {
+       "at": "2027-01-15T04:00:00Z",
+       "when": "2027-01-14 09:30",
+       "done": true,
+       "title": "Checkup"
+      },
+      "others": 3
      }
     }
    }
@@ -1840,6 +1848,13 @@
   "/hubConnections/sync/items/example-link/place",
   "/hubConnections/sync/items/example-link/was",
   "/hubConnections/sync/items/example-link/tick",
+  "/hubConnections/sync/items/example-link/unsent",
+  "/hubConnections/sync/items/example-link/last",
+  "/hubConnections/sync/items/example-link/last/at",
+  "/hubConnections/sync/items/example-link/last/when",
+  "/hubConnections/sync/items/example-link/last/done",
+  "/hubConnections/sync/items/example-link/last/title",
+  "/hubConnections/sync/items/example-link/others",
   "/meetingPreparation",
   "/meetingPreparation/referenceBrief",
   "/meetingPreparation/referenceBrief/0/id",

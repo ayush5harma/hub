@@ -35,26 +35,22 @@ extension LinkedSync {
         public var zone: String?
         /// Its list's or calendar's identifier.
         public var place: String
+        /// When Apple's app says it was last changed; some accounts do not say.
+        public var modified: Date?
         public init(id: String, externalID: String = "", url: String = "", title: String = "", moment: LinkedMoment? = nil,
                     done: Bool? = nil, doneByHub: Bool = false, repeats: Bool = false, detached: Bool = false,
-                    started: Bool = false, zone: String? = nil, place: String = "") {
+                    started: Bool = false, zone: String? = nil, place: String = "", modified: Date? = nil) {
             self.id = id; self.externalID = externalID; self.url = url; self.title = title; self.moment = moment
             self.done = done; self.doneByHub = doneByHub; self.repeats = repeats; self.detached = detached; self.started = started
-            self.zone = zone; self.place = place
+            self.zone = zone; self.place = place; self.modified = modified
         }
         var link: String { externalID.isEmpty ? id : externalID }
-        /// The day and time in this device's zone, the same as the item has them, and the instant where it
-        /// has a zone of its own.
-        var placed: (moment: LinkedMoment?, written: LinkedMoment?, at: String?) {
+        /// The day and time as the item has them, in its own zone, and the instant where it has one.
+        var placed: (moment: LinkedMoment?, at: String?) {
             guard let written = moment, written.time != nil, let identifier = zone,
                   let zone = TimeZone(identifier: identifier),
-                  let instant = LinkedSync.date(of: written, in: zone) else { return (moment, moment, nil) }
-            var days = HealthEngine.calendar
-            let day = days.dateComponents([.year, .month, .day, .hour, .minute], from: instant)
-            days.timeZone = zone
-            return (LinkedMoment(day: String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0),
-                                 time: String(format: "%02d:%02d", day.hour ?? 0, day.minute ?? 0)),
-                    written, instant.formatted(.iso8601))
+                  let instant = LinkedSync.date(of: written, in: zone) else { return (moment, nil) }
+            return (written, instant.formatted(.iso8601))
         }
         func isKnown(as identifier: String?) -> Bool {
             guard let identifier = identifier?.trimmingCharacters(in: .whitespacesAndNewlines), !identifier.isEmpty else { return false }
@@ -99,7 +95,8 @@ extension LinkedSync {
             let repeating = marked.first(where: \.repeats)
             guard repeating != nil || marked.count <= 1 else { continue }
             let found = (repeating ?? marked.first).map { record in
-                Self.found(record, done: record.doneByHub && event.status != .done ? nil : record.done,
+                Self.found(record, .reminders, among: reminders,
+                           done: record.doneByHub && event.status != .done ? nil : record.done,
                            title: ownTitle(record.title, suffix: event.amount.map { " · " + amount($0) }, own: event.title))
             }
             result.append(Observation(key: key, found: found))
@@ -108,9 +105,9 @@ extension LinkedSync {
             let known = reminders.filter { $0.isKnown(as: task.reminderID) }
             let match = known.first(where: \.repeats) ?? known.first { $0.externalID == task.reminderID } ?? known.first
             result.append(Observation(key: LinkedKey(.reminders, .todo, task.id), found: match.map { record in
-                // A to-do has a date and no time, so its day is the one the reminder itself shows.
-                var found = Self.found(record, done: record.done, title: AppleSync.cleanTitle(record.title))
-                found.moment = found.written
+                // A to-do has a date and no time, so an instant says nothing about it.
+                var found = Self.found(record, .reminders, among: reminders, done: record.done,
+                                       title: AppleSync.cleanTitle(record.title))
                 found.at = nil
                 return found
             }))
@@ -118,11 +115,36 @@ extension LinkedSync {
         return result
     }
 
-    private static func found(_ record: Record, done: Bool?, title: String?, writable: Bool = true) -> Observation.Found {
+    private static func found(_ record: Record, _ app: LinkedApp, among records: [Record], done: Bool?, title: String?,
+                              writable: Bool = true) -> Observation.Found {
         let placed = record.placed
-        return Observation.Found(link: record.link, moment: placed.moment, done: done, title: title, writable: writable,
-                                 written: placed.written, at: placed.at, place: record.place,
-                                 repeats: record.repeats || record.detached)
+        var found = Observation.Found(link: record.link, moment: placed.moment, done: done, title: title,
+                                      writable: writable, at: placed.at, place: record.place,
+                                      repeats: record.repeats || record.detached)
+        found.modified = record.modified
+        found.foreign = foreign(record, app)
+        found.others = others(record, among: records)
+        return found
+    }
+
+    private static func others(_ record: Record, among records: [Record]) -> Int {
+        records.filter { $0.place == record.place && $0.id != record.id }.count
+    }
+
+    /// Why a date Hub changed may not be written to this item by itself: Hub writes a time in this device's zone,
+    /// and never moves an item out of its own. A date with no time has none to move.
+    private static func foreign(_ record: Record, _ app: LinkedApp) -> String? {
+        guard let moment = record.moment, moment.time != nil else { return nil }
+        let item = app == .reminders ? "The reminder" : "The event"
+        let rest = ", so Hub does not move it by itself. A preview in Connections does."
+        guard let identifier = record.zone, let zone = TimeZone(identifier: identifier) else {
+            return "\(item) has no time zone of its own\(rest)"
+        }
+        // One zone under an older name has the same offsets then and half a year on.
+        let device = HealthEngine.calendar.timeZone, instant = date(of: moment, in: zone) ?? Date()
+        let same = [instant, instant.addingTimeInterval(182 * 86_400)]
+            .allSatisfy { zone.secondsFromGMT(for: $0) == device.secondsFromGMT(for: $0) }
+        return same ? nil : "\(item) is in another time zone (\(zone.identifier))\(rest)"
     }
 
     private static func checkpoints(_ plan: PlanData, _ workspace: HealthWorkspace, reminders: [Record]?,
@@ -136,7 +158,8 @@ extension LinkedSync {
             let plain = HubLink.health("milestone", milestone.id).absoluteString
             func observation(_ app: LinkedApp, _ record: Record?, title: String, writable: Bool) -> Observation {
                 Observation(key: LinkedKey(app, item), base: base, found: record.map {
-                    Self.found($0, done: app == .reminders ? $0.done : nil, title: title,
+                    Self.found($0, app, among: (app == .reminders ? reminders : events) ?? [],
+                               done: app == .reminders ? $0.done : nil, title: title,
                                writable: writable && !milestone.requiresClinicalConfirmation)
                 })
             }
@@ -177,7 +200,7 @@ extension LinkedSync {
             let series = events.filter { $0.url == link }
             // A day moved on its own is the person's exception, not the routine's time.
             let coming = series.filter { !$0.started && !$0.detached }.compactMap { record in
-                record.moment.map { (moment: $0, title: record.title, place: record.place) }
+                record.moment.map { (moment: $0, title: record.title, place: record.place, record: record) }
             }.sorted { $0.moment.text < $1.moment.text }
             let key = LinkedKey(.calendar, .routine, habit.id)
             guard let first = coming.first else {
@@ -197,9 +220,11 @@ extension LinkedSync {
             } else if runs.count > 1 {
                 mixed = Set(runs.map(\.time)).sorted().joined(separator: " and ") + " on different days"
             }
-            return Observation(key: key, base: cycle, found: Observation.Found(
+            var found = Observation.Found(
                 link: cycle, moment: mixed == nil ? LinkedMoment(day: "", time: first.moment.time) : nil,
-                title: stripped(first.title, prefix: routinePrefix), writable: false, mixed: mixed, place: first.place))
+                title: stripped(first.title, prefix: routinePrefix), writable: false, mixed: mixed, place: first.place)
+            found.others = others(first.record, among: events)
+            return Observation(key: key, base: cycle, found: found)
         }
     }
 
@@ -212,11 +237,16 @@ extension LinkedSync {
         }
     }
 
-    /// With keeping in step off a row is Preview's own again, as before there was syncing, and this is said on it.
+    /// What is said on a row that stays Preview's own, as before there was syncing: with keeping in step off what
+    /// differs, and why a date was not written by itself.
     public static func note(_ plan: PlanData, _ key: LinkedKey) -> String? {
-        guard !(plan.hubConnections?.sync?.isAutomatic ?? true), let check = plan.linkedState(key.app, key.item)?.check,
-              check != repeatNote(key.app) else { return nil }
-        return check
+        guard let state = plan.linkedState(key.app, key.item) else { return nil }
+        var parts: [String] = []
+        if !(plan.hubConnections?.sync?.isAutomatic ?? true), let check = state.check, check != repeatNote(key.app) {
+            parts.append(check)
+        }
+        if let unsent = state.unsent { parts.append(unsent) }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     public static func override(_ plan: PlanData, _ key: LinkedKey) -> Override? {
@@ -260,7 +290,8 @@ extension LinkedSync {
         guard let state = plan.linkedState(key.app, key.item) else { return nil }
         let held = holds(state, plan, key.item)
         var write = Write(key: key)
-        if held.date, let moment = plan.linkedMoment(key.item),
+        // A date not written by itself waits for Apply as well.
+        if held.date || state.unsent != nil, let moment = plan.linkedMoment(key.item),
            state.when.flatMap(LinkedMoment.init(text:))?.matches(moment) == false { write.moment = moment }
         if held.title, let title = plan.linkedTitle(key.item), let synced = state.title, synced != title { write.title = title }
         if held.done, let done = plan.linkedDone(key.item), let synced = state.done, synced != done { write.done = done }
@@ -296,6 +327,7 @@ extension LinkedSync {
             } else if let check = state.check {
                 lines.append(Line(kind: check == unseenNote ? .unseen : .check, app: app, text: check))
             }
+            if let unsent = state.unsent { lines.append(Line(kind: .check, app: app, text: unsent)) }
         }
         if let note = plan.linkedDateNote(item) {
             lines.append(Line(kind: .changed, app: note.app, text: "Date changed in \(note.app.name) on \(words(day: note.change.on))"))
@@ -319,10 +351,23 @@ extension LinkedSync {
     /// Absent from what was read is not yet deleted: it may be in a list Hub does not read, or still on its way
     /// from iCloud. Only one that is nowhere, on two passes running, is reported gone. `suspected` is what the
     /// last pass could not find; the result's is what to look for again.
-    public static func confirmGone(_ observed: [Observation], plan: PlanData, places: Set<String>,
+    /// How many items each list and calendar returned in a read.
+    public static func held(_ reminders: [Record]?, _ events: [Record]?) -> [String: Int] {
+        ((reminders ?? []) + (events ?? [])).reduce(into: [:]) { $0[$1.place, default: 0] += 1 }
+    }
+
+    /// How long apart the two looks that call an item removed are, at least.
+    public static let removalGap: TimeInterval = 30
+
+    /// Absent from what was read is not yet deleted: it may be in a list Hub does not read, or still on its way
+    /// from iCloud. Only one that is nowhere, on two looks `removalGap` apart at which its list or calendar answered,
+    /// is reported gone. A list that returns nothing where it held other items is still loading, or cannot be seen.
+    /// `suspected` is when each was first missed; the result's is what to look for again.
+    public static func confirmGone(_ observed: [Observation], plan: PlanData, places: Set<String>, held: [String: Int],
                                    stillThere: (LinkedKey) -> Bool, placeOf: (LinkedKey) -> String? = { _ in nil },
-                                   suspected: Set<LinkedKey>) -> (observed: [Observation], suspected: Set<LinkedKey>) {
-        var kept: [Observation] = [], missing: Set<LinkedKey> = []
+                                   suspected: [LinkedKey: Date], now: Date)
+        -> (observed: [Observation], suspected: [LinkedKey: Date]) {
+        var kept: [Observation] = [], missing: [LinkedKey: Date] = [:]
         for var observation in observed {
             guard observation.found == nil else { kept.append(observation); continue }
             if stillThere(observation.key) {
@@ -333,15 +378,61 @@ extension LinkedSync {
             }
             // With its list or calendar out of sight, as with an account switched off, nothing says it was deleted.
             let state = plan.linkedState(observation.key.app, observation.key.item)
-            if state?.link != nil && state?.place.map(places.contains) != true {
-                observation.presence = .unseen
-                kept.append(observation)
-                continue
+            if let state, state.link != nil {
+                let answers = state.place.map { places.contains($0) && ((state.others ?? 0) == 0 || (held[$0] ?? 0) > 0) }
+                if answers != true {
+                    observation.presence = .unseen
+                    kept.append(observation)
+                    continue
+                }
             }
-            missing.insert(observation.key)
-            if suspected.contains(observation.key) { kept.append(observation) }
+            let first = suspected[observation.key] ?? now
+            missing[observation.key] = first
+            if now.timeIntervalSince(first) >= removalGap { kept.append(observation) }
         }
         return (kept, missing)
+    }
+
+    /// What became of the ticks an Undo took back, once the next pass has written what it could. One not written
+    /// is held, so it is not written later behind what was said.
+    public static func afterUndo(_ plan: PlanData, _ keys: [LinkedKey]) -> (plan: PlanData, lines: [String]) {
+        var next = plan
+        var lines: [String] = []
+        for key in keys {
+            guard let title = plan.linkedTitle(key.item), var state = next.linkedState(key.app, key.item) else { continue }
+            if state.done == false {
+                lines.append("“\(title)” is open again in \(key.app.name) too.")
+                continue
+            }
+            var parts = state.held.map(heldParts) ?? [released, released, released]
+            parts[1] = "open"
+            state.held = heldValue(parts)
+            next.hubConnections?.sync?.items?[key.raw] = state
+            lines.append("“\(title)” is open in Hub. \(key.app.name) still shows it done.")
+        }
+        return (next, lines)
+    }
+
+    /// What the notice says Undo will do.
+    public static func undoHint(_ notices: [LinkedNotice], _ mode: AppleSync.Mode) -> String {
+        let ticks = notices.contains { $0.kind == .done }
+        guard ticks, mode == .on else {
+            return "Undo changes Hub only. Reminders and Calendar keep theirs until you apply a preview in Connections."
+        }
+        let rest = notices.contains { $0.kind != .done }
+            ? " Dates and names stay as they are there until you apply a preview in Connections." : ""
+        return "Undo also unticks in Reminders what was marked done there, where Hub may write it." + rest
+    }
+
+    /// What "make a new one" says before it is done, and whether there is anywhere to make it.
+    public static func makeAgain(_ kind: LinkedKind, _ app: LinkedApp, destination: String?)
+        -> (message: String, canMake: Bool) {
+        let place = app == .reminders ? "reminder list" : "calendar"
+        guard let destination else { return ("Choose a \(place) in Connections first, then try again.", false) }
+        let only = " Only if the \(place) it was in was deleted: if that comes back, there will be two."
+        return ((kind == .routine
+            ? "Hub forgets the old series, and the Calendar preview in Connections then offers it in “\(destination)”."
+            : "Hub will make it in “\(destination)”.") + only, true)
     }
 
     public enum Again: Equatable, Sendable { case backAlready, cannotCheck, make }
@@ -419,8 +510,8 @@ extension LinkedSync {
         due.weekday = nil; due.weekOfYear = nil; due.yearForWeekOfYear = nil
         if wanted.hour != nil, old == nil || old?.hour != nil {
             due.hour = wanted.hour; due.minute = wanted.minute; due.second = 0
-            due.calendar = HealthEngine.calendar
-            due.timeZone = HealthEngine.calendar.timeZone
+            // An item keeps the zone it has; only a new date is put in this device's.
+            if old == nil { due.calendar = HealthEngine.calendar; due.timeZone = HealthEngine.calendar.timeZone }
         }
         return due
     }
@@ -434,9 +525,10 @@ extension LinkedSync {
     }
 
     /// Where an event starts that is moved to this moment.
-    public static func eventStart(_ moment: LinkedMoment, allDay: Bool) -> Date? {
+    public static func eventStart(_ moment: LinkedMoment, allDay: Bool, zone: TimeZone? = nil) -> Date? {
         guard allDay || moment.time != nil else { return nil }
-        return date(of: LinkedMoment(day: moment.day, time: allDay ? nil : moment.time), in: HealthEngine.calendar.timeZone)
+        return date(of: LinkedMoment(day: moment.day, time: allDay ? nil : moment.time),
+                    in: (allDay ? nil : zone) ?? HealthEngine.calendar.timeZone)
     }
 
     /// The days of calendar to read: from ninety before the first date a block or series of the plan can be on

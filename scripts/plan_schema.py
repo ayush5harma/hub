@@ -783,6 +783,14 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         text("place", "the identifier of the list or calendar it was last seen in", "example-list"),
         text("was", "a money line's status while last open, for an untick to put back", "planned"),
         one("tick", "LinkedChange", "a tick taken in from Reminders"),
+        text("unsent", "why a date changed in Hub was not written by itself"),
+        one("last", "LinkedWrite", "what Hub's last write replaced, until a read shows something newer"),
+        whole("others", "how many other items its list or calendar returned when it was last seen", 3, low=0),
+    ]),
+    "LinkedWrite": ("What one reminder or event held before Hub wrote to it. The app writes it.", [
+        text("at", "the instant Hub wrote", "2027-01-15T04:00:00Z"),
+        text("when", "the date, date and time, or time it had", "2027-01-14 09:30"),
+        flag("done"), text("title", example="Checkup"),
     ]),
     "LinkedChange": ("A date, title or tick taken from Reminders or Calendar, and what the plan held before. The app writes it.", [
         day("on", "the day it was taken in"), text("from", "the value before", "2027-01-15 09:30"),

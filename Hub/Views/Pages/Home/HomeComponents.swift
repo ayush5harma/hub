@@ -252,7 +252,7 @@ struct HomeTaskRow: View {
         catch { problem = error.localizedDescription; return }
         guard complete, let ticked else { return }
         let store = store, id = task.id
-        ticked(HubDoneTick(title: task.title, area: .home) { try? store.setTaskComplete(id, false) })
+        ticked(HubDoneTick(title: task.title, area: .home) { _ = try? store.setTaskComplete(id, false) })
     }
 }
 

@@ -33,7 +33,8 @@ extension HubScheduleService: AppleRecords {
         if let reminder = item as? EKReminder { now = AppleReader.record(reminder) }
         else if let event = item as? EKEvent { now = AppleReader.record(event, now: Date()) }
         else { return nil }
-        return (now.moment, now.done, now.title, now.repeats) == (seen.moment, seen.done, seen.title, seen.repeats) ? item : nil
+        return (now.moment, now.done, now.title, now.repeats, now.zone)
+            == (seen.moment, seen.done, seen.title, seen.repeats, seen.zone) ? item : nil
     }
 
     func write(_ writes: [LinkedSync.Write], plan: PlanData) -> [LinkedSync.Write] {
@@ -79,8 +80,8 @@ extension HubScheduleService: AppleRecords {
         for name in LinkedSync.prunable(dated) { try? FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
     }
 
-    /// Only what differs is written. A new date is set as Apply sets one, in this device's zone, and alerts move
-    /// with it; none is added or taken away.
+    /// Only what differs is written. An item keeps its time zone (the rules write a time only where it is this
+    /// device's), and alerts move with a new date; none is added or taken away.
     private func apply(_ write: LinkedSync.Write, to reminder: EKReminder, plan: PlanData) {
         if let done = write.done { reminder.isCompleted = done }
         if let title = write.title {
@@ -96,7 +97,7 @@ extension HubScheduleService: AppleRecords {
         let shift = new.timeIntervalSince(old)
         if let start = reminder.startDateComponents, let was = LinkedSync.instant(start) {
             reminder.startDateComponents = LinkedSync.dueComponents(
-                AppleReader.planMoment(was.addingTimeInterval(shift)), replacing: start)
+                AppleReader.planMoment(was.addingTimeInterval(shift), zone: start.timeZone), replacing: start)
         }
         reminder.alarms = reminder.alarms?.map { alarm in
             guard let at = alarm.absoluteDate else { return alarm }
@@ -106,11 +107,18 @@ extension HubScheduleService: AppleRecords {
 
     /// A checkpoint block moved in place, keeping the length it had.
     private func apply(_ write: LinkedSync.Write, to event: EKEvent) {
-        guard let moment = write.moment, let start = LinkedSync.eventStart(moment, allDay: event.isAllDay) else { return }
+        guard let moment = write.moment,
+              let start = LinkedSync.eventStart(moment, allDay: event.isAllDay, zone: event.timeZone) else { return }
         let length = event.endDate.timeIntervalSince(event.startDate)
-        if !event.isAllDay { event.timeZone = HealthEngine.calendar.timeZone }
         event.startDate = start
         event.endDate = start.addingTimeInterval(length)
+    }
+
+    /// Where a new one would go; nil when the person has to choose first.
+    func destinationName(_ app: LinkedApp, store: PlanStore) -> String? {
+        let connections = store.connections
+        return (try? preferred(app == .reminders ? .reminder : .event,
+                               selectedID: app == .reminders ? connections.reminderListID : connections.eventCalendarID))?.title
     }
 
     /// "Add it again" for one removed item, on the person's tap. It looks again first: one that is back is
@@ -118,6 +126,9 @@ extension HubScheduleService: AppleRecords {
     /// the calendar preview like any new one, so this only forgets the removed one for it. The plan forgets the
     /// old one only once the new one is saved. `listIsGone`: the person says the list or calendar was deleted.
     func addAgain(_ key: LinkedKey, store: PlanStore, listIsGone: Bool = false) async throws {
+        // One at a time for an item: a second tap before the first is saved would make two.
+        guard addingAgain.insert(key).inserted else { return }
+        defer { addingAgain.remove(key) }
         try await permission(key.app == .reminders ? .reminder : .event)
         await HubAppleSync.shared.run(store: store)
         let window = LinkedSync.eventWindow(store.data, today: Date())
@@ -154,8 +165,10 @@ extension HubScheduleService: AppleRecords {
                     store.healthWorkspace.milestones[index].calendarEventID = event.eventIdentifier
                 }
             case (_, .reminders):
-                let calendar = try preferred(.reminder, selectedID: store.connections.reminderListID)
-                    ?? destination(.reminder, resolvedID: nil)
+                // Never a new list here: the person has not seen one named.
+                guard let calendar = try preferred(.reminder, selectedID: store.connections.reminderListID) else {
+                    throw HubScheduleError.message("Choose a reminder list in Connections first. Nothing was made.")
+                }
                 let reminder = EKReminder(eventStore: events)
                 reminder.calendar = calendar
                 if let due {
