@@ -98,6 +98,11 @@ def many(name, of, note="", **kw):
     return F(name, "list", note, of=of, **kw)
 
 
+def keyed(name, of, note="", **kw):
+    """An object whose keys are names and whose values are all of one type."""
+    return F(name, "map", note, of=of, **kw)
+
+
 def texts(name, note="", example=None, **kw):
     return F(name, "list", note, ["Example"] if example is None else example, of="text", **kw)
 
@@ -609,6 +614,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         ident("example-milestone", "unique within `milestones`"), text("title", example="Checkup"),
         whole("dayOffset", "0 is day 1", 6, low=0, high=36599),
         day("fixedDate", "a date that does not move with the start; wins over `dayOffset`", blank=True),
+        day("movedDate", "written by the app: the day it was moved to in Reminders or Calendar; wins over `dayOffset`",
+            blank=True),
         clock("time", blank=True), text("detail"), flag("completed", example=False),
         text("reminderID", "written by the app", "example-reminder"),
         text("calendarEventID", "written by the app", "example-calendar-event"),
@@ -755,6 +762,27 @@ TYPES: dict[str, tuple[str, list[F]]] = {
     "HubConnections": ("Which Apple lists the app uses. The app writes it.", [
         text("reminderListID", example="example-list"), text("eventCalendarID", example="example-calendar"),
         text("lastReminderSync"), text("lastCalendarSync"), text("syncNote"),
+        one("sync", "AppleSync", "written by the app: what keeps linked reminders and events in step"),
+    ]),
+    "AppleSync": ("Keeping linked reminders and events in step. The app writes it.", [
+        flag("automatic", "false turns writing and taking in changes off; on when absent"),
+        keyed("items", "LinkedState", "one per linked reminder or event, keyed like \"reminder/checkpoint/example-milestone\""),
+        day("firstWrite", "the day Hub first changed one without a preview"), flag("firstWriteSeen"),
+    ]),
+    "LinkedState": ("What Hub and Apple's app last agreed on for one item. The app writes it.", [
+        text("link", "the identifier it was seen under", "example-link"),
+        text("base", "the sprint its date was counted from", "example-cycle|2027-01-01"),
+        text("when", "the date, date and time, or time both last agreed on", "2027-01-15 09:30"),
+        flag("done"), text("title", example="Checkup"),
+        one("change", "LinkedChange", "the last date taken in from Apple's app"),
+        one("retitle", "LinkedChange", "the last title taken in from Apple's app"),
+        text("check", "why nothing is being changed"), day("removed", "the day it was found deleted"),
+        text("held", "the plan's values after an Undo, which Hub then does not write on its own"),
+    ]),
+    "LinkedChange": ("A date or title taken from Reminders or Calendar, and what the plan held before. The app writes it.", [
+        day("on", "the day it was taken in"), text("from", "the value before", "2027-01-15 09:30"),
+        text("to", "the value taken in", "2027-01-17 09:30"), day("previousDate", "for Undo", blank=True),
+        clock("previousTime", "for Undo", blank=True), flag("seen", "true once the notice is dismissed"),
     ]),
     "MoveInPlan": ("Shopping for the move.", [
         month("month", "the month of the move", required=True), text("city", example="Sampletown"),
@@ -933,6 +961,8 @@ def example(name: str) -> dict:
             continue
         if field.kind == "object":
             row[field.name] = example(field.of)
+        elif field.kind == "map" and field.of in TYPES:
+            row[field.name] = {"example-link": example(field.of)}
         elif field.kind == "list" and field.of in TYPES:
             rows = []
             for change in field.items or [{}]:
@@ -1096,6 +1126,11 @@ def check_value(value: object, field: F, path: str, out: Found) -> None:
     elif field.kind == "map":
         if not isinstance(value, dict):
             out.error(path, "must be an object")
+            return
+        if field.of in TYPES:
+            # The keys hold the plan's own ids, so an error names the entry by its place.
+            for index, entry in enumerate(value.values()):
+                check_object(entry, field.of, f"{path}[{index}]", out)
             return
         for entry in value.values():
             words = entry if isinstance(entry, list) else [entry]

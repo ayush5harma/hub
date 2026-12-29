@@ -103,6 +103,7 @@ private struct HealthCheckpointRow: View {
     let when: String
     let toggle: @MainActor () -> Void
 
+    @Environment(PlanStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var symbolWidth = HubTheme.Size.rowSymbol
     private let area = HubTheme.Area.health
@@ -144,7 +145,9 @@ private struct HealthCheckpointRow: View {
         .buttonStyle(HubCardPressStyle())
         .animation(reduceMotion ? nil : .snappy, value: milestone.completed)
         .sensoryFeedback(.selection, trigger: milestone.completed)
-        .accessibilityLabel(Text([milestone.title, when, kind, milestone.requiresClinicalConfirmation ? "Confirm with your clinician" : ""]
+        .accessibilityLabel(Text(([milestone.title, when, kind]
+            + LinkedSync.lines(store.data, LinkedItem(.checkpoint, milestone.id)).map(\.text)
+            + [milestone.requiresClinicalConfirmation ? "Confirm with your clinician" : ""])
             .filter { !$0.isEmpty }.joined(separator: ", ")))
         .accessibilityValue(Text(milestone.completed ? "Recorded" : "Not recorded"))
         .accessibilityAddTraits(.isToggle)

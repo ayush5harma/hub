@@ -221,4 +221,25 @@ import Testing
         #expect(LinkedSync.lines(plan, week4).first?.app == .calendar)
         #expect(LinkedSync.lines(plan, LinkedItem(.todo, "papers")).isEmpty)
     }
+
+    /// A test launch must not reach the person's Reminders and Calendar on a device.
+    @Test func onlyThePersonsOwnLaunchOrAContainedOneMaySync() {
+        func may(underTest: Bool = false, stubbed: Bool = false, standIn: Bool = false, confined: Bool = false,
+                 simulator: Bool = false) -> Bool {
+            LinkedSync.maySync(underTest: underTest, stubbedSchedule: stubbed, standInPlan: standIn,
+                               confined: confined, simulator: simulator)
+        }
+        #expect(may())
+        #expect(!may(underTest: true, simulator: true))
+        #expect(!may(stubbed: true, simulator: true), "the screen tests' fake schedule reads nothing real")
+        #expect(!may(standIn: true), "a demo or throwaway plan on a device")
+        #expect(may(standIn: true, confined: true), "held to the test's own list and calendar")
+        #expect(may(standIn: true, simulator: true), "a simulator's store is its own")
+    }
+
+    @Test func aRecordedChangeWithKeysMissingStillLoadsThePlan() throws {
+        let sync = try JSONDecoder().decode(AppleSync.self, from: Data(#"{"items":{"example-link":{"change":{}}}}"#.utf8))
+        #expect(sync.items?["example-link"]?.change == LinkedChange(on: "", from: "", to: ""))
+        #expect(sync.isAutomatic)
+    }
 }

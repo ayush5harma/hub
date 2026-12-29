@@ -67,7 +67,7 @@ final class HubAppleSync {
     }
 
     private func pass(store: PlanStore, now: Date) async {
-        guard store.recovery == nil, !store.isSample else { return }
+        guard store.recovery == nil, !store.isSample, !(records is HubScheduleService) || Self.mayReachApple else { return }
         let read = await records.read()
         guard read.reminders != nil || read.events != nil else { return }
         // Nothing below waits, so the plan cannot change between being read and being written back.
@@ -81,6 +81,22 @@ final class HubAppleSync {
         let written = records.write(result.writes, plan: store.data)
         if !written.isEmpty { store.data = LinkedSync.wrote(store.data, written, today: today) }
     }
+
+    private static let mayReachApple: Bool = {
+        #if DEBUG
+        #if targetEnvironment(simulator)
+        let simulator = true
+        #else
+        let simulator = false
+        #endif
+        return LinkedSync.maySync(underTest: NSClassFromString("XCTestCase") != nil,
+                                  stubbedSchedule: ProcessInfo.processInfo.arguments.contains(SprintScheduleStub.argument),
+                                  standInPlan: PlanStore.launchDirectory() != nil,
+                                  confined: HubScheduleService.onlyTitle != nil, simulator: simulator)
+        #else
+        return true
+        #endif
+    }()
 
     func setAutomatic(_ on: Bool, store: PlanStore) {
         var sync = store.connections.sync ?? AppleSync()

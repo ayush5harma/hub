@@ -678,6 +678,7 @@
      "title": "Checkup",
      "dayOffset": 6,
      "fixedDate": "2027-01-15",
+     "movedDate": "2027-01-15",
      "time": "09:30",
      "detail": "",
      "completed": false,
@@ -724,6 +725,7 @@
        "title": "Checkup",
        "dayOffset": 6,
        "fixedDate": "2027-01-15",
+       "movedDate": "2027-01-15",
        "time": "09:30",
        "detail": "",
        "completed": false,
@@ -933,7 +935,40 @@
    "eventCalendarID": "example-calendar",
    "lastReminderSync": "",
    "lastCalendarSync": "",
-   "syncNote": ""
+   "syncNote": "",
+   "sync": {
+    "automatic": true,
+    "items": {
+     "example-link": {
+      "link": "example-link",
+      "base": "example-cycle|2027-01-01",
+      "when": "2027-01-15 09:30",
+      "done": true,
+      "title": "Checkup",
+      "change": {
+       "on": "2027-01-15",
+       "from": "2027-01-15 09:30",
+       "to": "2027-01-17 09:30",
+       "previousDate": "2027-01-15",
+       "previousTime": "09:30",
+       "seen": true
+      },
+      "retitle": {
+       "on": "2027-01-15",
+       "from": "2027-01-15 09:30",
+       "to": "2027-01-17 09:30",
+       "previousDate": "2027-01-15",
+       "previousTime": "09:30",
+       "seen": true
+      },
+      "check": "",
+      "removed": "2027-01-15",
+      "held": ""
+     }
+    },
+    "firstWrite": "2027-01-15",
+    "firstWriteSeen": true
+   }
   },
   "meetingPreparation": {
    "referenceBrief": [
@@ -1543,6 +1578,7 @@
   "/healthWorkspace/milestones/0/title",
   "/healthWorkspace/milestones/0/dayOffset",
   "/healthWorkspace/milestones/0/fixedDate",
+  "/healthWorkspace/milestones/0/movedDate",
   "/healthWorkspace/milestones/0/time",
   "/healthWorkspace/milestones/0/detail",
   "/healthWorkspace/milestones/0/completed",
@@ -1720,6 +1756,27 @@
   "/hubConnections/lastReminderSync",
   "/hubConnections/lastCalendarSync",
   "/hubConnections/syncNote",
+  "/hubConnections/sync",
+  "/hubConnections/sync/automatic",
+  "/hubConnections/sync/items",
+  "/hubConnections/sync/items/example-link/link",
+  "/hubConnections/sync/items/example-link/base",
+  "/hubConnections/sync/items/example-link/when",
+  "/hubConnections/sync/items/example-link/done",
+  "/hubConnections/sync/items/example-link/title",
+  "/hubConnections/sync/items/example-link/change",
+  "/hubConnections/sync/items/example-link/change/on",
+  "/hubConnections/sync/items/example-link/change/from",
+  "/hubConnections/sync/items/example-link/change/to",
+  "/hubConnections/sync/items/example-link/change/previousDate",
+  "/hubConnections/sync/items/example-link/change/previousTime",
+  "/hubConnections/sync/items/example-link/change/seen",
+  "/hubConnections/sync/items/example-link/retitle",
+  "/hubConnections/sync/items/example-link/check",
+  "/hubConnections/sync/items/example-link/removed",
+  "/hubConnections/sync/items/example-link/held",
+  "/hubConnections/sync/firstWrite",
+  "/hubConnections/sync/firstWriteSeen",
   "/meetingPreparation",
   "/meetingPreparation/referenceBrief",
   "/meetingPreparation/referenceBrief/0/id",

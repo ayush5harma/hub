@@ -248,6 +248,12 @@ extension LinkedSync {
         return lines
     }
 
+    /// Whether a launch may sync with the real Reminders and Calendar. A demo or throwaway plan on a device
+    /// must not reach the person's own unless the launch is confined to a test's list and calendar.
+    public static func maySync(underTest: Bool, stubbedSchedule: Bool, standInPlan: Bool, confined: Bool, simulator: Bool) -> Bool {
+        !underTest && !stubbedSchedule && (!standInPlan || confined || simulator)
+    }
+
     /// Before "Add it again": the removed one is forgotten, so the next preview offers to make it.
     public static func forgetting(_ plan: PlanData, _ key: LinkedKey) -> PlanData {
         var next = plan

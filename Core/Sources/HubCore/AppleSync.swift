@@ -2,7 +2,7 @@ import Foundation
 
 /// Keeping the reminders and events Hub has linked in step with the plan, both ways. What is stored is
 /// only what a three-way comparison needs: what Hub and Apple's apps last agreed on. Which way a
-/// difference goes is decided in the app (Hub/LinkedSyncRules.swift).
+/// difference goes is decided in LinkedSync.swift.
 public struct AppleSync: Codable, Equatable, Sendable {
     /// The switch in Connections; nil, as in every plan saved before it, is on.
     public var automatic: Bool?
@@ -75,6 +75,19 @@ public struct LinkedChange: Codable, Equatable, Sendable {
         self.on = on; self.from = from; self.to = to
         self.previousDate = previousDate; self.previousTime = previousTime; self.seen = seen
     }
+
+    /// A key missing from a file must not stop the whole plan loading.
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        on = try values.decodeIfPresent(String.self, forKey: .on) ?? ""
+        from = try values.decodeIfPresent(String.self, forKey: .from) ?? ""
+        to = try values.decodeIfPresent(String.self, forKey: .to) ?? ""
+        previousDate = try values.decodeIfPresent(String.self, forKey: .previousDate)
+        previousTime = try values.decodeIfPresent(String.self, forKey: .previousTime)
+        seen = try values.decodeIfPresent(Bool.self, forKey: .seen)
+    }
+
+    private enum CodingKeys: String, CodingKey { case on, from, to, previousDate, previousTime, seen }
 }
 
 public enum LinkedApp: String, Sendable, CaseIterable {

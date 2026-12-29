@@ -30,6 +30,10 @@ struct HubConnectionsView: View {
                 }
                 .padding(.vertical, 4)
             }
+            // A debug launch confined to one list and calendar says so; a test on a device waits for this.
+            if let only = HubScheduleService.onlyTitle {
+                Section { Text("This launch sees only the list and calendar named \(only).").accessibilityIdentifier("connections.only") }
+            }
             Section("Keep in step") {
                 Toggle("Keep in step automatically", isOn: Binding(
                     get: { store.connections.sync?.isAutomatic ?? true },
@@ -82,7 +86,7 @@ struct HubConnectionsView: View {
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
             }
             if let preview {
-                Section("\(preview.kind) preview · \(preview.destination)") {
+                Section {
                     Text("\(preview.writableCount) proposed changes · \(preview.rows.count) items reviewed")
                         .font(.headline)
                         .accessibilityIdentifier("connections.headline")
@@ -106,6 +110,9 @@ struct HubConnectionsView: View {
                     }
                     Text("Apply is in the bar below. A private local backup is saved before records are changed. Read the result below for actual counts and any skipped conflicts.")
                         .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+                } header: {
+                    Text("\(preview.kind) preview · \(preview.destination)")
+                        .accessibilityIdentifier("connections.destination")
                 }
             }
             if busy { Section { ProgressView("Working…") } }
