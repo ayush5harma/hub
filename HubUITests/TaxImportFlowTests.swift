@@ -7,7 +7,10 @@ final class TaxImportFlowTests: XCTestCase {
     private static let statement = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Core/Tests/HubCoreTests/Fixtures/ExampleTaxBankStatement.xlsx")
 
-    override func setUp() { continueAfterFailure = false }
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try UISourceTree.require("the example bank statement")
+    }
 
     private static func payslip(password: String? = nil) -> Data {
         let format = UIGraphicsPDFRendererFormat()

@@ -7,6 +7,8 @@ final class LoanStatementFlowTests: XCTestCase {
     private static let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent("Core/Tests/HubCoreTests/Fixtures/ExampleLoanStatement.xlsx")
 
+    override func setUpWithError() throws { try UISourceTree.require("the example loan statement") }
+
     @MainActor private func openLoan(uploading bytes: Data) -> XCUIApplication {
         let app = XCUIApplication.hub()
         app.launchArguments += ["-HubDemoRich", "-HubCardsStubBridge"]
