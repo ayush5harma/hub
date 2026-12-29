@@ -172,8 +172,11 @@ import XCTest
         XCTAssertEqual(rows.filter { $0.title.contains("Day 50 review") }.count, 1, "one row for the whole block")
         XCTAssertTrue(rows.first { $0.id == "event-m3" }?.detail.contains("You made this block repeat; Hub leaves it alone.") == true)
         let occurrences = await read().events.count
-        try applyPreview("Calendar")
-        var now = await dump("after Apply with the edited block").events.filter { $0.title == title }
+        // Nothing else has changed since set-up, so the edited block must leave nothing to write at all.
+        XCTAssertEqual(rows.filter { Self.writingActions.contains($0.action) }.map(\.summary), [], "nothing is left to write")
+        let apply = app.buttons["connections.apply"]
+        XCTAssertFalse(apply.exists && apply.isEnabled, "so no Apply is offered")
+        var now = await dump("after Preview with the edited block").events.filter { $0.title == title }
         XCTAssertEqual(now.map(\.fingerprint), edited.map(\.fingerprint), "no occurrence changed")
 
         try removeCheckpoint("m3")
