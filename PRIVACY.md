@@ -21,15 +21,15 @@ for a newer version, which is on until you switch it off.
 | Where it goes | What goes | When | How to keep it off |
 | --- | --- | --- | --- |
 | **Your own hub**, a server you run, and from it to **Anthropic**, whose Claude reads it | The app token, and what the next six rows list | Only once you enter a hub address and token | Do not set up a hub. **Settings > Hub connection** removes it |
-| Hub: card statement import | The statement's text with card numbers cut to their last four digits and the names and address lines you list replaced, and the card's issuer, its product (or your nickname for it) and its last four digits. The PDF and its password stay on the phone. Anything else printed on the statement goes as printed | When you press Send, after the screen shows you the text | Do not import statements; type card figures by hand |
+| Hub: card statement import | The statement's text with card numbers and any other run of nine or more digits cut to their last four, PAN and e-mail addresses removed and the names and address lines you list replaced, and the card's issuer, its product (or your nickname for it) and its last four digits. The PDF and its password stay on the phone. One gap: a run of nine or more digits followed by a dot and two digits is read as an amount and is not masked. Anything else printed on the statement goes as printed | When you press Send, after the screen shows you the text | Do not import statements; type card figures by hand |
 | Hub: Ask Hub | Your question, and a summary of that part of the app: dates, to-dos, the note text of linked Apple Reminders, money plan items with amounts, the loan's lender, sanctioned, drawn and outstanding amounts, rate and instalment, money held for others, card dues and which card to use, health plan and checkpoints, shopping list and walkthrough notes, and for a land record or case to-do its last answer, including the owner share the portal showed | When you ask | With no hub it is answered on the phone |
 | Hub: "Update with AI" | The text you paste, your bank balance, holdings with their values, the loan's lender and the money plan items it could change | When you press Update | Do not use it; make the change by hand |
 | Hub: research and checks | Shopping item names, budgets and notes with your city; your lender's name, benchmark and the pages to read; card issuers, products and their rules | When you tap. **Also by itself:** shopping items still waiting for research when the app comes forward, and the loan rate at most once a day when a check is due and you open the loan page | Disconnect the hub |
-| Hub: job search | Job titles, skills, lowest pay wanted, work mode, cities, companies to leave out and links already kept. Never your current pay or employer in this request (the résumé row below is another matter). Text of a recruiter message you paste | When you tap. **Also by itself** when you open Job switch, at most once in twelve hours | Keep no job titles in the search profile, or disconnect the hub |
+| Hub: job search | Job titles, skills, lowest pay wanted, work mode, cities, companies to leave out and links already kept. Never your current pay or employer in this request (the résumé row below is another matter). Text of a recruiter message you paste | When you tap. **Also by itself** when you open Job switch and the last answered search is over twelve hours old; a failed one can be sent again after ten minutes | Keep no job titles in the search profile, or disconnect the hub |
 | Hub: résumé and job fit | Your whole résumé as LaTeX source: name, contact details, employers and everything else written in it. To rate jobs, also the job titles, lowest pay wanted, work mode and cities from your search profile, and for each job its company, role, pay, place, link and saved note, ten jobs to a request. To update it, your instruction, your facts list and the job it is for | **Only when you act:** a button that says **Send my résumé**, **Send** on the résumé update screen, **Rebuild PDF**, or bringing in a LaTeX file that has no PDF, which your hub then builds. Opening Job switch sends no résumé | Keep no résumé in Hub, or disconnect the hub |
 | **Your own Google Sheet** (shared job ledger), through a script you deploy to your Google account | Job leads with their notes and status. Only if you turn each on: your to-dos and dates for the next 60 days, and their amounts. Under its own switch, **Share headline figures**, the figures Hub shows: bank and account balances and the lowest ahead, investments by name and value, tax, card bills, money held for others with those people's names, job-search counts and target pay, house, move-in, mutation and loan lines, the payoff months, and the health sprint's day, training and movement blocks (by kind, not by title) and the date of the next checkpoint. No documents, file names, account or card numbers, references, addresses, body measurements or medication names; four or more digits together in a typed name or title are masked | While a sheet is connected: whenever Hub opens or comes to the front (at most once a minute), after changes in Job switch, and on **Sync now** or pull to refresh | Do not connect a sheet. **Disconnect** removes it, and empties the figures' tab first or says that it could not. The sharing switches start off and are chosen on this phone alone: no imported or restored file, plan update, reset or undo turns one on. Whoever owns the script, and anyone or any assistant who can open the sheet, can read what is sent |
 | **INDmoney** (mcp.indmoney.com) | A sign-in on INDmoney's own page, then a request for your holdings. Hub removes its access afterwards and keeps no token. The sign-in never goes to your hub, but saving the figures does: Hub puts them in "Update with AI", and tapping Send sends them to your hub, then Anthropic | Only when you tap the INDmoney refresh, which is offered only with a hub connected | Do not use it; enter holdings by hand or from a file |
-| **Madhya Pradesh government portals** (webgis2.mpbhulekh.gov.in, rcms.mp.gov.in) | The district, village and survey numbers, or the case reference number, of a to-do that carries such a check. Hub reads the portal's captcha on the phone | When you press check, **and by itself** when you open that to-do and the last answer is a day old | Keep no to-do with a land record or case check |
+| **Madhya Pradesh government portals** (webgis2.mpbhulekh.gov.in, rcms.mp.gov.in) | The district, village and survey numbers, or the case reference number, of a to-do that carries such a check. Hub reads the portal's captcha on the phone | When you press check, **and by itself** when you open that to-do with no answer yet, or one a day old | Keep no to-do with a land record or case check |
 
 ## Apple and iOS
 
@@ -37,7 +37,7 @@ for a newer version, which is on until you switch it off.
 | --- | --- | --- | --- |
 | Apple Intelligence | Nothing leaves: the model on the phone answers. A build can be made to use Apple's Private Cloud Compute; the published one does not | When you ask with no hub | Turn off Apple Intelligence in iOS Settings |
 | Siri and Shortcuts | What you say, handled as your Siri settings say | When you use them | Do not use Hub's shortcuts |
-| Reminders and Calendar | The entries you preview and apply. If that list or calendar is in iCloud, Google or another account, they sync there | Only after you grant access and apply | Do not grant access, or pick a list kept on the phone |
+| Reminders and Calendar | The entries you preview and apply. A tick or untick of a to-do linked to a reminder, written at once with no preview. What you ask Siri or Shortcuts to add, move or complete, and notes you have them add to a reminder. If that list or calendar is in iCloud, Google or another account, all of it syncs there | Only after you grant access, and then when you apply, tick or ask | Do not grant access, or pick a list kept on the phone |
 | iCloud or computer backup of the whole phone | Hub's files. Keychain items are tied to this device | As your iOS backup settings say | Turn off Hub under iCloud Backup in iOS Settings |
 | Clipboard | A brief, message or price list you copy. Universal Clipboard can offer it to your other Apple devices | When you tap Copy | Do not copy |
 
@@ -49,8 +49,8 @@ for a newer version, which is on until you switch it off.
   only after you agree, and a connection the file does not hold stays.
 - **A profile folder** you export holds your plan, cards, papers, photos, résumé,
   name, the areas switched off and the hub and sheet addresses as plain files,
-  where you save it. It is not encrypted and holds no token, key or saved
-  password.
+  where you save it. It is not encrypted and holds no token, key, saved
+  password or sharing switch.
 - **Exports, reports, shared documents** go wherever you share them, and are not
   encrypted.
 - **Links** (a map, a product, a source page, a job posting, claude.ai) open in
@@ -59,8 +59,8 @@ for a newer version, which is on until you switch it off.
 ## On the phone
 
 The widget, where a build has one, reads a short summary that can include
-amounts, health progress and your latest weight, so it is visible on your Home
-Screen to whoever can see it. Hub does not read or write Apple Health. It asks
+amounts, the next money plan item, a card bill's name and date, the next house
+to-do and sprint progress, so it is visible on your Home Screen to whoever can see it. Hub does not read or write Apple Health. It asks
 for Reminders or Calendar access only when you use those features, and sees a
 photo or video only when you pick it.
 

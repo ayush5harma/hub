@@ -10,7 +10,8 @@ Every part is optional. Hub ignores anything it does not know.
     python3 scripts/hub_profile.py init ~/HubProfile     # writes this template into an empty folder
     python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
 
-`check` prints file names, counts and the paths of wrong fields, never what a field holds. It applies the app's
+`check` prints file names, counts, the paths of wrong fields and what is expected there. It never prints
+amounts, but it can print identifiers (such as your team and app ids) and file names from your profile. It applies the app's
 own rules to the plan, so a plan it passes is one the app loads; every field is in
 [docs/PLAN-FORMAT.md](https://github.com/ayush5harma/hub/blob/main/docs/PLAN-FORMAT.md). No Mac? Copy the
 folder's layout by hand in the Files app; the app checks it again before it imports anything.
@@ -87,6 +88,8 @@ a row deleted in the app moves the later ones up:
     { "op": "replace", "path": "/tasks/3/notes", "value": "Bring two photographs." }
 
 `check` refuses an update that changes or removes a numbered row without such a `test` on that row.
+An `add` is not checked against what you deleted: an update that adds an item you had removed in the app
+brings it back.
 
 Then check it before you send or build it:
 
@@ -139,7 +142,8 @@ put one on what you are about to overwrite. A phone applies an `id` once. The ex
 ## Signing, for `release_personal.sh`
 
 Xcode signs a build you run from `Hub-local.xcodeproj` itself and needs none of this. The release script signs
-with `codesign`, so `build.json` names these:
+with `codesign`, so `build.json` names these. `check` refuses a `signing.identity` that is still the example,
+and, once you name a certificate, entitlement files that still hold the example team or ids.
 
 | `build.json` | What it is | Where it comes from |
 | --- | --- | --- |
