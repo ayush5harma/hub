@@ -61,6 +61,26 @@ private func validate(_ actions: [HubProposedAction], allowed: [HubActionKind] =
 
 @Suite("Ask Hub contract")
 struct HubAssistantContractTests {
+    /// The card named a calendar called "Calendar" whatever the plan's was (30 Dec 2026).
+    @Test("A new event's card names the calendar it will go to")
+    func theCardNamesTheCalendar() throws {
+        func target(_ connections: HubConnections?, resolved: String? = nil) throws -> String? {
+            var plan = fixturePlan()
+            plan.hubConnections = connections
+            var targets = HubAssistantTargets(plan: plan, reminders: nil)
+            targets.eventCalendarTitle = resolved
+            let proposal = HubProposedAction(kind: "createEvent", title: "Example", start: "2027-01-05T08:00", end: "2027-01-05T09:00")
+            return try HubAssistantValidator.validate(HubAssistantReply(answer: "Example.", actions: [proposal]),
+                                                      allowed: [.createEvent], targets: targets, today: today).actions.first?.target
+        }
+        var picked = HubConnections()
+        picked.chooseEventCalendar("w")
+        #expect(try target(nil) == "New event ‘Example’ in the calendar ‘Calendar’")
+        #expect(try target(picked) == "New event ‘Example’ in the calendar chosen in Connections")
+        #expect(try target(.forNewPlan) == "New event ‘Example’ in your default calendar")
+        #expect(try target(picked, resolved: "Example work") == "New event ‘Example’ in the calendar ‘Example work’")
+    }
+
     @Test("Everything an action would write is in its preview")
     func thePreviewShowsWhatIsWritten() throws {
         let note = "Line one\nhttps://example.com/pay"

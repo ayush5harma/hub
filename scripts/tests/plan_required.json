@@ -992,7 +992,8 @@
     "Example shared"
    ],
    "eventCalendarName": "",
-   "reminderListByName": false
+   "reminderListByName": false,
+   "eventsFollowPick": true
   },
   "meetingPreparation": {
    "referenceBrief": [
@@ -1865,6 +1866,7 @@
   "/hubConnections/calendarsLeftAlone",
   "/hubConnections/eventCalendarName",
   "/hubConnections/reminderListByName",
+  "/hubConnections/eventsFollowPick",
   "/meetingPreparation",
   "/meetingPreparation/referenceBrief",
   "/meetingPreparation/referenceBrief/0/id",

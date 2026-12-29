@@ -13,11 +13,14 @@ public struct HubConnections: Codable, Sendable {
     public var calendarsLeftAlone: [String]?
     public var eventCalendarName: String?
     public var reminderListByName: Bool?
+    /// Set when a calendar is picked in Connections: new events follow the pick, and on Automatic again the
+    /// plan's own name stands, which overwriting the name could not give back.
+    public var eventsFollowPick: Bool?
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case reminderListID, eventCalendarID, lastReminderSync, lastCalendarSync, syncNote, sync
-        case calendarsLeftAlone, eventCalendarName, reminderListByName
+        case calendarsLeftAlone, eventCalendarName, reminderListByName, eventsFollowPick
     }
 
     /// Every key is optional on the way in: the 3.1 data patch removes `eventCalendarID` so the
@@ -34,6 +37,7 @@ public struct HubConnections: Codable, Sendable {
         calendarsLeftAlone = try container.decodeIfPresent([String].self, forKey: .calendarsLeftAlone)
         eventCalendarName = try container.decodeIfPresent(String.self, forKey: .eventCalendarName)
         reminderListByName = try container.decodeIfPresent(Bool.self, forKey: .reminderListByName)
+        eventsFollowPick = try container.decodeIfPresent(Bool.self, forKey: .eventsFollowPick)
     }
 }
 

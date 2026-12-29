@@ -1260,7 +1260,7 @@ One thing to settle.
 
 ## HubConnections
 
-Which Apple lists and calendars the app uses. The app writes it; the last three are yours to set too.
+Which Apple lists and calendars the app uses. The app writes it. The last four are yours to set, but a phone that has a plan keeps its own: an imported file only adds to `calendarsLeftAlone`, and an update changes none of them
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
@@ -1273,6 +1273,7 @@ Which Apple lists and calendars the app uses. The app writes it; the last three 
 | `calendarsLeftAlone` | list; each is text |  | names of calendars Hub never writes to, matched ignoring case and outer spaces; `[]` leaves none alone. Absent, as in a plan from an earlier Hub: `["Family"]` | `["Example shared"]` |
 | `eventCalendarName` | text |  | the iCloud calendar new events go to; `""` for the calendar chosen in Connections, else the device's default. Absent, as in a plan from an earlier Hub: `"Calendar"` | `""` |
 | `reminderListByName` | true or false |  | with no list chosen: true looks for one list with Master Plan in its name, then Hub Health; false uses the default list. Absent, as in a plan from an earlier Hub: true | `false` |
+| `eventsFollowPick` | true or false |  | written by the app when a calendar is picked in Connections: new events follow the pick | `true` |
 
 ## AppleSync
 

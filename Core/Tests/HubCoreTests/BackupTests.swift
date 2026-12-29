@@ -317,20 +317,83 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(PlanData.self, from: data).financeWorkspace, finance)
     }
 
-    /// The restore rewrites `hubConnections` to keep this phone's sync record; the name settings stay the file's.
-    func testTheCalendarAndListNamesComeBackFromABackup() throws {
-        var plan = PlanData.blank(today: "2027-01-05")
-        plan.hubConnections?.calendarsLeftAlone = ["Example shared"]
-        plan.hubConnections?.eventCalendarName = "Example work"
-        plan.hubConnections?.reminderListByName = true
-        plan.hubConnections?.sync = AppleSync(agreed: true)
-        try phone.fill("a")
+    // MARK: where events and reminders go is this phone's choice
+
+    private func writeConnections(_ connections: HubConnections?) throws {
+        var plan = PlanData()
+        plan.hubConnections = connections
         try phone.write(planPath, JSONEncoder().encode(plan))
+    }
+
+    private func savedConnections() throws -> HubConnections {
+        try JSONDecoder().decode(PlanData.self, from: XCTUnwrap(phone.files[planPath])).hubConnections ?? HubConnections()
+    }
+
+    private var redirecting: HubConnections {
+        var connections = HubConnections.forNewPlan
+        connections.eventCalendarName = "Example team"
+        connections.reminderListByName = true
+        connections.eventCalendarID = "theirs"
+        connections.calendarsLeftAlone = ["Example club"]
+        return connections
+    }
+
+    private func backUpWith(_ connections: HubConnections?) throws -> URL {
+        try phone.fill("a")
+        try writeConnections(connections)
         let file = try phone.backUp(password: nil)
         phone.wipe()
+        return file
+    }
+
+    func testAFreshPhoneTakesTheFilesNamesAndThePreviewSaysSo() throws {
+        let file = try backUpWith(redirecting)
+        XCTAssertEqual(try phone.engine.destinationNotes(phone.engine.open(file, password: nil)),
+                       ["New events go to the calendar named Example team.", "Reminders go to the list found by name."])
         try phone.restore(file)
-        let restored = try JSONDecoder().decode(PlanData.self, from: XCTUnwrap(phone.files[planPath]))
-        XCTAssertEqual(restored.calendarRules, plan.calendarRules)
+        XCTAssertEqual(try savedConnections().calendarRules, redirecting.calendarRules)
+        XCTAssertEqual(try savedConnections().eventCalendarID, "theirs")
+    }
+
+    func testAPhoneWithAPlanKeepsItsOwnThroughARestoreAndItsUndo() throws {
+        let file = try backUpWith(redirecting)
+        var mine = HubConnections.forNewPlan
+        mine.chooseEventCalendar("mine")
+        mine.reminderListID = "my-list"
+        mine.leaveAlone("Example shared", true)
+        try writeConnections(mine)
+        XCTAssertEqual(try phone.engine.destinationNotes(phone.engine.open(file, password: nil)), [], "nothing changes")
+        try phone.restore(file)
+        var kept = try savedConnections()
+        XCTAssertEqual([kept.eventCalendarID, kept.reminderListID], ["mine", "my-list"])
+        XCTAssertEqual(kept.eventCalendarName, "")
+        XCTAssertEqual(kept.reminderListByName, false)
+        XCTAssertEqual(kept.calendarRules.leftAlone, ["Example shared", "Example club"])
+        kept.leaveAlone("Example later", true)
+        try writeConnections(kept)
+        try phone.engine.undoRestore()
+        XCTAssertEqual(try savedConnections().calendarRules.leftAlone,
+                       ["Example shared", "Example club", "Example later"], "what was added since stays left alone")
+        XCTAssertEqual(try savedConnections().eventCalendarID, "mine")
+    }
+
+    func testAnOldPhoneRestoringANewFileKeepsItsOldNames() throws {
+        let file = try backUpWith(redirecting)
+        try writeConnections(nil)
+        try phone.restore(file)
+        let kept = try savedConnections()
+        XCTAssertEqual(kept.calendarRules.eventCalendarName, "Calendar")
+        XCTAssertTrue(kept.calendarRules.reminderListByName)
+        XCTAssertEqual(kept.calendarRules.leftAlone, ["Family", "Example club"])
+        XCTAssertEqual(kept.eventCalendarID, "")
+    }
+
+    func testANewPhoneRestoringAnOldFileStaysNewAndLeavesFamilyAloneToo() throws {
+        let file = try backUpWith(nil)
+        try writeConnections(.forNewPlan)
+        try phone.restore(file)
+        XCTAssertEqual(try savedConnections().calendarRules,
+                       HubCalendarRules(leftAlone: ["Family"], eventCalendarName: "", reminderListByName: false))
     }
 
     // MARK: writing to Reminders and Calendar is this phone's choice

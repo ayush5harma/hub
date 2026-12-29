@@ -56,6 +56,8 @@ final class CalendarRulesTests: XCTestCase {
         connections.chooseEventCalendar("w")
         XCTAssertEqual(connections.eventCalendarID, "w")
         XCTAssertEqual(connections.calendarRules.eventCalendarName, "")
+        XCTAssertNil(connections.eventCalendarName, "the plan's own name is not overwritten by a pick")
+        XCTAssertEqual(connections.automaticEventCalendarName, "Calendar", "what Automatic goes back to")
         XCTAssertEqual(connections.calendarRules.leftAlone, ["Family"], "nothing else changes")
         XCTAssertTrue(connections.calendarRules.reminderListByName)
     }
@@ -217,18 +219,6 @@ final class CalendarRulesTests: XCTestCase {
         return plan
     }
 
-    func testAnUpdateGroupCanSetAllThree() throws {
-        let plan = PlanData.blank(today: "2027-01-05")
-        let group = PlanPatchGroup(id: "names", summary: "Example", ops: [
-            PlanPatchOp(op: "add", path: "/hubConnections/calendarsLeftAlone", value: .array([.string("Example shared")])),
-            PlanPatchOp(op: "add", path: "/hubConnections/eventCalendarName", value: .string("Example work")),
-            PlanPatchOp(op: "add", path: "/hubConnections/reminderListByName", value: .bool(true)),
-        ])
-        let outcome = PlanPatchEngine.apply(groups: [group], to: plan, today: "2027-01-05")
-        XCTAssertEqual(outcome.decided.map(\.result), [.applied])
-        XCTAssertEqual(outcome.plan.calendarRules, customised().calendarRules)
-    }
-
     func testAnExportedProfileBringsThemBack() throws {
         let scratch = try ScratchProfile(); defer { scratch.remove() }
         let folder = scratch.root.appendingPathComponent("out")
@@ -237,8 +227,140 @@ final class CalendarRulesTests: XCTestCase {
         XCTAssertEqual(plan.calendarRules, customised().calendarRules)
     }
 
-    /// A restore brings the plan's own file back; only the sync record is the phone's (BackupEngine.keepOwnSync).
-    func testSharingRulesKeepThemThroughWritersOfOutsideContent() {
-        XCTAssertEqual(customised().keepingSharing(of: PlanData.blank(today: "2027-01-05")).calendarRules, customised().calendarRules)
+    // MARK: what a device chose, no outside file redirects
+
+    private func plan(_ edit: (inout HubConnections) -> Void) -> PlanData {
+        var plan = PlanData.blank(today: "2027-01-05")
+        edit(&plan.hubConnections!)
+        return plan
+    }
+
+    /// A plan from before the settings, on a device that already has it.
+    private var oldPlan: PlanData {
+        var plan = PlanData.blank(today: "2027-01-05")
+        plan.hubConnections = nil
+        return plan
+    }
+
+    private var redirecting: PlanData {
+        plan {
+            $0.eventCalendarName = "Example team"; $0.reminderListByName = true
+            $0.eventCalendarID = "theirs"; $0.reminderListID = "their-list"
+        }
+    }
+
+    func testAFileCannotRedirectWhatThisDeviceChose() {
+        let own = plan { $0.chooseEventCalendar("mine"); $0.reminderListID = "my-list"; $0.leaveAlone("Example shared", true) }
+        let kept = redirecting.keepingSharing(of: own)
+        XCTAssertEqual(kept.calendarRules, own.calendarRules)
+        XCTAssertEqual(kept.hubConnections?.eventCalendarID, "mine")
+        XCTAssertEqual(kept.hubConnections?.reminderListID, "my-list")
+        var silent = redirecting
+        silent.hubConnections = nil
+        XCTAssertEqual(silent.keepingSharing(of: own).hubConnections?.eventCalendarID, "mine", "a file with none")
+    }
+
+    func testWhatIsLeftAloneIsTheDevicesAndTheFilesTogether() {
+        let file = plan { $0.calendarsLeftAlone = ["Example club", " example SHARED ", ""] }
+        let own = plan { $0.leaveAlone("Example shared", true) }
+        XCTAssertEqual(file.keepingSharing(of: own).calendarRules.leftAlone, ["Example shared", "Example club"])
+    }
+
+    func testAnOldPlanRestoringANewFileStaysOld() {
+        let kept = redirecting.keepingSharing(of: oldPlan)
+        XCTAssertEqual(kept.calendarRules, old)
+        XCTAssertNil(kept.hubConnections?.eventCalendarName)
+        XCTAssertNil(kept.hubConnections?.reminderListByName)
+    }
+
+    func testANewPlanRestoringAnOldFileKeepsItsNamesAndAlsoLeavesFamilyAlone() {
+        let kept = oldPlan.keepingSharing(of: PlanData.blank(today: "2027-01-05"))
+        XCTAssertEqual(kept.calendarRules,
+                       HubCalendarRules(leftAlone: ["Family"], eventCalendarName: "", reminderListByName: false))
+    }
+
+    func testAnOldPlanTakingAnOldFileGainsNothing() {
+        let kept = oldPlan.keepingSharing(of: oldPlan)
+        XCTAssertNil(kept.hubConnections)
+    }
+
+    func testADeviceWithNoPlanOfItsOwnTakesTheFiles() {
+        let kept = redirecting.keepingSharing(of: PlanData.blank(today: "2027-01-05"), hasPlan: false)
+        XCTAssertEqual(kept.calendarRules, redirecting.calendarRules)
+        XCTAssertEqual(kept.hubConnections?.eventCalendarID, "theirs")
+        XCTAssertNil(oldPlan.keepingSharing(of: PlanData.blank(today: "2027-01-05"), hasPlan: false).hubConnections)
+    }
+
+    func testAnUpdateGroupCanChangeNoneOfTheNames() {
+        let plan = plan { $0.chooseEventCalendar("mine"); $0.leaveAlone("Example shared", true) }
+        let changes: [(String, JSONValue)] = [
+            ("/hubConnections/calendarsLeftAlone", .array([])),
+            ("/hubConnections/calendarsLeftAlone", .array([.string("Example club")])),
+            ("/hubConnections/eventCalendarName", .string("Example team")),
+            ("/hubConnections/reminderListByName", .bool(true)),
+            ("/hubConnections/eventsFollowPick", .bool(false)),
+            ("/hubConnections", .object([:])),
+        ]
+        for (path, value) in changes {
+            let group = PlanPatchGroup(id: "names", summary: "Example",
+                                       ops: [PlanPatchOp(op: "add", path: path, value: value)])
+            let outcome = PlanPatchEngine.apply(groups: [group], to: plan, today: "2027-01-05")
+            XCTAssertEqual(outcome.plan.calendarRules, plan.calendarRules, path)
+            XCTAssertEqual(outcome.plan.hubConnections?.eventsFollowPick, true, path)
+        }
+        let gone = PlanPatchGroup(id: "gone", summary: "Example", ops: [PlanPatchOp(op: "remove", path: "/hubConnections")])
+        XCTAssertEqual(PlanPatchEngine.apply(groups: [gone], to: plan, today: "2027-01-05").plan.calendarRules,
+                       plan.calendarRules)
+    }
+
+    /// The 3.1 patch clears the saved calendar so a phone uses its plan's; an identifier stays writable.
+    func testAnUpdateGroupCanStillClearAChosenCalendar() {
+        let plan = plan { $0.eventCalendarID = "mine" }
+        let group = PlanPatchGroup(id: "clear", summary: "Example",
+                                   ops: [PlanPatchOp(op: "remove", path: "/hubConnections/eventCalendarID")])
+        XCTAssertEqual(PlanPatchEngine.apply(groups: [group], to: plan, today: "2027-01-05").plan.hubConnections?.eventCalendarID, "")
+    }
+
+    // MARK: Automatic, again
+
+    func testAutomaticAfterAPickGoesBackToTheOldPlansCalendar() throws {
+        let all = [calendar("c", "Calendar"), calendar("w", "Work")]
+        var connections = HubConnections()
+        connections.chooseEventCalendar("w")
+        XCTAssertEqual(try connections.calendarRules.newEventCalendar(all, savedID: "w", defaultID: "w").id, "w")
+        connections.chooseEventCalendar("")
+        XCTAssertEqual(connections.calendarRules, old)
+        XCTAssertEqual(try connections.calendarRules.newEventCalendar(all, savedID: "", defaultID: "w").id, "c")
+    }
+
+    func testAPartialRecordFromBeforeReadsAsOldAndItsPickStillFollows() throws {
+        var tree = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(PlanData.blank(today: "2027-01-05")))
+            as? [String: Any])
+        tree["hubConnections"] = ["reminderListID": "example-list"]
+        var read = try PlanData.read(JSONSerialization.data(withJSONObject: tree)).plan
+        XCTAssertEqual(read.calendarRules, old)
+        XCTAssertEqual(read.hubConnections?.reminderListID, "example-list")
+        XCTAssertNil(read.hubConnections?.eventsFollowPick)
+        read.hubConnections?.chooseEventCalendar("w")
+        XCTAssertEqual(read.calendarRules.eventCalendarName, "")
+        XCTAssertEqual(try PlanData.read(JSONEncoder().encode(read)).plan.calendarRules, read.calendarRules)
+    }
+
+    // MARK: a plan that cannot be read, and what a preview says
+
+    func testAnUnreadablePlanCountsAsAnOldOne() throws {
+        XCTAssertEqual(HubConnections.saved(in: Data("not a plan".utf8)).calendarRules, old)
+        XCTAssertEqual(HubConnections.saved(in: Data(#"{"hubConnections":7}"#.utf8)).calendarRules, old)
+        let readable = try JSONEncoder().encode(plan { $0.leaveAlone("Example shared", true) })
+        XCTAssertEqual(HubConnections.saved(in: readable).calendarRules.leftAlone, ["Example shared"])
+        let carried = HubConnections.forNewPlan.keepingDestinations(of: HubConnections.saved(in: Data()))
+        XCTAssertEqual(carried.calendarRules, old)
+    }
+
+    func testAPreviewNamesWhereEventsAndRemindersWouldGo() {
+        XCTAssertEqual(HubConnections().destinationSentences,
+                       ["New events go to the calendar named Calendar.", "Reminders go to the list found by name."])
+        XCTAssertEqual(HubConnections.forNewPlan.destinationSentences, [])
+        XCTAssertEqual(redirecting.hubConnections?.destinationSentences.first, "New events go to the calendar named Example team.")
     }
 }

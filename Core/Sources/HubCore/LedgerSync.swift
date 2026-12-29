@@ -164,13 +164,20 @@ public struct LedgerState: Codable, Equatable, Sendable {
 }
 
 extension PlanData {
-    /// This plan as it may take the place of `own` on the phone: see `LedgerState.keepSharing` and
-    /// `AppleSync.kept`. Every writer of outside content goes through here.
-    public func keepingSharing(of own: PlanData, linksStand: Bool = false) -> PlanData {
+    /// This plan as it may take the place of `own` on the phone: see `LedgerState.keepSharing`,
+    /// `AppleSync.kept` and `HubConnections.keepingDestinations`. Every writer of outside content goes through
+    /// here. `hasPlan`: false on a device with no plan of its own yet, which takes the file's calendar and list
+    /// choices. `linksStand`: an update to `own` itself.
+    public func keepingSharing(of own: PlanData, linksStand: Bool = false, hasPlan: Bool = true) -> PlanData {
         var next = self
         var state = next.ledger ?? LedgerState()
         state.keepSharing(of: own.ledger)
         if next.ledger != nil || state != LedgerState() { next.ledger = state }
+        if hasPlan {
+            let theirs = next.hubConnections ?? HubConnections()
+            let kept = theirs.keepingDestinations(of: own.hubConnections ?? HubConnections(), update: linksStand)
+            if !kept.sameDestinations(as: theirs) { next.hubConnections = kept }
+        }
         let sync = AppleSync.kept(own.hubConnections?.sync, linksStand: linksStand)
         if next.hubConnections?.sync != sync {
             var connections = next.hubConnections ?? HubConnections()

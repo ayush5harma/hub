@@ -414,19 +414,37 @@ public struct BackupEngine: Sendable {
 
     public func discard(_ contents: BackupContents) { try? files.removeItem(at: contents.folder) }
 
+    /// Where the file would send new events and reminders, for the preview. Empty on a phone with a plan of its
+    /// own, which keeps its choices through the restore.
+    public func destinationNotes(_ contents: BackupContents) throws -> [String] {
+        if let own = ownPlan, let data = try? Data(contentsOf: own),
+           (try? JSONSerialization.jsonObject(with: data)) is [String: Any] { return [] }
+        let url = planFile(in: contents.folder, renames: try folderRenames(in: contents.folder))
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return HubConnections.saved(in: data).destinationSentences
+    }
+
+    private var ownPlan: URL? {
+        locations.container["ApplicationSupport"]?.appendingPathComponent(BackupInventory.dataFolderName)
+            .appendingPathComponent("plan.json")
+    }
+
+    /// The plan of an opened file, under the folder name it was backed up with.
+    private func planFile(in staging: URL, renames: [String: String]) -> URL {
+        let theirs = renames.first { $0.value == BackupInventory.dataFolderName }?.key
+        return (theirs.map { staging.appendingPathComponent($0) }
+            ?? staging.appendingPathComponent("ApplicationSupport").appendingPathComponent(BackupInventory.dataFolderName))
+            .appendingPathComponent("plan.json")
+    }
+
     /// The sharing switches are this phone's, never a file's (`LedgerState.keepSharing`), and where the sheet
     /// now connected stays, its name stays with it. Returns what puts the opened file's plan back as it was.
     private func keepOwnSharing(in staging: URL, renames: [String: String], sheetStays: Bool,
                                 newSheet: Bool) throws -> () -> Void {
         func object(_ data: Data) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] }
-        let theirs = renames.first { $0.value == BackupInventory.dataFolderName }?.key
-        let url = (theirs.map { staging.appendingPathComponent($0) }
-            ?? staging.appendingPathComponent("ApplicationSupport").appendingPathComponent(BackupInventory.dataFolderName))
-            .appendingPathComponent("plan.json")
+        let url = planFile(in: staging, renames: renames)
         guard let original = try? Data(contentsOf: url), var plan = object(original) else { return {} }
-        let own = locations.container["ApplicationSupport"]?.appendingPathComponent(BackupInventory.dataFolderName)
-            .appendingPathComponent("plan.json")
-        let current = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)
+        let current = ownPlan.flatMap { try? Data(contentsOf: $0) }.flatMap(object)
         let mine = current?["ledger"] as? [String: Any] ?? [:]
         let file = plan["ledger"] as? [String: Any] ?? [:]
         var ledger = file
@@ -451,6 +469,12 @@ public struct BackupEngine: Sendable {
         // Writing to Reminders and Calendar is this phone's choice too, and what was agreed with them is not the
         // file's to say (`AppleSync.kept`).
         var connections = plan["hubConnections"] as? [String: Any] ?? [:]
+        // So is where events and reminders go, on a phone that has a plan (`destinationNotes` otherwise).
+        if let current, let kept = HubConnections.keepingDestinations(of: current["hubConnections"], in: connections) {
+            connections = kept
+            plan["hubConnections"] = connections
+            changed = true
+        }
         let theirSync = connections["sync"] as? [String: Any]
         let ownSync = (current?["hubConnections"] as? [String: Any])?["sync"] as? [String: Any] ?? [:]
         var sync: [String: Any] = [:]

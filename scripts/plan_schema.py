@@ -761,7 +761,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         text("detail"), day("dueDate"), flag("resolved", example=False),
         text("drawID", "the `id` of the draw it is about", "example-draw"),
     ]),
-    "HubConnections": ("Which Apple lists and calendars the app uses. The app writes it; the last three are yours to set too.", [
+    "HubConnections": ("Which Apple lists and calendars the app uses. The app writes it. The last four are yours to set, but a phone that has a plan keeps its own: an imported file only adds to `calendarsLeftAlone`, and an update changes none of them", [
         text("reminderListID", example="example-list"), text("eventCalendarID", example="example-calendar"),
         text("lastReminderSync"), text("lastCalendarSync"), text("syncNote"),
         one("sync", "AppleSync", "written by the app: what keeps linked reminders and events in step"),
@@ -771,6 +771,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
              "else the device's default. Absent, as in a plan from an earlier Hub: `\"Calendar\"`"),
         flag("reminderListByName", "with no list chosen: true looks for one list with Master Plan in its name, then "
              "Hub Health; false uses the default list. Absent, as in a plan from an earlier Hub: true", False),
+        flag("eventsFollowPick", "written by the app when a calendar is picked in Connections: new events follow the pick"),
     ]),
     "AppleSync": ("Keeping linked reminders and events in step. The app writes it.", [
         flag("automatic", "false turns writing and taking in changes off; on when absent"),

@@ -433,6 +433,14 @@ public struct HubAssistantTargets: Equatable, Sendable {
     /// The money records "Update with AI" can change.
     public var money: HubMoneyTargets
 
+    /// The title of the calendar a new event goes to, when the device could read it.
+    public var eventCalendarTitle: String?
+    /// What the plan alone says about it, for a card made before the calendars can be read.
+    var eventCalendarFromPlan = "your default calendar"
+
+    /// "the calendar ‘Work’", as a card names where a new event goes.
+    var eventCalendarWords: String { eventCalendarTitle.map { "the calendar ‘\($0)’" } ?? eventCalendarFromPlan }
+
     public init(reminders: [String: Item] = [:], events: [String: Item] = [:], todos: [String: Item] = [:],
                 interest: [String: HomeLoanInterestEntry] = [:], money: HubMoneyTargets = HubMoneyTargets()) {
         self.reminders = reminders; self.events = events; self.todos = todos; self.interest = interest
@@ -466,6 +474,12 @@ public struct HubAssistantTargets: Equatable, Sendable {
         var interest: [String: HomeLoanInterestEntry] = [:]
         for entry in plan.homeStatus?.loan?.account?.interest ?? [] { interest[entry.id] = entry }
         self.init(reminders: reminders, events: events, todos: todos, interest: interest, money: HubMoneyTargets(plan: plan))
+        let name = plan.calendarRules.eventCalendarName
+        if !name.isEmpty {
+            eventCalendarFromPlan = "the calendar ‘\(name)’"
+        } else if plan.hubConnections?.eventCalendarID.isEmpty == false {
+            eventCalendarFromPlan = "the calendar chosen in Connections"
+        }
     }
 
     static func cleanID(_ id: String?) -> String? {
@@ -586,7 +600,7 @@ public enum HubAssistantValidator {
             case .success(let (start, end)):
                 let notes = optional(p.notes, notesLimit)
                 return ok(.createEvent(title: title, start: start, end: end, notes: notes),
-                          target: "New event ‘\(title)’ in Calendar", before: nil, after: spanText(start, end) + noted(notes))
+                          target: "New event ‘\(title)’ in \(targets.eventCalendarWords)", before: nil, after: spanText(start, end) + noted(notes))
             }
         case .moveEvent:
             guard let id = HubAssistantTargets.cleanID(p.eventID), let item = targets.events[id] else {

@@ -147,21 +147,26 @@ extension HubConnections {
     /// An absent setting means the plan is from before it.
     public var calendarRules: HubCalendarRules {
         let before = HubCalendarRules.beforeSettings
+        let follows = eventsFollowPick == true && !eventCalendarID.isEmpty
         return HubCalendarRules(leftAlone: calendarsLeftAlone ?? before.leftAlone,
-                                eventCalendarName: (eventCalendarName ?? before.eventCalendarName)
-                                    .trimmingCharacters(in: .whitespacesAndNewlines),
+                                eventCalendarName: follows ? "" : automaticEventCalendarName,
                                 reminderListByName: reminderListByName ?? before.reminderListByName)
     }
 
-    /// The person's pick in Connections. Choosing a calendar sends every new event there; "Automatic" ("")
-    /// chooses none, so it changes nothing else.
+    /// Where new events go with the picker on Automatic: the plan's name, empty for the default calendar.
+    public var automaticEventCalendarName: String {
+        (eventCalendarName ?? HubCalendarRules.beforeSettings.eventCalendarName).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The person's pick in Connections. A picked calendar takes every new event; "Automatic" ("") takes
+    /// that back.
     public mutating func chooseEventCalendar(_ id: String) {
         eventCalendarID = id
-        if !id.isEmpty { sendNewEventsToTheChosenCalendar() }
+        eventsFollowPick = id.isEmpty ? nil : true
     }
 
     public mutating func sendNewEventsToTheChosenCalendar() {
-        if !calendarRules.eventCalendarName.isEmpty { eventCalendarName = "" }
+        if !eventCalendarID.isEmpty { eventsFollowPick = true }
     }
 
     /// Whether Ask Hub and Siri still add to the plan's named calendar while another is chosen for Health
@@ -179,6 +184,77 @@ extension HubConnections {
         if !leave { names.removeAll { HubCalendarRules.sameName($0, name) } }
         else if !names.contains(where: { HubCalendarRules.sameName($0, name) }) { names.append(name) }
         calendarsLeftAlone = names
+    }
+}
+
+// MARK: - what an outside writer may not change
+
+extension HubConnections {
+    /// These records as they may take the place of `own` on a device. Where events and reminders go is chosen
+    /// there: a restore, an imported profile or a reset must not redirect them, and can only add to what is left
+    /// alone. `update`: an update to the device's own plan, which changes none of the settings; the calendar and
+    /// list identifiers stay writable, as the 3.1 patch that cleared one needs.
+    public func keepingDestinations(of own: HubConnections, update: Bool = false) -> HubConnections {
+        var next = self
+        next.eventCalendarName = own.eventCalendarName
+        next.reminderListByName = own.reminderListByName
+        next.eventsFollowPick = own.eventsFollowPick
+        next.calendarsLeftAlone = own.calendarsLeftAlone
+        guard !update else { return next }
+        next.reminderListID = own.reminderListID
+        next.eventCalendarID = own.eventCalendarID
+        var left = own.calendarRules.leftAlone
+        for name in calendarRules.leftAlone where !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !left.contains(where: { HubCalendarRules.sameName($0, name) }) {
+            left.append(name)
+        }
+        // Only a list the file added to is written, so an old plan stays one saved without the setting.
+        if left != own.calendarRules.leftAlone { next.calendarsLeftAlone = left }
+        return next
+    }
+
+    func sameDestinations(as other: HubConnections) -> Bool {
+        reminderListID == other.reminderListID && eventCalendarID == other.eventCalendarID
+            && calendarsLeftAlone == other.calendarsLeftAlone && eventCalendarName == other.eventCalendarName
+            && reminderListByName == other.reminderListByName && eventsFollowPick == other.eventsFollowPick
+    }
+
+    /// The records in a saved plan's bytes, readable or not as a whole. What cannot be read counts as a plan
+    /// from before the settings: it is somebody's plan, and the old rules leave more alone.
+    public static func saved(in plan: Data) -> HubConnections {
+        struct Saved: Decodable { var hubConnections: HubConnections? }
+        return (try? JSONDecoder().decode(Saved.self, from: plan))?.hubConnections ?? HubConnections()
+    }
+
+    /// `keepingDestinations` on the raw records a restore works with, so what this build does not know in them
+    /// survives. nil when nothing changes.
+    static func keepingDestinations(of own: Any?, in records: [String: Any]) -> [String: Any]? {
+        func read(_ value: Any) -> HubConnections? {
+            guard JSONSerialization.isValidJSONObject(value),
+                  let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+            return try? JSONDecoder().decode(HubConnections.self, from: data)
+        }
+        // Records that do not decode leave the plan unreadable, and an unreadable plan writes nothing.
+        guard let theirs = read(records) else { return nil }
+        let kept = theirs.keepingDestinations(of: own.flatMap(read) ?? HubConnections())
+        guard !kept.sameDestinations(as: theirs) else { return nil }
+        var next = records
+        next["reminderListID"] = kept.reminderListID
+        next["eventCalendarID"] = kept.eventCalendarID
+        next["calendarsLeftAlone"] = kept.calendarsLeftAlone.map { $0 as Any }
+        next["eventCalendarName"] = kept.eventCalendarName.map { $0 as Any }
+        next["reminderListByName"] = kept.reminderListByName.map { $0 as Any }
+        next["eventsFollowPick"] = kept.eventsFollowPick.map { $0 as Any }
+        return next
+    }
+
+    /// In words, for the preview on a device with no choice of its own, which takes a file's.
+    public var destinationSentences: [String] {
+        let rules = calendarRules
+        var lines: [String] = []
+        if !rules.eventCalendarName.isEmpty { lines.append("New events go to the calendar named \(rules.eventCalendarName).") }
+        if rules.reminderListByName { lines.append("Reminders go to the list found by name.") }
+        return lines
     }
 }
 

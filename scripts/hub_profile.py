@@ -258,6 +258,24 @@ def unpinned_row(ops: list) -> str | None:
     return None
 
 
+# What an update cannot change: where events and reminders go is chosen on the phone, which keeps its own
+# (HubConnections.keepingDestinations).
+DEVICE_SETTINGS = ("calendarsLeftAlone", "eventCalendarName", "reminderListByName", "eventsFollowPick")
+
+
+def device_setting(ops: list) -> str | None:
+    """The first place an update writes that the phone would keep as it is."""
+    for op in ops:
+        if op["op"] == "test":
+            continue
+        for name in DEVICE_SETTINGS:
+            path = f"/hubConnections/{name}"
+            whole = op["path"] == "/hubConnections" and isinstance(op.get("value"), dict) and name in op["value"]
+            if whole or op["path"] == path or op["path"].startswith(path + "/"):
+                return path
+    return None
+
+
 def check_updates(report: Report, plan: dict | None) -> None:
     files = report.folder("plan/updates", "update", lambda n: n.endswith(".json"), "not a .json file", "updates")
     seen: set[str] = set()
@@ -286,6 +304,10 @@ def check_updates(report: Report, plan: dict | None) -> None:
                 report.error(path, f"operation {number} is not a test, replace, add or remove with its path and value")
                 break
         else:
+            setting = device_setting(ops)
+            if setting:
+                report.error(path, f"cannot change {setting}: a phone keeps its own. Choose it in Connections")
+                continue
             unpinned = unpinned_row(ops)
             if unpinned:
                 report.error(path, f"changes {unpinned} by position without a test on that row (its id, say): "

@@ -125,6 +125,23 @@ class CheckTests(Scratch):
             {"op": "test", "path": "/tasks/0/id", "value": row["id"]}, change]})
         self.assertEqual(self.tool("check", str(self.profile)).returncode, 0)
 
+    def test_an_update_cannot_change_where_events_and_reminders_go(self) -> None:
+        # The phone keeps its own (HubConnections.keepingDestinations), so such an update would do nothing.
+        shutil.copytree(TEMPLATE, self.profile)
+        changes = [("/hubConnections/calendarsLeftAlone", []), ("/hubConnections/eventCalendarName", "Example team"),
+                   ("/hubConnections/reminderListByName", True), ("/hubConnections/eventsFollowPick", True),
+                   ("/hubConnections", {"eventCalendarName": "Example team"})]
+        for path, value in changes:
+            self.write("plan/updates/names.json",
+                       {"id": "names", "summary": "s", "ops": [{"op": "add", "path": path, "value": value}]})
+            result = self.tool("check", str(self.profile))
+            self.assertEqual(result.returncode, 1, path)
+            self.assertIn("cannot change", result.stdout, path)
+        self.write("plan/updates/names.json", {"id": "names", "summary": "s", "ops": [
+            {"op": "test", "path": "/hubConnections/eventCalendarName", "value": ""},
+            {"op": "replace", "path": "/hubConnections/eventCalendarID", "value": ""}]})
+        self.assertEqual(self.tool("check", str(self.profile)).returncode, 0)
+
     def test_an_update_the_plan_already_holds_is_not_applied_again(self) -> None:
         # A base plan read back from a phone lists the updates it took. A phone skips those ids, so the check
         # must too: applied a second time, an update that adds a to-do would make two with one id.
