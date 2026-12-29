@@ -24,7 +24,8 @@ need Python 3.9 or newer (the one that comes with Xcode's command line tools wil
 ## 2. Put the folder on the phone
 
 **Import it** (any way of installing Hub): copy the folder to iCloud Drive or the phone's Files, then in Hub
-tap the round button at the top, **Backup & restore > Import a profile folder > Choose folder**. On a new
+tap the round button at the top of **Today** and go to **Backup & restore > Import a profile folder > Choose
+folder**. On a new
 install it is also on the first screen: **Restore a backup or a profile > Import a profile**. Hub shows what
 it found and what would change, and waits for **Import**.
 
@@ -44,7 +45,8 @@ that data: do not share the app.
 ## 3. Change things in the app
 
 The app is where the plan lives from here on: what you change there is saved on the phone, and rebuilding with
-an older folder does not overwrite it. Settings, under the round button, holds your name and the areas shown.
+an older folder does not overwrite it. A plan update is different: one that adds an item you have deleted brings
+it back. Settings, under the round button, holds your name and the areas shown.
 What the app has no screen for yet, change in an exported folder (next step) and import it again; the import
 **replaces** the plan on the phone and keeps a copy of the old one.
 
