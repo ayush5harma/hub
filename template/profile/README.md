@@ -80,6 +80,14 @@ Worked example: you booked the registration. Write `plan/updates/2027-02-01-regi
       ]
     }
 
+To change a row of a list, such as one to-do, name it by its place and check which row that is first, because
+a row deleted in the app moves the later ones up:
+
+    { "op": "test", "path": "/tasks/3/id", "value": "sample-registration" },
+    { "op": "replace", "path": "/tasks/3/notes", "value": "Bring two photographs." }
+
+`check` refuses an update that changes or removes a numbered row without such a `test` on that row.
+
 Then check it before you send or build it:
 
     python3 scripts/hub_profile.py check ~/HubProfile

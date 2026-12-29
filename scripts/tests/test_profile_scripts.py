@@ -108,6 +108,23 @@ class CheckTests(Scratch):
         self.assertEqual(result.returncode, 1)
         self.assertIn("same id", result.stdout)
 
+    def test_an_update_that_names_a_row_by_position_must_pin_it(self) -> None:
+        # Since 3.9 a to-do, payment or question can be deleted in the app, which moves every later row up one.
+        # An update that says "row 0" without checking which row that is would then change a different one.
+        shutil.copytree(TEMPLATE, self.profile)
+        plan = json.loads((self.profile / "plan/PersonalPlan.json").read_text())
+        row = plan["tasks"][0]
+        change = {"op": "replace", "path": "/tasks/0/notes", "value": "Sample note"}
+        self.write("plan/updates/by-position.json", {"id": "by-position", "summary": "s", "ops": [
+            {"op": "test", "path": "/homeStatus/headline", "value": plan["homeStatus"]["headline"]}, change]})
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("/tasks/0", result.stdout)
+        self.assertIn("by position", result.stdout)
+        self.write("plan/updates/by-position.json", {"id": "by-position", "summary": "s", "ops": [
+            {"op": "test", "path": "/tasks/0/id", "value": row["id"]}, change]})
+        self.assertEqual(self.tool("check", str(self.profile)).returncode, 0)
+
     def test_an_update_the_plan_already_holds_is_not_applied_again(self) -> None:
         # A base plan read back from a phone lists the updates it took. A phone skips those ids, so the check
         # must too: applied a second time, an update that adds a to-do would make two with one id.

@@ -226,6 +226,29 @@ def try_update(report: Report, path: str, ops: list, plan: dict) -> None:
                             "match): expected if the plan already holds the change, otherwise fix the test value")
 
 
+ROW = re.compile(r"^((?:/[^/]+)*?/\d+)(?:/|$)")
+
+
+def unpinned_row(ops: list) -> str | None:
+    """The first list row an update changes or removes by its position with no earlier test on that row.
+
+    Since 3.9 (29 Dec 2026) a to-do, payment, question or roadmap line can be deleted in the app, which moves
+    every later row up one. "/tasks/3/notes" then names a different to-do unless the group first tests
+    something of row 3, such as its id; with the test the phone skips the group instead.
+    """
+    pinned: set[str] = set()
+    for op in ops:
+        found = ROW.match(op["path"])
+        if not found:
+            continue
+        row = found.group(1)
+        if op["op"] == "test":
+            pinned.add(row)
+        elif op["op"] in ("replace", "remove") and row not in pinned:
+            return row
+    return None
+
+
 def check_updates(report: Report, plan: dict | None) -> None:
     files = report.folder("plan/updates", "update", lambda n: n.endswith(".json"), "not a .json file", "updates")
     seen: set[str] = set()
@@ -254,6 +277,11 @@ def check_updates(report: Report, plan: dict | None) -> None:
                 report.error(path, f"operation {number} is not a test, replace, add or remove with its path and value")
                 break
         else:
+            unpinned = unpinned_row(ops)
+            if unpinned:
+                report.error(path, f"changes {unpinned} by position without a test on that row (its id, say): "
+                                   "a row deleted in the app moves the later ones, and this would change another")
+                continue
             if not any(op.get("op") == "test" for op in ops):
                 report.notes.append(f"note: {path} checks nothing, so it would overwrite edits made on the phone")
             if group["id"] in decided:

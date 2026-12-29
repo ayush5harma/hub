@@ -41,7 +41,9 @@ taught it, so read the code it points at before altering that behaviour.
   profile's `plan/updates/` is only what the in-app import reads. Writing the
   file alone changes nothing in a build (27 Dec 2026: a build shipped without
   its group for exactly this reason). Pin an added field to its object with a
-  `test` on that object's `id`.
+  `test` on that object's `id`. Rows can be deleted in the app since 3.9, so a
+  group that changes or removes `/list/N/...` must first `test` something of
+  row N; `hub_profile.py check` refuses one that does not.
 - The plan saved on the phone wins over a rebuilt profile. Never ship code that
   overwrites a saved plan from a bundle.
 - Update groups are written against a phone's saved plan, which also holds
@@ -50,6 +52,13 @@ taught it, so read the code it points at before altering that behaviour.
   (28 Dec 2026: 35 of 39 skipped on a second device). Refresh the base from the
   phone's own `plan.json` now and then (drop `ledger`, keep `appliedPatches`,
   carry `pendingPatches` over); `hub_profile.py check` skips recorded groups.
+- Reminders and Calendar (29 Dec 2026): Hub knows its own items only by their
+  `hub://health/...` link, never by title or notes. Whether one is moved,
+  removed or only shown as "Check" is decided by the pure functions in
+  `Hub/HealthRecordRules.swift`, which the EventKit code calls; change a rule
+  there with a test per case, and never add a delete that skips them. Nothing
+  is changed before the person sees the list and taps Apply. No test may touch
+  the real Reminders or Calendar.
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows
