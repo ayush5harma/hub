@@ -54,8 +54,9 @@ import Testing
         let earlier = observe(saved, reminders: [record("R1", "hub://health/milestone/week4/c0")])
         #expect(found(earlier, .reminders, week4) == nil, "an earlier sprint's reminder is neither this one nor gone")
         #expect(found(observe(plan(), reminders: [record("A", link), record("B", link)]), .reminders, week4) == nil)
-        #expect(found(observe(plan(), reminders: [record("A", link, repeats: true)]), .reminders, week4) == nil)
-        #expect(found(observe(plan(), events: [record("V", blockLink, detached: true)]), .calendar, week4) == nil)
+        #expect(found(observe(plan(), reminders: [record("A", link, repeats: true)]), .reminders, week4)??.repeats == true,
+                "seen, so that it can be said, and never acted on")
+        #expect(found(observe(plan(), events: [record("V", blockLink, detached: true)]), .calendar, week4)??.repeats == true)
     }
 
     @Test func nothingFoundIsSaidSoAndWithoutAccessNothingIsSaid() {
@@ -143,7 +144,8 @@ import Testing
         #expect(LinkedSync.override(plan, LinkedKey(.reminders, .todo, "papers")) == nil)
         #expect(LinkedSync.cameFromOutside(plan, LinkedKey(.reminders, .todo, "papers")), "the preview keeps it")
         plan.hubConnections?.sync?.automatic = false
-        #expect(LinkedSync.override(plan, LinkedKey(.calendar, week4)) == nil, "switched off, the preview is as before")
+        #expect(LinkedSync.override(plan, LinkedKey(.reminders, week4)) == nil, "switched off, no removal is reported")
+        #expect(LinkedSync.override(plan, LinkedKey(.calendar, week4))?.action == "Check", "a doubt is still shown")
     }
 
     @Test func addingItAgainForgetsTheRemovedOne() {
@@ -189,19 +191,19 @@ import Testing
     }
 
     @Test func theNoticeSaysHowManyWhereAndWhat() {
-        func notice(_ app: LinkedApp, _ id: String, from: String, to: String, isTitle: Bool = false) -> LinkedNotice {
+        func notice(_ app: LinkedApp, _ id: String, from: String, to: String, kind: LinkedNotice.Kind = .date) -> LinkedNotice {
             LinkedNotice(key: LinkedKey(app, .checkpoint, id), title: "Week 4",
-                         change: LinkedChange(on: today, from: from, to: to), isTitle: isTitle)
+                         change: LinkedChange(on: today, from: from, to: to), kind: kind)
         }
         let date = notice(.reminders, "a", from: "2031-03-28 07:00", to: "2031-04-02 07:00")
         #expect(LinkedSync.headline([date]) == "1 date changed in Reminders")
         #expect(LinkedSync.headline([date, notice(.calendar, "b", from: "06:30", to: "07:15")])
                 == "2 dates changed in Reminders and Calendar")
-        #expect(LinkedSync.headline([date, notice(.reminders, "c", from: "Fee", to: "Dues", isTitle: true)])
+        #expect(LinkedSync.headline([date, notice(.reminders, "c", from: "Fee", to: "Dues", kind: .title)])
                 == "2 changes in Reminders")
         #expect(LinkedSync.line(date) == "Week 4: \(LinkedSync.words(LinkedMoment(day: "2031-03-28", time: "07:00")))"
                 + " → \(LinkedSync.words(LinkedMoment(day: "2031-04-02", time: "07:00")))")
-        #expect(LinkedSync.line(notice(.reminders, "c", from: "Fee", to: "Dues", isTitle: true)) == "Renamed: Fee → Dues")
+        #expect(LinkedSync.line(notice(.reminders, "c", from: "Fee", to: "Dues", kind: .title)) == "Renamed: Fee → Dues")
     }
 
     @Test func anItemSaysWhatIsRemovedInDoubtOrCameFromOutside() {
@@ -215,7 +217,8 @@ import Testing
         #expect(LinkedSync.lines(plan, week4).map(\.text) == ["Both moved.", "Date changed in Reminders on \(day)"])
         #expect(LinkedSync.lines(plan, week4).map(\.kind) == [.check, .changed])
         plan.hubConnections?.sync?.automatic = false
-        #expect(LinkedSync.lines(plan, week4).map(\.kind) == [.changed], "switched off, nothing is in doubt on its own")
+        #expect(LinkedSync.lines(plan, week4).map(\.kind) == [.check, .changed], "switched off, a doubt is still shown")
+        plan.hubConnections?.sync?.automatic = nil
         plan.hubConnections?.sync?.items?["calendar/checkpoint/week4"]?.removed = "2031-03-02"
         #expect(LinkedSync.lines(plan, week4).first?.text == "Removed in Calendar on \(day)")
         #expect(LinkedSync.lines(plan, week4).first?.app == .calendar)

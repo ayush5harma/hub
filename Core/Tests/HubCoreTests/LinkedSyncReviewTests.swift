@@ -17,6 +17,14 @@ final class LinkedSyncReviewTests: XCTestCase {
                                   reminderID: "EXT-9")]
         return plan
     }
+    /// The plan once the week 4 reminder was seen, in a list called "list".
+    private var agreedPlan: PlanData {
+        var result = plan()
+        var connections = HubConnections()
+        connections.sync = AppleSync(items: ["reminder/checkpoint/week4": LinkedState(link: "R", place: "list")])
+        result.hubConnections = connections
+        return result
+    }
     private func seen(_ app: LinkedApp, _ item: LinkedItem, _ moment: String?, link: String? = nil, done: Bool? = nil,
                       title: String? = nil, base: String? = nil) -> LinkedSync.Observation {
         .init(key: LinkedKey(app, item), base: base,
@@ -24,7 +32,7 @@ final class LinkedSyncReviewTests: XCTestCase {
                            done: done, title: title))
     }
     private func pass(_ plan: PlanData, _ observed: [LinkedSync.Observation]) -> LinkedSync.Result {
-        LinkedSync.reconcile(plan, observed: observed, today: today, automatic: true)
+        LinkedSync.reconcile(plan, observed: observed, today: today, mode: .on)
     }
 
     // A money line's amount is not the person's words.
@@ -41,13 +49,13 @@ final class LinkedSyncReviewTests: XCTestCase {
     func testOnlyWhatIsAbsentTwiceAndNowhereElseIsGone() {
         let gone = LinkedSync.Observation(key: LinkedKey(.reminders, week4), found: nil)
         let here = seen(.calendar, week4, "2031-03-28 07:00")
-        let first = LinkedSync.confirmGone([gone, here], stillThere: { _ in false }, suspected: [])
+        let first = LinkedSync.confirmGone([gone, here], plan: agreedPlan, places: ["list"], stillThere: { _ in false }, suspected: [])
         XCTAssertEqual(first.observed, [here], "once is not enough")
         XCTAssertEqual(first.suspected, [LinkedKey(.reminders, week4)])
-        let second = LinkedSync.confirmGone([gone, here], stillThere: { _ in false }, suspected: first.suspected)
+        let second = LinkedSync.confirmGone([gone, here], plan: agreedPlan, places: ["list"], stillThere: { _ in false }, suspected: first.suspected)
         XCTAssertEqual(second.observed, [gone, here])
-        let elsewhere = LinkedSync.confirmGone([gone], stillThere: { _ in true }, suspected: first.suspected)
-        XCTAssertEqual(elsewhere.observed, [], "moved to another list is not deleted")
+        let elsewhere = LinkedSync.confirmGone([gone], plan: agreedPlan, places: ["list"], stillThere: { _ in true }, suspected: first.suspected)
+        XCTAssertEqual(elsewhere.observed.map(\.presence), [.elsewhere], "moved to another list is not deleted")
         XCTAssertEqual(elsewhere.suspected, [])
     }
 

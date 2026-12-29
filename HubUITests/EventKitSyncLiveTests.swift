@@ -175,6 +175,45 @@ import XCTest
         XCTAssertEqual(day(after.dueDateComponents), day(moved))
     }
 
+    /// A money line's reminder and a to-do's, both made to repeat, ticked in Reminders and in Hub.
+    func testRepeatingRemindersAreLeftAlone() async throws {
+        app.terminate()
+        _ = try repeating("Repeating money line", url: URL(string: "hub://finance/roadmap/e-tax-dec"))
+        _ = try repeating("Repeating to-do", url: nil)
+        app.launchArguments += ["-HubLinkToDo", "Repeating to-do"]
+        app.launch()
+        try openConnections()
+        XCTAssertTrue(app.reveal(element("connections.only")), "the launch is not confined")
+        try preview("Reminders")
+        let checks = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier BEGINSWITH 'connections.row.action.todo-' AND label == 'Check'"))
+        XCTAssertTrue(app.reveal(checks.firstMatch), "the to-do says it is left alone")
+        app.buttons["connections.discardPreview"].tap()
+        agree()
+
+        // Ticked in Reminders: each rolls on to next month, and Hub moves and ticks nothing.
+        for title in ["Repeating money line", "Repeating to-do"] {
+            let reminder = try await open(title)
+            reminder.isCompleted = true
+            try store.save(reminder, commit: true)
+        }
+        let rolled = day(try await open("Repeating money line").dueDateComponents)
+        app.activate()
+        app.openArea("Today")
+        XCTAssertFalse(element("today.dates.headline").waitForExistence(timeout: 10), "nothing was taken in")
+
+        // Ticked in Hub: the line closes there and its reminder is not touched.
+        app.openArea("Finance")
+        tap("roadmap.card")
+        tap("roadmap.todo.roadmap:e-tax-dec")
+        XCTAssertTrue(element("linked.check.reminder").waitForExistence(timeout: 30), "the line says why")
+        tap("todo.detail.act")
+        try await Task.sleep(for: .seconds(8))
+        let after = try await open("Repeating money line")
+        XCTAssertEqual(day(after.dueDateComponents), rolled, "Hub wrote nothing to it")
+        XCTAssertTrue(after.hasRecurrenceRules)
+    }
+
     func testTheWholeSeriesTimeIsTakenIntoTheRoutine() async throws {
         try await applied()
         XCUIDevice.shared.press(.home)
@@ -213,6 +252,34 @@ import XCTest
         }
         try await eventually("Hub made its two reminders") { await self.reminders().count >= 2 }
         XCTAssertFalse(events("Health · Morning walk").isEmpty, "Hub made its blocks in the test calendar")
+        agree()
+    }
+
+    /// Nothing is written without a preview before this.
+    private func agree() {
+        app.openArea("Today")
+        tap("sync.consent.agree")
+        XCTAssertTrue(app.buttons["sync.consent.agree"].waitForNonExistence(timeout: 30))
+    }
+
+    private func repeating(_ title: String, url: URL?) throws -> EKReminder {
+        let reminder = EKReminder(eventStore: store)
+        let own = try XCTUnwrap(store.calendars(for: .reminder).first { $0.title == Self.name })
+        reminder.calendar = own
+        reminder.title = title
+        reminder.url = url
+        var due = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day],
+                                                                   from: Date().addingTimeInterval(7 * 86400))
+        due.hour = 9; due.minute = 0
+        reminder.dueDateComponents = due
+        reminder.recurrenceRules = [EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: nil)]
+        try store.save(reminder, commit: true)
+        return reminder
+    }
+
+    private func open(_ title: String) async throws -> EKReminder {
+        let found = await reminders().filter { $0.title == title && !$0.isCompleted }
+        return try XCTUnwrap(found.first, "\(title), open")
     }
 
     private struct Missing: Error { let what: String }

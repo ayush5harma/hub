@@ -6,11 +6,11 @@ import UIKit
 
 /// Where linked reminders and events are read and written: EventKit in the app, a stand-in in screen tests.
 @MainActor protocol AppleRecords {
-    /// nil for an app Hub has not been given access to. Never asks for it.
-    func read() async -> (reminders: [LinkedSync.Record]?, events: [LinkedSync.Record]?)
+    /// Never asks for access.
+    func read(_ window: CalendarWindow?) async -> AppleSnapshot
+    /// Which of the items not among those read exist all the same.
+    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> Set<LinkedKey>
     /// Writes what it can of `writes` to the items the last `read` found, and returns those written.
-    /// Whether an item not among those read exists all the same.
-    func stillThere(_ key: LinkedKey, plan: PlanData) -> Bool
     func write(_ writes: [LinkedSync.Write], plan: PlanData) -> [LinkedSync.Write]
 }
 
@@ -22,9 +22,13 @@ final class HubAppleSync {
     static let shared = HubAppleSync()
 
     @ObservationIgnored var records: any AppleRecords
+    /// What would be written once the person says yes, as the last pass found it; nil before any pass.
+    private(set) var pending: [LinkedSync.Write]?
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var last: Task<Void, Never>?
+    /// Counts what Reminders and Calendar reported changed, to tell a read that is already out of date.
+    @ObservationIgnored private var storeChanges = 0
     /// What a pass could not find, and since when: only one still missing on a later look is reported deleted.
     @ObservationIgnored private var suspected: [LinkedKey: Date] = [:]
 
@@ -40,7 +44,10 @@ final class HubAppleSync {
     func start() {
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { HubAppleSync.shared.schedule() }
+                MainActor.assumeIsolated {
+                    HubAppleSync.shared.storeChanges += 1
+                    HubAppleSync.shared.schedule()
+                }
             }
         }
         schedule()
@@ -82,24 +89,52 @@ final class HubAppleSync {
         guard store.recovery == nil, !store.isSample, !(records is HubScheduleService) || Self.mayReachApple else { return }
         // Nothing is written behind the person's back: an action run by Siri is taken up when Hub next opens.
         guard UIApplication.shared.applicationState != .background else { return }
-        let read = await records.read()
-        guard read.reminders != nil || read.events != nil else { return }
-        // Nothing below waits, so the plan cannot change between being read and being written back.
-        let today = HealthEngine.dateString(now)
-        let observed = LinkedSync.observe(store.data, reminders: read.reminders, events: read.events, today: today,
-                                          amount: HubFormat.fullRupees)
-        let automatic = store.connections.sync?.isAutomatic ?? true
-        let looked = LinkedSync.confirmGone(observed, stillThere: { records.stillThere($0, plan: store.data) },
-                                            suspected: Set(suspected.filter { now.timeIntervalSince($0.value) >= 4 }.keys))
-        let fresh = !looked.suspected.isSubset(of: suspected.keys)
-        suspected = Dictionary(uniqueKeysWithValues: looked.suspected.map { ($0, suspected[$0] ?? now) })
-        if fresh { lookAgain(store: store) }
-        let result = LinkedSync.reconcile(store.data, observed: looked.observed, today: today, automatic: automatic)
-        if result.plan.hubConnections?.sync != store.data.hubConnections?.sync { store.data = result.plan }
-        guard !result.writes.isEmpty else { return }
-        let written = records.write(result.writes, plan: store.data)
-        if !written.isEmpty { store.data = LinkedSync.wrote(store.data, written, today: today) }
+        // The reading is off the main thread, so the plan or the stores can change under it, as when a preview is
+        // applied. Such a read would give an old date back to the plan, so it is made again.
+        for _ in 0..<3 {
+            let revision = store.revision, changes = storeChanges
+            let window = LinkedSync.eventWindow(store.data, today: now)
+            let read = await records.read(window)
+            guard read.reminders != nil || read.events != nil else { return }
+            #if DEBUG
+            linkTestToDo(store: store, reminders: read.reminders)
+            #endif
+            guard revision == store.revision, changes == storeChanges else { continue }
+            let today = HealthEngine.dateString(now)
+            let observed = LinkedSync.observe(store.data, reminders: read.reminders, events: read.events, today: today,
+                                              amount: HubFormat.fullRupees)
+            let missing = observed.filter { $0.found == nil }.map(\.key)
+            let there = missing.isEmpty ? [] : await records.present(missing, plan: store.data, window: window)
+            guard revision == store.revision, changes == storeChanges else { continue }
+            // Nothing below waits, so the plan cannot change between being read and being written back.
+            let looked = LinkedSync.confirmGone(observed, plan: store.data, places: read.places, stillThere: there.contains,
+                                                suspected: Set(suspected.filter { now.timeIntervalSince($0.value) >= 4 }.keys))
+            let fresh = !looked.suspected.isSubset(of: suspected.keys)
+            suspected = Dictionary(uniqueKeysWithValues: looked.suspected.map { ($0, suspected[$0] ?? now) })
+            if fresh { lookAgain(store: store) }
+            let result = LinkedSync.reconcile(store.data, observed: looked.observed, today: today)
+            pending = result.pending
+            if result.plan.hubConnections?.sync != store.data.hubConnections?.sync { store.data = result.plan }
+            guard !result.writes.isEmpty else { return }
+            let written = records.write(result.writes, plan: store.data)
+            if !written.isEmpty { store.data = LinkedSync.wrote(store.data, written, today: today) }
+            return
+        }
+        schedule()
     }
+
+    #if DEBUG
+    /// `-HubLinkToDo <title>`, only in a launch confined to a test's list: links the plan's first open to-do to
+    /// the reminder of that title there, since the app has no screen that does it.
+    private func linkTestToDo(store: PlanStore, reminders: [LinkedSync.Record]?) {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard HubScheduleService.onlyTitle != nil, let index = arguments.firstIndex(of: "-HubLinkToDo"),
+              index + 1 < arguments.count, let found = reminders?.first(where: { $0.title == arguments[index + 1] }),
+              let task = store.data.tasks.firstIndex(where: { !$0.isRetired && !$0.complete }) else { return }
+        let identifier = found.externalID.isEmpty ? found.id : found.externalID
+        if store.data.tasks[task].reminderID != identifier { store.data.tasks[task].reminderID = identifier }
+    }
+    #endif
 
     private static let mayReachApple: Bool = {
         #if DEBUG
@@ -117,9 +152,21 @@ final class HubAppleSync {
         #endif
     }()
 
+    /// The one-time yes, given after the list of waiting edits was on screen.
+    func agree(store: PlanStore) {
+        var sync = store.connections.sync ?? AppleSync()
+        sync.agreed = true
+        store.connections.sync = sync
+        pending = nil
+        schedule()
+    }
+
+    /// Either way the yes is forgotten: switched on again, Hub shows what is waiting before it writes.
     func setAutomatic(_ on: Bool, store: PlanStore) {
         var sync = store.connections.sync ?? AppleSync()
         sync.automatic = on ? nil : false
+        sync.agreed = nil
+        pending = nil
         store.connections.sync = sync
     }
 }
@@ -131,9 +178,9 @@ final class HubAppleSync {
     static let argument = "-HubScheduleStubMoved"
     private var first: [LinkedSync.Record]?
 
-    func stillThere(_ key: LinkedKey, plan: PlanData) -> Bool { false }
+    func present(_ keys: [LinkedKey], plan: PlanData, window: CalendarWindow?) async -> Set<LinkedKey> { [] }
 
-    func read() async -> (reminders: [LinkedSync.Record]?, events: [LinkedSync.Record]?) {
+    func read(_ window: CalendarWindow?) async -> AppleSnapshot {
         if let first {
             let moved = first.enumerated().map { index, record in
                 var copy = record
@@ -143,20 +190,21 @@ final class HubAppleSync {
                 }
                 return copy
             }
-            return (moved, nil)
+            return AppleSnapshot(reminders: moved, places: ["stub"])
         }
         let plan = PlanStore.shared.data
-        guard let workspace = plan.healthWorkspace else { return (nil, nil) }
+        guard let workspace = plan.healthWorkspace else { return AppleSnapshot() }
         let cycle = workspace.cycleID ?? workspace.startDate
         let records = workspace.milestones.filter { !$0.completed }.map { milestone in
             let counted = milestone.dayOffset != nil && (milestone.fixedDate ?? "").isEmpty
             return LinkedSync.Record(
                 id: "stub-\(milestone.id)",
                 url: HubLink.health("milestone", milestone.id, cycle: counted ? cycle : nil).absoluteString,
-                title: milestone.title, moment: plan.linkedMoment(LinkedItem(.checkpoint, milestone.id)), done: false)
+                title: milestone.title, moment: plan.linkedMoment(LinkedItem(.checkpoint, milestone.id)), done: false,
+                place: "stub")
         }
         first = records
-        return (records, nil)
+        return AppleSnapshot(reminders: records, places: ["stub"])
     }
 
     func write(_ writes: [LinkedSync.Write], plan: PlanData) -> [LinkedSync.Write] { writes }

@@ -766,8 +766,8 @@ TYPES: dict[str, tuple[str, list[F]]] = {
     ]),
     "AppleSync": ("Keeping linked reminders and events in step. The app writes it.", [
         flag("automatic", "false turns writing and taking in changes off; on when absent"),
+        flag("agreed", "the one-time yes to writing without a preview, given on this phone; no file or update sets it"),
         keyed("items", "LinkedState", "one per linked reminder or event, keyed like \"reminder/checkpoint/example-milestone\""),
-        day("firstWrite", "the day Hub first changed one without a preview"), flag("firstWriteSeen"),
     ]),
     "LinkedState": ("What Hub and Apple's app last agreed on for one item. The app writes it.", [
         text("link", "the identifier it was seen under", "example-link"),
@@ -778,8 +778,12 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         one("retitle", "LinkedChange", "the last title taken in from Apple's app"),
         text("check", "why nothing is being changed"), day("removed", "the day it was found deleted"),
         text("held", "the plan's values after an Undo, which Hub then does not write on its own"),
+        text("at", "the instant it stood at when agreed, to tell a move from a change of time zone", "2027-01-15T04:00:00Z"),
+        text("place", "the identifier of the list or calendar it was last seen in", "example-list"),
+        text("was", "a money line's status while last open, for an untick to put back", "planned"),
+        one("tick", "LinkedChange", "a tick taken in from Reminders"),
     ]),
-    "LinkedChange": ("A date or title taken from Reminders or Calendar, and what the plan held before. The app writes it.", [
+    "LinkedChange": ("A date, title or tick taken from Reminders or Calendar, and what the plan held before. The app writes it.", [
         day("on", "the day it was taken in"), text("from", "the value before", "2027-01-15 09:30"),
         text("to", "the value taken in", "2027-01-17 09:30"), day("previousDate", "for Undo", blank=True),
         clock("previousTime", "for Undo", blank=True), flag("seen", "true once the notice is dismissed"),

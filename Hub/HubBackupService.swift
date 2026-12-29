@@ -239,7 +239,8 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
 
     /// The stores hold the old data in memory and would save it over the restored files. What is made
     /// from the data (widget, linked reminder ticks, Siri's names) is made again. Reminders and calendar
-    /// events are left alone: Apple keeps them, and Hub only writes them after a preview.
+    /// events are left alone: Apple keeps them. The plan coming back holds nothing agreed with them
+    /// (`AppleSync.kept`), so where the two differ Hub says so and changes neither.
     private static func reloadApp() {
         PlanStore.shared.reload()
         CardsStore.shared.reload()

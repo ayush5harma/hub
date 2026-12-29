@@ -1276,9 +1276,8 @@ Keeping linked reminders and events in step. The app writes it.
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
 | `automatic` | true or false |  | false turns writing and taking in changes off; on when absent | `true` |
+| `agreed` | true or false |  | the one-time yes to writing without a preview, given on this phone; no file or update sets it | `true` |
 | `items` | object; each value is [`LinkedState`](#linkedstate) |  | one per linked reminder or event, keyed like "reminder/checkpoint/example-milestone" |  |
-| `firstWrite` | a date written YYYY-MM-DD |  | the day Hub first changed one without a preview | `"2027-01-15"` |
-| `firstWriteSeen` | true or false |  |  | `true` |
 
 ## LinkedState
 
@@ -1296,10 +1295,14 @@ What Hub and Apple's app last agreed on for one item. The app writes it.
 | `check` | text |  | why nothing is being changed | `""` |
 | `removed` | a date written YYYY-MM-DD |  | the day it was found deleted | `"2027-01-15"` |
 | `held` | text |  | the plan's values after an Undo, which Hub then does not write on its own | `""` |
+| `at` | text |  | the instant it stood at when agreed, to tell a move from a change of time zone | `"2027-01-15T04:00:00Z"` |
+| `place` | text |  | the identifier of the list or calendar it was last seen in | `"example-list"` |
+| `was` | text |  | a money line's status while last open, for an untick to put back | `"planned"` |
+| `tick` | object: [`LinkedChange`](#linkedchange) |  | a tick taken in from Reminders |  |
 
 ## LinkedChange
 
-A date or title taken from Reminders or Calendar, and what the plan held before. The app writes it.
+A date, title or tick taken from Reminders or Calendar, and what the plan held before. The app writes it.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |

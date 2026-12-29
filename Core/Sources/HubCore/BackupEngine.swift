@@ -426,7 +426,8 @@ public struct BackupEngine: Sendable {
         guard let original = try? Data(contentsOf: url), var plan = object(original) else { return {} }
         let own = locations.container["ApplicationSupport"]?.appendingPathComponent(BackupInventory.dataFolderName)
             .appendingPathComponent("plan.json")
-        let mine = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)?["ledger"] as? [String: Any] ?? [:]
+        let current = own.flatMap { try? Data(contentsOf: $0) }.flatMap(object)
+        let mine = current?["ledger"] as? [String: Any] ?? [:]
         let file = plan["ledger"] as? [String: Any] ?? [:]
         var ledger = file
         if sheetStays {
@@ -445,8 +446,21 @@ public struct BackupEngine: Sendable {
         var kept = choices(file)
         kept.keepSharing(of: choices(mine), newSheet: newSheet, bringsSheet: !sheetStays)
         for (key, path) in switches { ledger[key] = kept[keyPath: path] ? true : nil }
-        guard !NSDictionary(dictionary: ledger).isEqual(to: file) else { return {} }
-        plan["ledger"] = ledger
+        var changed = !NSDictionary(dictionary: ledger).isEqual(to: file)
+        if changed { plan["ledger"] = ledger }
+        // Writing to Reminders and Calendar is this phone's choice too, and what was agreed with them is not the
+        // file's to say (`AppleSync.kept`).
+        var connections = plan["hubConnections"] as? [String: Any] ?? [:]
+        let theirSync = connections["sync"] as? [String: Any]
+        let ownSync = (current?["hubConnections"] as? [String: Any])?["sync"] as? [String: Any] ?? [:]
+        var sync: [String: Any] = [:]
+        for key in ["automatic", "agreed"] { sync[key] = ownSync[key] as? Bool }
+        if !NSDictionary(dictionary: sync).isEqual(to: theirSync ?? [:]) {
+            connections["sync"] = sync.isEmpty ? nil : sync
+            plan["hubConnections"] = connections
+            changed = true
+        }
+        guard changed else { return {} }
         // `data(withJSONObject:)` raises an uncatchable exception on a value JSON cannot hold.
         guard JSONSerialization.isValidJSONObject(plan) else { throw BackupError.unusableAmount }
         try JSONSerialization.data(withJSONObject: plan).write(to: url)

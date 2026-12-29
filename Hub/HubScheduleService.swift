@@ -46,7 +46,8 @@ final class HubScheduleService {
     private var preparedRoadmap: RoadmapPlan?
     var preparedCards: CardRemindersPlan?
     /// What the last sync read found, by app and link, so that it can write to the same items.
-    @ObservationIgnored var syncItems: [String: EKCalendarItem] = [:]
+    @ObservationIgnored var syncRecords: [String: LinkedSync.Record] = [:]
+    @ObservationIgnored let reader = AppleReader()
     /// Debug builds only: `-HubScheduleOnly <title>` confines every list and calendar Hub sees to the ones of
     /// that title, so a test on a device cannot reach any other (EventKitLiveFlowTests).
     static let onlyTitle: String? = {
@@ -397,7 +398,8 @@ final class HubScheduleService {
             } else if let write = LinkedSync.waiting(store.data, key) {
                 waiting.append(write)
                 rows.append(row("todo-\(task.id)", task.title, "Update",
-                                write.moment.map { "\(LinkedSync.words($0)) in Hub. The reminder takes it." } ?? "The reminder takes Hub’s title."))
+                                write.moment.map { "\(LinkedSync.words($0)) in Hub. The reminder takes it." }
+                                    ?? (write.done != nil ? "Open in Hub. The reminder is opened again." : "The reminder takes Hub’s title.")))
             }
         }
         // In a fixed order, so the check before writing compares the same list.
@@ -463,7 +465,7 @@ final class HubScheduleService {
         } catch { events.reset(); preparedReminders = nil; throw error }
         preparedReminders = nil
         let todos = write(plan.waiting, plan: store.data)
-        store.data = LinkedSync.wrote(store.data, todos, today: HealthEngine.dateString(Date()), automatic: false)
+        store.data = LinkedSync.wrote(store.data, todos, today: HealthEngine.dateString(Date()))
         await HubAppleSync.shared.run(store: store)
         let skipped = plan.preview.rows.count - saved.count - plan.removals.count - todos.count
         let removed = plan.removals.isEmpty ? "" : ", \(plan.removals.count) removed"
@@ -813,10 +815,14 @@ final class HubScheduleService {
         return result
     }
 
+    var scheduleBackupFolder: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("HubScheduleBackups", isDirectory: true)
+    }
+
     /// Backups are private local app data, written before modifying existing records.
     func saveBackup(kind: String, records: [EKCalendarItem]) throws -> URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("HubScheduleBackups", isDirectory: true)
+        let base = scheduleBackupFolder
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
         let rows = records.map(recordSnapshot)
         let url = base.appendingPathComponent("\(kind)-\(UUID().uuidString).json")
@@ -831,7 +837,7 @@ final class HubScheduleService {
 // hub://finance/roadmap/<event id> are ever edited. Finance dates never go to Calendar.
 extension HubScheduleService {
     /// Written on a reminder Hub completes, so an alert turned back on can tell it from one the owner completed.
-    static let completedByHub = "Completed by Hub."
+    nonisolated static let completedByHub = "Completed by Hub."
 
     private func roadmapMarker(_ eventID: String) -> URL {
         HubLink.roadmap(eventID)
@@ -875,8 +881,9 @@ extension HubScheduleService {
             if let found = LinkedSync.override(store.data, key) {
                 rows.append(row("roadmap-\(item.eventID)", item.title, found.action, found.detail)); continue
             }
-            if existing != nil && LinkedSync.cameFromOutside(store.data, key) {
-                rows.append(row("roadmap-\(item.eventID)", item.title, "Keep", "\(when) · set in Reminders.", revision: existing.map(stamp) ?? "")); continue
+            if let existing, let planned = roadmap.events.first(where: { $0.id == item.eventID }),
+               LinkedSync.keepsOutsideDate(store.data, key, holds: existing.title, wanted: roadmapTitle(planned)) {
+                rows.append(row("roadmap-\(item.eventID)", item.title, "Keep", "\(when) · set in Reminders.", revision: stamp(existing))); continue
             }
             // One Hub completed (alert off, done, skipped) is reopened; one the owner completed is left alone.
             let reopens = existing?.isCompleted == true && existing?.notes?.hasSuffix(Self.completedByHub) == true

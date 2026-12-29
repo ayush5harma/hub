@@ -34,7 +34,7 @@ final class LinkedSyncTests: XCTestCase {
         .init(key: LinkedKey(app, item), base: base, found: nil)
     }
     private func pass(_ plan: PlanData, _ observed: [Rules.Observation], automatic: Bool = true) -> Rules.Result {
-        Rules.reconcile(plan, observed: observed, today: today, automatic: automatic)
+        Rules.reconcile(plan, observed: observed, today: today, mode: automatic ? .on : .off)
     }
     /// The plan after both sides agreed once, which records what they agreed on.
     private func synced(_ observed: [Rules.Observation]) -> PlanData {
@@ -139,7 +139,7 @@ final class LinkedSyncTests: XCTestCase {
                                    seen(.reminders, fee, "2031-05-02 09:00", title: "Pay the society")])
         XCTAssertEqual(result.plan.tasks[0].title, "Collect the deed")
         XCTAssertEqual(result.plan.financeWorkspace?.roadmap?.events[0].title, "Pay the society")
-        XCTAssertEqual(result.plan.linkedNotices().map(\.isTitle), [true, true])
+        XCTAssertEqual(result.plan.linkedNotices().map(\.kind), [.title, .title])
     }
 
     func testARenamedCheckpointOrRoutineIsOnlyPointedOut() {
@@ -217,7 +217,6 @@ final class LinkedSyncTests: XCTestCase {
         let written = Rules.wrote(result.plan, result.writes, today: today)
         XCTAssertEqual(state(written, .reminders, week4)?.when, "2031-03-31 07:00")
         XCTAssertEqual(state(written, .reminders, todo)?.done, true)
-        XCTAssertEqual(written.hubConnections?.sync?.firstWrite, today)
     }
 
     func testAChangeOnBothSidesIsWrittenNowhere() {

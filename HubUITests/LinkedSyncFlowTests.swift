@@ -53,6 +53,13 @@ import XCTest
         XCTAssertFalse(checkpoint("m1").label.contains("Date changed"))
     }
 
+    func testWritingWaitsForTheOneTimeYes() {
+        let title = element("sync.consent.title")
+        XCTAssertTrue(title.waitForExistence(timeout: 30))
+        tap("sync.consent.agree")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 10))
+    }
+
     func testTheSwitchIsOnAndCanBeTurnedOff() {
         app.openArea("Health")
         tap("health.planApps")

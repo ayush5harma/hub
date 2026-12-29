@@ -8,15 +8,27 @@ public struct AppleSync: Codable, Equatable, Sendable {
     public var automatic: Bool?
     /// One entry per linked reminder or event, keyed by `LinkedKey.raw`.
     public var items: [String: LinkedState]?
-    /// The day Hub first changed a reminder or an event without a preview, for the one notice about it.
-    public var firstWrite: String?
-    public var firstWriteSeen: Bool?
+    /// The one-time yes to writing without a preview, given on this device after its list of waiting edits
+    /// was shown. Nothing Hub did not agree to here counts: see `PlanData.keepingSharing`.
+    public var agreed: Bool?
 
     public var isAutomatic: Bool { automatic ?? true }
 
-    public init(automatic: Bool? = nil, items: [String: LinkedState]? = nil, firstWrite: String? = nil,
-                firstWriteSeen: Bool? = nil) {
-        self.automatic = automatic; self.items = items; self.firstWrite = firstWrite; self.firstWriteSeen = firstWriteSeen
+    /// What a pass may do: nothing, take changes in and list what it would write, or both.
+    public enum Mode: Equatable, Sendable { case off, ask, on }
+    public var mode: Mode { !isAutomatic ? .off : agreed == true ? .on : .ask }
+
+    /// What this device keeps of its own when content from outside takes the plan's place: the switch and the
+    /// yes are chosen here, so no file or update brings them. `linksStand` for an edit of this same plan, whose
+    /// agreed values still say what changed. A file's do not: without them a difference is only shown, never
+    /// written or taken in.
+    static func kept(_ own: AppleSync?, linksStand: Bool) -> AppleSync? {
+        let result = AppleSync(automatic: own?.automatic, agreed: own?.agreed, items: linksStand ? own?.items : nil)
+        return result == AppleSync() ? nil : result
+    }
+
+    public init(automatic: Bool? = nil, agreed: Bool? = nil, items: [String: LinkedState]? = nil) {
+        self.automatic = automatic; self.agreed = agreed; self.items = items
     }
 
     /// A title typed in another app is data: no control or invisible characters, one line, 200 at most.
@@ -49,12 +61,23 @@ public struct LinkedState: Codable, Equatable, Sendable {
     public var removed: String?
     /// The plan's values after an Undo. While they stand, Hub does not write them out on its own.
     public var held: String?
+    /// The instant the reminder or event stood at when last agreed (ISO 8601), so that the phone changing
+    /// time zone is not read as the item being moved. nil for a date with no time or a floating one.
+    public var at: String?
+    /// The identifier of the list or calendar it was last seen in.
+    public var place: String?
+    /// A money line's status while it was last open, for an untick to put back.
+    public var was: String?
+    /// A tick taken in from Reminders.
+    public var tick: LinkedChange?
 
     public init(link: String? = nil, base: String? = nil, when: String? = nil, done: Bool? = nil, title: String? = nil,
                 change: LinkedChange? = nil, retitle: LinkedChange? = nil, check: String? = nil, removed: String? = nil,
-                held: String? = nil) {
+                held: String? = nil, at: String? = nil, place: String? = nil, was: String? = nil,
+                tick: LinkedChange? = nil) {
         self.link = link; self.base = base; self.when = when; self.done = done; self.title = title
         self.change = change; self.retitle = retitle; self.check = check; self.removed = removed; self.held = held
+        self.at = at; self.place = place; self.was = was; self.tick = tick
     }
 }
 
@@ -243,11 +266,14 @@ extension PlanData {
         }
     }
 
-    public mutating func setLinkedDone(_ done: Bool, _ item: LinkedItem) {
+    /// `was`: a money line's status before it was last ticked, so that an untick gives it back.
+    public mutating func setLinkedDone(_ done: Bool, _ item: LinkedItem, was: String? = nil) {
         switch item.kind {
         case .checkpoint: editMilestone(item.id) { $0.completed = done }
         case .routine: break
-        case .roadmap: editRoadmapEvent(item.id) { $0.status = done ? .done : .planned }
+        case .roadmap:
+            let open = was.flatMap(RoadmapStatus.init(rawValue:)).flatMap { $0 == .done ? nil : $0 } ?? .planned
+            editRoadmapEvent(item.id) { $0.status = done ? .done : open }
         case .todo: editTask(item.id) { $0.complete = done }
         }
     }
@@ -261,22 +287,27 @@ extension PlanData {
         }
     }
 
+    public func linkedStatus(_ item: LinkedItem) -> String? {
+        item.kind == .roadmap ? roadmapEvent(item.id)?.status.rawValue : nil
+    }
+
     public func linkedState(_ app: LinkedApp, _ item: LinkedItem) -> LinkedState? {
         hubConnections?.sync?.items?[LinkedKey(app, item).raw]
     }
 
     /// What an Undo holds back from being written while the plan still says it.
     public func linkedHoldValue(_ item: LinkedItem) -> String {
-        "\(linkedMoment(item)?.text ?? "")|\(linkedTitle(item) ?? "")"
+        "\(linkedMoment(item)?.text ?? "")|\(linkedDone(item) == true ? "done" : "open")|\(linkedTitle(item) ?? "")"
     }
 
     /// The changes not yet shown on Today, in a steady order.
     public func linkedNotices() -> [LinkedNotice] {
         (hubConnections?.sync?.items ?? [:]).sorted { $0.key < $1.key }.flatMap { raw, state -> [LinkedNotice] in
             guard let key = LinkedKey(raw: raw) else { return [] }
-            return [(state.change, false), (state.retitle, true)].compactMap { change, isTitle in
+            let changes: [(LinkedChange?, LinkedNotice.Kind)] = [(state.change, .date), (state.retitle, .title), (state.tick, .done)]
+            return changes.compactMap { change, kind in
                 guard let change, change.seen != true else { return nil }
-                return LinkedNotice(key: key, title: linkedTitle(key.item) ?? "", change: change, isTitle: isTitle)
+                return LinkedNotice(key: key, title: linkedTitle(key.item) ?? "", change: change, kind: kind)
             }
         }
     }
@@ -308,6 +339,7 @@ extension PlanData {
         editStates { _, state in
             state.change?.seen = true
             state.retitle?.seen = true
+            state.tick?.seen = true
         }
     }
 
@@ -318,14 +350,16 @@ extension PlanData {
         for notice in linkedNotices() {
             let item = notice.key.item, change = notice.change
             // Something chosen since it came in is the newer word, and stays.
-            let stands = notice.isTitle ? linkedTitle(item) == change.to
-                : linkedMoment(item).map { LinkedMoment(text: change.to)?.matches($0) == true } == true
+            let stands = switch notice.kind {
+            case .title: linkedTitle(item) == change.to
+            case .date: linkedMoment(item).map { LinkedMoment(text: change.to)?.matches($0) == true } == true
+            case .done: linkedDone(item) == true
+            }
             guard stands else { continue }
             restored.insert(item)
-            if notice.isTitle {
-                setLinkedTitle(change.from, item)
-                continue
-            }
+            if notice.kind == .title { setLinkedTitle(change.from, item) }
+            if notice.kind == .done { setLinkedDone(false, item, was: change.from) }
+            guard notice.kind == .date else { continue }
             switch item.kind {
             case .checkpoint:
                 editMilestone(item.id) { milestone in
@@ -348,6 +382,7 @@ extension PlanData {
             state.held = value
             state.change = nil
             state.retitle = nil
+            state.tick = nil
         }
         markLinkedNoticesSeen()
     }
@@ -357,5 +392,11 @@ public struct LinkedNotice: Equatable, Sendable {
     public var key: LinkedKey
     public var title: String
     public var change: LinkedChange
-    public var isTitle: Bool
+    public var kind: Kind
+    public enum Kind: Equatable, Sendable { case date, title, done }
+    public var isTitle: Bool { kind == .title }
+
+    public init(key: LinkedKey, title: String, change: LinkedChange, kind: Kind = .date) {
+        self.key = key; self.title = title; self.change = change; self.kind = kind
+    }
 }

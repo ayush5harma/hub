@@ -31,13 +31,31 @@ extension LinkedSync {
         public var detached: Bool
         /// An event whose start has passed.
         public var started: Bool
+        /// The item's own time zone; nil where it has none, as an all-day or floating one.
+        public var zone: String?
+        /// Its list's or calendar's identifier.
+        public var place: String
         public init(id: String, externalID: String = "", url: String = "", title: String = "", moment: LinkedMoment? = nil,
                     done: Bool? = nil, doneByHub: Bool = false, repeats: Bool = false, detached: Bool = false,
-                    started: Bool = false) {
+                    started: Bool = false, zone: String? = nil, place: String = "") {
             self.id = id; self.externalID = externalID; self.url = url; self.title = title; self.moment = moment
             self.done = done; self.doneByHub = doneByHub; self.repeats = repeats; self.detached = detached; self.started = started
+            self.zone = zone; self.place = place
         }
         var link: String { externalID.isEmpty ? id : externalID }
+        /// The day and time in this device's zone, the same as the item has them, and the instant where it
+        /// has a zone of its own.
+        var placed: (moment: LinkedMoment?, written: LinkedMoment?, at: String?) {
+            guard let written = moment, written.time != nil, let identifier = zone,
+                  let zone = TimeZone(identifier: identifier),
+                  let instant = LinkedSync.date(of: written, in: zone) else { return (moment, moment, nil) }
+            var days = HealthEngine.calendar
+            let day = days.dateComponents([.year, .month, .day, .hour, .minute], from: instant)
+            days.timeZone = zone
+            return (LinkedMoment(day: String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0),
+                                 time: String(format: "%02d:%02d", day.hour ?? 0, day.minute ?? 0)),
+                    written, instant.formatted(.iso8601))
+        }
         func isKnown(as identifier: String?) -> Bool {
             guard let identifier = identifier?.trimmingCharacters(in: .whitespacesAndNewlines), !identifier.isEmpty else { return false }
             return id == identifier || externalID == identifier
@@ -77,24 +95,34 @@ extension LinkedSync {
         for event in plan.financeWorkspace?.roadmap?.events ?? [] where event.status != .skipped && event.remind {
             let key = LinkedKey(.reminders, .roadmap, event.id)
             let marked = reminders.filter { $0.url == HubLink.roadmap(event.id).absoluteString }
-            guard marked.count <= 1 else { continue }
-            let found = marked.first.map { record in
-                Observation.Found(link: record.link, moment: record.moment,
-                                  done: record.doneByHub && event.status != .done ? nil : record.done,
-                                  title: ownTitle(record.title, suffix: event.amount.map { " · " + amount($0) }, own: event.title),
-                                  writable: true)
+            // A repeating one and the copies it leaves behind share the link: it is the one that counts.
+            let repeating = marked.first(where: \.repeats)
+            guard repeating != nil || marked.count <= 1 else { continue }
+            let found = (repeating ?? marked.first).map { record in
+                Self.found(record, done: record.doneByHub && event.status != .done ? nil : record.done,
+                           title: ownTitle(record.title, suffix: event.amount.map { " · " + amount($0) }, own: event.title))
             }
             result.append(Observation(key: key, found: found))
         }
         for task in plan.tasks where !task.isRetired && !(task.reminderID ?? "").isEmpty {
             let known = reminders.filter { $0.isKnown(as: task.reminderID) }
-            let match = known.first { $0.externalID == task.reminderID } ?? known.first
-            if match?.repeats == true { continue }
-            result.append(Observation(key: LinkedKey(.reminders, .todo, task.id), found: match.map {
-                Observation.Found(link: $0.link, moment: $0.moment, done: $0.done, title: AppleSync.cleanTitle($0.title))
+            let match = known.first(where: \.repeats) ?? known.first { $0.externalID == task.reminderID } ?? known.first
+            result.append(Observation(key: LinkedKey(.reminders, .todo, task.id), found: match.map { record in
+                // A to-do has a date and no time, so its day is the one the reminder itself shows.
+                var found = Self.found(record, done: record.done, title: AppleSync.cleanTitle(record.title))
+                found.moment = found.written
+                found.at = nil
+                return found
             }))
         }
         return result
+    }
+
+    private static func found(_ record: Record, done: Bool?, title: String?, writable: Bool = true) -> Observation.Found {
+        let placed = record.placed
+        return Observation.Found(link: record.link, moment: placed.moment, done: done, title: title, writable: writable,
+                                 written: placed.written, at: placed.at, place: record.place,
+                                 repeats: record.repeats || record.detached)
     }
 
     private static func checkpoints(_ plan: PlanData, _ workspace: HealthWorkspace, reminders: [Record]?,
@@ -108,8 +136,8 @@ extension LinkedSync {
             let plain = HubLink.health("milestone", milestone.id).absoluteString
             func observation(_ app: LinkedApp, _ record: Record?, title: String, writable: Bool) -> Observation {
                 Observation(key: LinkedKey(app, item), base: base, found: record.map {
-                    Observation.Found(link: $0.link, moment: $0.moment, done: app == .reminders ? $0.done : nil,
-                                      title: title, writable: writable && !milestone.requiresClinicalConfirmation)
+                    Self.found($0, done: app == .reminders ? $0.done : nil, title: title,
+                               writable: writable && !milestone.requiresClinicalConfirmation)
                 })
             }
             if let reminders {
@@ -117,11 +145,8 @@ extension LinkedSync {
                 let candidates = reminders.filter {
                     $0.url == current || ($0.isKnown(as: milestone.reminderID) && ($0.url.isEmpty || $0.url == plain))
                 }
-                if candidates.count == 1 {
-                    let record = candidates[0]
-                    if !record.repeats {
-                        result.append(observation(.reminders, record, title: AppleSync.cleanTitle(record.title) ?? "", writable: true))
-                    }
+                if let record = candidates.first(where: \.repeats) ?? (candidates.count == 1 ? candidates[0] : nil) {
+                    result.append(observation(.reminders, record, title: AppleSync.cleanTitle(record.title) ?? "", writable: true))
                 } else if candidates.isEmpty && !milestone.completed
                             && !reminders.contains(where: { $0.isKnown(as: milestone.reminderID) }) {
                     result.append(observation(.reminders, nil, title: "", writable: true))
@@ -131,12 +156,11 @@ extension LinkedSync {
                 var candidates = events.filter { $0.isKnown(as: milestone.calendarEventID) && ($0.url.isEmpty || $0.url == plain) }
                 // A passed block of an earlier sprint carries the same link, so only a coming one is taken by it.
                 if candidates.isEmpty { candidates = events.filter { $0.url == plain && !$0.started } }
-                if candidates.count == 1 {
-                    let record = candidates[0]
-                    if !record.repeats && !record.detached {
-                        result.append(observation(.calendar, record, title: stripped(record.title, prefix: blockPrefix),
-                                                  writable: !record.started))
-                    }
+                // A block made to repeat is read as its occurrences, all under one identifier.
+                let repeating = Set(candidates.map(\.id)).count == 1 ? candidates.first { $0.repeats || $0.detached } : nil
+                if let record = repeating ?? (candidates.count == 1 ? candidates[0] : nil) {
+                    result.append(observation(.calendar, record, title: stripped(record.title, prefix: blockPrefix),
+                                              writable: !record.started))
                 } else if candidates.isEmpty {
                     result.append(observation(.calendar, nil, title: "", writable: true))
                 }
@@ -153,7 +177,7 @@ extension LinkedSync {
             let series = events.filter { $0.url == link }
             // A day moved on its own is the person's exception, not the routine's time.
             let coming = series.filter { !$0.started && !$0.detached }.compactMap { record in
-                record.moment.map { (moment: $0, title: record.title) }
+                record.moment.map { (moment: $0, title: record.title, place: record.place) }
             }.sorted { $0.moment.text < $1.moment.text }
             let key = LinkedKey(.calendar, .routine, habit.id)
             guard let first = coming.first else {
@@ -175,7 +199,7 @@ extension LinkedSync {
             }
             return Observation(key: key, base: cycle, found: Observation.Found(
                 link: cycle, moment: mixed == nil ? LinkedMoment(day: "", time: first.moment.time) : nil,
-                title: stripped(first.title, prefix: routinePrefix), writable: false, mixed: mixed))
+                title: stripped(first.title, prefix: routinePrefix), writable: false, mixed: mixed, place: first.place))
         }
     }
 
@@ -189,8 +213,8 @@ extension LinkedSync {
     }
 
     public static func override(_ plan: PlanData, _ key: LinkedKey) -> Override? {
-        guard plan.hubConnections?.sync?.isAutomatic ?? true, let state = plan.linkedState(key.app, key.item) else { return nil }
-        if let removed = state.removed {
+        guard let state = plan.linkedState(key.app, key.item) else { return nil }
+        if plan.hubConnections?.sync?.isAutomatic ?? true, let removed = state.removed {
             return Override(action: "Removed", detail: "Removed in \(key.app.name) on \(words(day: removed)).")
         }
         return state.check.map { Override(action: "Check", detail: $0) }
@@ -226,19 +250,25 @@ extension LinkedSync {
         if held.date, let moment = plan.linkedMoment(key.item),
            state.when.flatMap(LinkedMoment.init(text:))?.matches(moment) == false { write.moment = moment }
         if held.title, let title = plan.linkedTitle(key.item), let synced = state.title, synced != title { write.title = title }
-        return write.moment == nil && write.title == nil ? nil : write
+        if held.done, let done = plan.linkedDone(key.item), let synced = state.done, synced != done { write.done = done }
+        return write.moment == nil && write.title == nil && write.done == nil ? nil : write
     }
 
     /// The notice's heading, naming only the apps something came from.
     public static func headline(_ notices: [LinkedNotice]) -> String {
         let apps = LinkedApp.allCases.filter { app in notices.contains { $0.key.app == app } }.map(\.name)
-        let noun = notices.contains(where: \.isTitle) ? "change" : "date"
+        if notices.allSatisfy({ $0.kind == .done }) { return "\(notices.count) marked done in \(apps.joined(separator: " and "))" }
+        let noun = notices.allSatisfy({ $0.kind == .date }) ? "date" : "change"
         let count = "\(notices.count) \(noun)\(notices.count == 1 ? "" : "s")"
         return count + (noun == "date" ? " changed in " : " in ") + apps.joined(separator: " and ")
     }
 
     public static func line(_ notice: LinkedNotice) -> String {
-        if notice.isTitle { return "Renamed: \(notice.change.from) → \(notice.change.to)" }
+        if notice.kind == .title { return "Renamed: \(notice.change.from) → \(notice.change.to)" }
+        if notice.kind == .done {
+            return "Marked done in \(notice.key.app.name): \(notice.title)"
+                + (notice.key.item.kind == .roadmap ? ". No payment is recorded." : "")
+        }
         func shown(_ text: String) -> String { LinkedMoment(text: text).map(words) ?? text }
         return "\(notice.title): \(shown(notice.change.from)) → \(shown(notice.change.to))"
     }
@@ -248,9 +278,9 @@ extension LinkedSync {
         var lines: [Line] = []
         for app in LinkedApp.allCases {
             guard let state = plan.linkedState(app, item) else { continue }
-            if let removed = state.removed {
+            if automatic, let removed = state.removed {
                 lines.append(Line(kind: .removed, app: app, text: "Removed in \(app.name) on \(words(day: removed))"))
-            } else if automatic, let check = state.check {
+            } else if let check = state.check {
                 lines.append(Line(kind: .check, app: app, text: check))
             }
         }
@@ -276,16 +306,153 @@ extension LinkedSync {
     /// Absent from what was read is not yet deleted: it may be in a list Hub does not read, or still on its way
     /// from iCloud. Only one that is nowhere, on two passes running, is reported gone. `suspected` is what the
     /// last pass could not find; the result's is what to look for again.
-    public static func confirmGone(_ observed: [Observation], stillThere: (LinkedKey) -> Bool,
+    public static func confirmGone(_ observed: [Observation], plan: PlanData, places: Set<String>,
+                                   stillThere: (LinkedKey) -> Bool,
                                    suspected: Set<LinkedKey>) -> (observed: [Observation], suspected: Set<LinkedKey>) {
         var kept: [Observation] = [], missing: Set<LinkedKey> = []
-        for observation in observed {
+        for var observation in observed {
             guard observation.found == nil else { kept.append(observation); continue }
-            guard !stillThere(observation.key) else { continue }
+            if stillThere(observation.key) {
+                observation.presence = .elsewhere
+                kept.append(observation)
+                continue
+            }
+            // With its list or calendar out of sight, as with an account switched off, nothing says it was deleted.
+            let state = plan.linkedState(observation.key.app, observation.key.item)
+            if state?.link != nil && state?.place.map(places.contains) != true {
+                observation.presence = .unseen
+                kept.append(observation)
+                continue
+            }
             missing.insert(observation.key)
             if suspected.contains(observation.key) { kept.append(observation) }
         }
         return (kept, missing)
+    }
+
+    public enum Again: Equatable, Sendable { case backAlready, cannotCheck, make }
+
+    /// What "Add it again" does, after looking once more: a second one is made only where the first can be seen
+    /// to be gone.
+    public static func addAgain(_ plan: PlanData, _ key: LinkedKey, stillThere: Bool, places: Set<String>) -> Again {
+        guard let state = plan.linkedState(key.app, key.item), state.removed != nil, !stillThere else { return .backAlready }
+        return state.place.map(places.contains) == true ? .make : .cannotCheck
+    }
+
+    public static func relinked(_ plan: PlanData, _ key: LinkedKey) -> PlanData {
+        var next = plan
+        next.hubConnections?.sync?.items?[key.raw]?.removed = nil
+        next.hubConnections?.sync?.items?[key.raw]?.check = nil
+        return next
+    }
+
+    /// How an item not among those read is looked for. A routine's state holds its sprint's name, which is no
+    /// identifier: its series is found by its link.
+    public static func lookups(_ plan: PlanData, _ key: LinkedKey) -> (identifiers: [String], url: String?) {
+        let link = plan.linkedState(key.app, key.item)?.link
+        var identifiers: [String?] = [link]
+        switch key.item.kind {
+        case .routine:
+            return ([], link.map { HubLink.health("routine", key.item.id, cycle: $0).absoluteString })
+        case .checkpoint:
+            let milestone = plan.healthWorkspace?.milestones.first { $0.id == key.item.id }
+            identifiers.append(key.app == .reminders ? milestone?.reminderID : milestone?.calendarEventID)
+        case .todo: identifiers.append(plan.tasks.first { $0.id == key.item.id }?.reminderID)
+        case .roadmap: break
+        }
+        var unique: [String] = []
+        for identifier in identifiers.compactMap({ $0 }) where !identifier.isEmpty && !unique.contains(identifier) {
+            unique.append(identifier)
+        }
+        return (unique, nil)
+    }
+
+    /// Whether the preview leaves a reminder alone: its date is the one it gave, and it still says what Hub
+    /// would write, so no old amount is left in it.
+    public static func keepsOutsideDate(_ plan: PlanData, _ key: LinkedKey, holds: String?, wanted: String) -> Bool {
+        cameFromOutside(plan, key) && holds == wanted
+    }
+
+    /// Each automatic write saves what it replaced; this many of those files are kept.
+    public static let keptSyncBackups = 20
+
+    public static func prunable(_ backups: [(name: String, made: Date)]) -> [String] {
+        backups.filter { $0.name.hasPrefix("sync-") }.sorted { $0.made > $1.made }.dropFirst(keptSyncBackups).map(\.name)
+    }
+
+    private static func fields(day: String, time: String?) -> DateComponents? {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        let clock = (time ?? "").split(separator: ":").compactMap { Int($0) }
+        return DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: clock.count == 2 ? clock[0] : nil,
+                              minute: clock.count == 2 ? clock[1] : nil)
+    }
+
+    static func date(of moment: LinkedMoment, in zone: TimeZone) -> Date? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return fields(day: moment.day, time: moment.time).flatMap(calendar.date(from:))
+    }
+
+    /// A reminder's due date as Apply writes one: the plan's time of day in this device's zone. One with no time
+    /// stays a date.
+    public static func dueComponents(_ moment: LinkedMoment, replacing old: DateComponents?) -> DateComponents? {
+        guard let wanted = fields(day: moment.day, time: moment.time) else { return nil }
+        var due = old ?? DateComponents()
+        due.year = wanted.year; due.month = wanted.month; due.day = wanted.day
+        due.weekday = nil; due.weekOfYear = nil; due.yearForWeekOfYear = nil
+        if wanted.hour != nil, old == nil || old?.hour != nil {
+            due.hour = wanted.hour; due.minute = wanted.minute; due.second = 0
+            due.calendar = HealthEngine.calendar
+            due.timeZone = HealthEngine.calendar.timeZone
+        }
+        return due
+    }
+
+    /// The instant of a reminder's date, in its own zone or else this device's.
+    public static func instant(_ components: DateComponents) -> Date? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = components.timeZone ?? HealthEngine.calendar.timeZone
+        return calendar.date(from: DateComponents(year: components.year, month: components.month, day: components.day,
+                                                  hour: components.hour, minute: components.minute))
+    }
+
+    /// Where an event starts that is moved to this moment.
+    public static func eventStart(_ moment: LinkedMoment, allDay: Bool) -> Date? {
+        guard allDay || moment.time != nil else { return nil }
+        return date(of: LinkedMoment(day: moment.day, time: allDay ? nil : moment.time), in: HealthEngine.calendar.timeZone)
+    }
+
+    /// The days of calendar to read: from ninety before the first date a block or series of the plan can be on
+    /// to ninety after the last, and never more than the four years EventKit answers for. One moved further
+    /// than that is found by its identifier and left as it is. nil where the plan has none to look for.
+    public static func eventWindow(_ plan: PlanData, today: Date) -> (from: Date, through: Date)? {
+        guard let workspace = plan.healthWorkspace else { return nil }
+        var days: [String] = []
+        for milestone in workspace.milestones where !milestone.completed {
+            let item = LinkedItem(.checkpoint, milestone.id)
+            days += [plan.linkedMoment(item)?.day,
+                     plan.linkedState(.calendar, item)?.when.flatMap(LinkedMoment.init(text:))?.day].compactMap { $0 }
+        }
+        if workspace.habits.contains(where: { $0.enabled && $0.appleCoverage == nil }),
+           let end = HealthEngine.endDate(in: workspace) {
+            days += [HealthEngine.dateString(today), end]
+        }
+        let dates = days.compactMap(HealthEngine.date)
+        guard let first = dates.min(), let last = dates.max(),
+              let from = HealthEngine.calendar.date(byAdding: .day, value: -90, to: first),
+              let after = HealthEngine.calendar.date(byAdding: .day, value: 91, to: last),
+              let limit = HealthEngine.calendar.date(byAdding: .day, value: 4 * 365, to: from) else { return nil }
+        return (from, min(after.addingTimeInterval(-1), limit))
+    }
+
+    /// One line of the list shown before the yes.
+    public static func describe(_ write: Write, _ plan: PlanData) -> String {
+        var changes: [String] = []
+        if let moment = write.moment { changes.append(words(moment)) }
+        if let done = write.done { changes.append(done ? "ticked" : "opened again") }
+        if let title = write.title { changes.append("named “\(title)”") }
+        return "\(plan.linkedTitle(write.key.item) ?? "") (\(write.key.app.name)): \(changes.joined(separator: ", "))"
     }
 
     /// The item whose reminder or event carried this link, to forget what was agreed when Hub itself removes it.

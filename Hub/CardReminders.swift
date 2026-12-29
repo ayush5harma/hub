@@ -56,7 +56,7 @@ extension HubScheduleService {
                 rows.append(row(id, item.title, "Keep completed", "Completed in Reminders; retained.", revision: stamp(existing))); continue
             }
             if let existing, store.connections.sync?.isAutomatic ?? true,
-               let check = LinkedSync.cardCheck(outside: moment(existing.dueDateComponents), planned: planMoment(item.due)) {
+               let check = LinkedSync.cardCheck(outside: AppleReader.moment(existing.dueDateComponents), planned: AppleReader.planMoment(item.due)) {
                 rows.append(row(id, item.title, "Check", check, revision: stamp(existing))); continue
             }
             if let existing {

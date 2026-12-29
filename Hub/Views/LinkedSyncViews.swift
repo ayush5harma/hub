@@ -59,7 +59,7 @@ struct LinkedSyncSection: View {
 }
 
 /// On Today: what was taken in from Reminders and Calendar since it was last read, with one Undo for all of
-/// it, and once, that Hub has started writing to them on its own.
+/// it, and until it is answered, the question before Hub writes to them on its own.
 struct LinkedSyncNotices: View {
     @Environment(PlanStore.self) private var store
 
@@ -92,25 +92,50 @@ struct LinkedSyncNotices: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .hubCardSurface()
         }
-        if let sync = store.connections.sync, sync.firstWrite != nil, sync.firstWriteSeen != true {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Hub updated a reminder or event").font(HubType.cardTitle)
-                Text("Linked items now stay in step on their own. Turn this off under Reminders & calendars.")
-                    .font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
-                    .accessibilityIdentifier("today.sync.first")
-                Button("OK") {
-                    var next = sync
-                    next.firstWriteSeen = true
-                    store.connections.sync = next
-                }
-                .buttonStyle(.borderedProminent).tint(HubTheme.prominentFill)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
-                .accessibilityIdentifier("today.sync.ok")
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .hubCardSurface()
+        if LinkedSyncConsent.isAsking(store) {
+            LinkedSyncConsent().hubCardSurface()
         }
+    }
+}
+
+/// The one-time yes (`AppleSync.agreed`): what keeping in step means and the edits waiting to go out. Until it
+/// is given on this device nothing is written without a preview.
+struct LinkedSyncConsent: View {
+    @Environment(PlanStore.self) private var store
+    @State private var sync = HubAppleSync.shared
+
+    /// Once something is linked and a pass has looked at what is waiting.
+    static func isAsking(_ store: PlanStore) -> Bool {
+        store.connections.sync?.mode == .ask && store.connections.sync?.items?.isEmpty == false
+            && HubAppleSync.shared.pending != nil
+    }
+
+    var body: some View {
+        let pending = sync.pending ?? []
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Keep Reminders and Calendar in step?").font(HubType.cardTitle)
+                .accessibilityIdentifier("sync.consent.title")
+            Text("If you say yes, a date, time, tick or to-do and money line name you change in Hub is written to its linked reminder or event without a preview. Nothing is made or removed that way.")
+                .font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
+            Text(pending.isEmpty ? "No edits are waiting." : "It would send these now:")
+                .font(HubType.supporting)
+            ForEach(Array(pending.enumerated()), id: \.offset) { index, write in
+                Text(LinkedSync.describe(write, store.data))
+                    .font(HubType.footnote).foregroundStyle(HubTheme.secondaryText)
+                    .accessibilityIdentifier("sync.consent.line.\(index)")
+            }
+            HStack(spacing: 12) {
+                Button("Keep in step") { sync.agree(store: store) }
+                    .buttonStyle(.borderedProminent).tint(HubTheme.prominentFill)
+                    .accessibilityIdentifier("sync.consent.agree")
+                Button("Turn it off") { sync.setAutomatic(false, store: store) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("sync.consent.off")
+            }
+            .buttonBorderShape(.capsule)
+            .controlSize(.large)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
