@@ -435,9 +435,16 @@ import XCTest
     }
 
     private func preview(_ kind: String) throws -> [Row] {
+        // An earlier preview's Discard and Apply bar floats over the page, and `bringClear` does not know
+        // it: the tap meant for the Calendar button under it landed on Discard (29 Dec 2026). Left up, its
+        // Discard would also pass for the new preview's below.
+        let discard = app.buttons["connections.discardPreview"]
+        if discard.exists {
+            discard.tap()
+            XCTAssertTrue(discard.waitForNonExistence(timeout: 30), "the earlier preview went")
+        }
         tap(kind == "Reminders" ? "connections.previewReminders" : "connections.previewCalendar")
         allowIfAsked()
-        let discard = app.buttons["connections.discardPreview"]
         if !discard.waitForExistence(timeout: 60) {
             let shown = try screen().filter { $0.identifier == "connections.error" }.map(\.label)
             note("\(kind) preview did not appear. \(shown)")
