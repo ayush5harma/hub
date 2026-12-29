@@ -50,6 +50,9 @@ final class FinanceEditFlowTests: XCTestCase {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
         }
         field.typeText(text)
+        // The iPad's keyboard covers half of a landscape sheet, so a swipe from the middle never scrolls it.
+        let hide = app.keyboards.buttons["Hide keyboard"]
+        if XCUIApplication.isPad, hide.exists { hide.tap() }
     }
 
     @MainActor private func toggle(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
