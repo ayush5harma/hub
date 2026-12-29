@@ -199,7 +199,7 @@ struct AppendHubReminderNoteIntent: AppIntent {
 
 struct CreateHubEventIntent: AppIntent {
     static var title: LocalizedStringResource { "Add an event from Hub" }
-    static var description: IntentDescription { "Add an event to your iCloud calendar named Calendar. Hub never writes to Family." }
+    static var description: IntentDescription { "Add an event to the calendar Hub uses for new events. Hub never writes to a calendar you told it to leave alone." }
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
     @Parameter(title: "Title") var title: String
     @Parameter(title: "Start") var start: Date
@@ -213,13 +213,13 @@ struct CreateHubEventIntent: AppIntent {
     @MainActor static func run(title: String, start: Date, end: Date, allDay: Bool, notes: String?) async throws -> String {
         let event = try await HubScheduleService.shared.createPersonalEvent(title: title, start: start, end: end, allDay: allDay,
                                                                            notes: notes)
-        return "Added ‘\(event.title ?? title)’ to \(event.calendar?.title ?? HubScheduleService.personalCalendarTitle) on \(HubAssistantMoment.displayDay(HubIntentDates.day(start)))."
+        return "Added ‘\(event.title ?? title)’ to \(event.calendar?.title ?? "your calendar") on \(HubAssistantMoment.displayDay(HubIntentDates.day(start)))."
     }
 }
 
 struct MoveHubEventIntent: AppIntent {
     static var title: LocalizedStringResource { "Move a Hub calendar event" }
-    static var description: IntentDescription { "Move a calendar event a Health checkpoint links to; the checkpoint in Hub moves too. Hub never changes the Family calendar." }
+    static var description: IntentDescription { "Move a calendar event a Health checkpoint links to; the checkpoint in Hub moves too. Hub never changes a calendar you told it to leave alone." }
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
     @Parameter(title: "Event", requestValueDialog: "Which event?") var event: HubEventEntity?
     @Parameter(title: "Start", requestValueDialog: "When should it start?") var start: Date?

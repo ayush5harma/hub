@@ -262,47 +262,4 @@ final class HealthCalendarPlannerTests: XCTestCase {
         XCTAssertNil(action(result, "routine-paused"))
         XCTAssertFalse(result.additions.contains { $0.habit.id == "paused" })
     }
-
-    // MARK: Where blocks go: never Family
-
-    private func calendar(_ id: String, _ title: String, iCloud: Bool = true, writable: Bool = true) -> HealthCalendarPlanner.CalendarCandidate {
-        HealthCalendarPlanner.CalendarCandidate(id: id, title: title, isICloud: iCloud, writable: writable)
-    }
-
-    func testThePickerNeverListsFamilyOrReadOnlyCalendars() {
-        let all = [calendar("c", "Calendar"), calendar("f", "Family"), calendar("f2", " family "),
-                   calendar("w", "Work", iCloud: false), calendar("h", "Holidays", writable: false)]
-        XCTAssertEqual(HealthCalendarPlanner.eventDestinations(all).map(\.id), ["c", "w"])
-    }
-
-    func testTheAutomaticDestinationIsOnlyTheICloudCalendarNamedCalendar() throws {
-        let all = [calendar("f", "Family"), calendar("local", "Calendar", iCloud: false), calendar("c", "Calendar"),
-                   calendar("w", "Work")]
-        XCTAssertEqual(try HealthCalendarPlanner.eventDestination(all, savedID: "")?.id, "c")
-        XCTAssertEqual(try HealthCalendarPlanner.eventDestination([calendar("c", " calendar ")], savedID: "")?.id, "c",
-                       "the title is trimmed and compared ignoring case")
-        let noICloud = [calendar("f", "Family"), calendar("local", "Calendar", iCloud: false), calendar("w", "Work")]
-        XCTAssertNil(try HealthCalendarPlanner.eventDestination(noICloud, savedID: ""),
-                     "no stand-in: not the system default, not another account's Calendar, never a new calendar")
-        XCTAssertNil(try HealthCalendarPlanner.eventDestination([calendar("ro", "Calendar", writable: false)], savedID: ""))
-        XCTAssertThrowsError(try HealthCalendarPlanner.eventDestination([calendar("a", "Calendar"), calendar("b", "Calendar")], savedID: ""),
-                             "two iCloud calendars named Calendar are ambiguous")
-    }
-
-    func testASavedChoiceIsHonouredWhileItIsWritableAndNotFamily() throws {
-        let all = [calendar("a", "Calendar"), calendar("b", "Calendar"), calendar("w", "Work", iCloud: false),
-                   calendar("f", " FAMILY"), calendar("ro", "Holidays", writable: false)]
-        XCTAssertEqual(try HealthCalendarPlanner.eventDestination(all, savedID: "w")?.id, "w")
-        XCTAssertEqual(try HealthCalendarPlanner.eventDestination(all, savedID: "b")?.id, "b", "a saved choice settles two Calendars")
-        XCTAssertThrowsError(try HealthCalendarPlanner.eventDestination(all, savedID: "f")) { error in
-            XCTAssertTrue(error.localizedDescription.contains("Family"), error.localizedDescription)
-        }
-        XCTAssertThrowsError(try HealthCalendarPlanner.eventDestination(all, savedID: "ro"))
-        XCTAssertThrowsError(try HealthCalendarPlanner.eventDestination(all, savedID: "gone"))
-    }
-
-    func testOneFamilyRuleForEveryPath() {
-        for title in ["Family", " family ", "FAMILY\n"] { XCTAssertTrue(HealthCalendarPlanner.isExcluded(title), title) }
-        for title in ["Family trips", "Calendar", ""] { XCTAssertFalse(HealthCalendarPlanner.isExcluded(title), title) }
-    }
 }

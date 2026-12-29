@@ -6,6 +6,8 @@ import HubCore
 struct HubScheduleDestination: Identifiable {
     let id: String
     let title: String
+    /// The list's or calendar's own name, without the account.
+    let name: String
 }
 struct HubSchedulePreviewRow: Identifiable, Equatable {
     let id: String
@@ -40,7 +42,13 @@ final class HubScheduleService {
     let events = EKEventStore()
     var clinicalItemsConfirmed = false
     var reminderDestinations: [HubScheduleDestination] = []
-    var calendarDestinations: [HubScheduleDestination] = []
+    /// Every writable calendar that was read, those left alone included.
+    var writableCalendarsRead: [HubScheduleDestination] = []
+    var calendarDestinations: [HubScheduleDestination] {
+        writableCalendarsRead.filter { !rules.isLeftAlone($0.name) }
+    }
+    /// The plan's names for calendars and lists (HubConnections).
+    var rules: HubCalendarRules { PlanStore.shared.connections.calendarRules }
     private var preparedReminders: ReminderPlan?
     private var preparedCalendar: CalendarPlan?
     private var preparedRoadmap: RoadmapPlan?
@@ -117,18 +125,20 @@ final class HubScheduleService {
     func loadReminderDestinations(store: PlanStore) async throws {
         try await permission(.reminder)
         let writable = calendars(.reminder)
-        reminderDestinations = writable.map { HubScheduleDestination(id: $0.calendarIdentifier, title: "\($0.title) · \($0.source.title)") }
-        if store.connections.reminderListID.isEmpty, let selected = try preferred(.reminder, selectedID: "") {
+        reminderDestinations = writable.map(Self.destinationRow)
+        // Only a list found by name is saved; one that follows the default list stays Automatic.
+        if store.connections.reminderListID.isEmpty, store.connections.calendarRules.reminderListByName,
+           let selected = try preferred(.reminder, selectedID: "") {
             store.connections.reminderListID = selected.calendarIdentifier
         }
     }
     func loadCalendarDestinations(store: PlanStore) async throws {
         try await permission(.event)
-        let writable = calendars(.event)
-        calendarDestinations = writable.map { HubScheduleDestination(id: $0.calendarIdentifier, title: "\($0.title) · \($0.source.title)") }
-        // Only the rule's own pick (the one iCloud "Calendar") is saved; with none, Automatic stays
-        // empty and the preview asks the owner to choose.
-        if store.connections.eventCalendarID.isEmpty, let selected = try preferred(.event, selectedID: "") {
+        writableCalendarsRead = writableCalendars(.event).map(Self.destinationRow)
+        // Only a calendar found by the plan's name is saved; with none, Automatic stays empty, and follows
+        // the default calendar where the plan has no name.
+        if store.connections.eventCalendarID.isEmpty, !store.connections.calendarRules.eventCalendarName.isEmpty,
+           let selected = try preferred(.event, selectedID: "") {
             store.connections.eventCalendarID = selected.calendarIdentifier
         }
     }
@@ -147,20 +157,32 @@ final class HubScheduleService {
         }
         guard allowed else { throw HubScheduleError.message("Access was not granted. You can change Hub’s Reminders or Calendar access in \(HubDevice.name) Settings.") }
     }
-    /// Writable lists or calendars, by title. For events the "Family" calendar is never one of
-    /// them (owner, 26 Nov 2026): HealthCalendarPlanner.eventDestinations holds the rule.
+    /// Writable lists or calendars, by title. A calendar the plan leaves alone is never one of them.
     func calendars(_ type: EKEntityType) -> [EKCalendar] {
-        let writable = events.calendars(for: type).filter(\.allowsContentModifications).sorted { $0.title < $1.title }
-            .filter { Self.onlyTitle == nil || $0.title == Self.onlyTitle }
+        let writable = writableCalendars(type)
         guard type == .event else { return writable }
-        let allowed = Set(HealthCalendarPlanner.eventDestinations(writable.map(candidate)).map(\.id))
+        let allowed = Set(rules.destinations(writable.map(Self.candidate)).map(\.id))
         return writable.filter { allowed.contains($0.calendarIdentifier) }
     }
-    private func candidate(_ calendar: EKCalendar) -> HealthCalendarPlanner.CalendarCandidate {
-        HealthCalendarPlanner.CalendarCandidate(
+    private func writableCalendars(_ type: EKEntityType) -> [EKCalendar] {
+        events.calendars(for: type).filter(\.allowsContentModifications).sorted { $0.title < $1.title }
+            .filter { Self.onlyTitle == nil || $0.title == Self.onlyTitle }
+    }
+    private static func destinationRow(_ calendar: EKCalendar) -> HubScheduleDestination {
+        HubScheduleDestination(id: calendar.calendarIdentifier, title: "\(calendar.title) · \(calendar.source.title)",
+                               name: calendar.title)
+    }
+    static func candidate(_ calendar: EKCalendar) -> HubCalendarRules.Candidate {
+        HubCalendarRules.Candidate(
             id: calendar.calendarIdentifier, title: calendar.title,
-            isICloud: calendar.source.sourceType == .calDAV && calendar.source.title.localizedCaseInsensitiveContains("icloud"),
+            isICloud: calendar.source?.sourceType == .calDAV && calendar.source?.title.localizedCaseInsensitiveContains("icloud") == true,
             writable: calendar.allowsContentModifications)
+    }
+    /// Why there is no calendar to put an event in.
+    var noEventCalendar: HubScheduleError {
+        let name = rules.eventCalendarName
+        return .message(name.isEmpty ? "No calendar is available for new events. Choose a calendar in Connections."
+                        : "No iCloud calendar named \(name) is available. Choose a calendar in Connections.")
     }
     func preferred(_ type: EKEntityType, selectedID: String) throws -> EKCalendar? {
         let available = calendars(type)
@@ -169,34 +191,21 @@ final class HubScheduleService {
             return available[0]
         }
         if type == .event {
-            // The saved choice when still allowed, else only the iCloud "Calendar": never the system
-            // default, never Family, never a new calendar. nil leaves the choice to the owner.
-            let choice = try HealthCalendarPlanner.eventDestination(events.calendars(for: .event).map(candidate), savedID: selectedID)
+            let choice = try rules.destination(events.calendars(for: .event).map(Self.candidate), savedID: selectedID,
+                                               defaultID: events.defaultCalendarForNewEvents?.calendarIdentifier)
             return choice.flatMap { picked in available.first { $0.calendarIdentifier == picked.id } }
         }
-        if !selectedID.isEmpty {
-            guard let selected = available.first(where: { $0.calendarIdentifier == selectedID }) else {
-                throw HubScheduleError.message("The selected destination is missing or read only. Choose an available list or calendar before previewing.")
-            }
-            return selected
-        }
-        if type == .reminder {
-            let master = available.filter { $0.title.localizedCaseInsensitiveContains("master plan") }
-            if master.count == 1 { return master[0] }
-            if master.count > 1 { throw HubScheduleError.message("Several Master Plan lists exist. Choose the intended list.") }
-        }
-        let owned = available.filter { $0.title == "Hub Health" }
-        if owned.count > 1 { throw HubScheduleError.message("Several Hub Health destinations exist. Choose the intended one.") }
-        return owned.first
+        let picked = try rules.reminderList(available.map { HubCalendarRules.List(id: $0.calendarIdentifier, title: $0.title) },
+                                            savedID: selectedID,
+                                            defaultID: events.defaultCalendarForNewReminders()?.calendarIdentifier)
+        return picked.flatMap { id in available.first { $0.calendarIdentifier == id } }
     }
     private func createDestination(_ type: EKEntityType, resolveExisting: Bool = true) throws -> EKCalendar {
         if resolveExisting, let existing = try preferred(type, selectedID: "") { return existing }
         // Hub Health is retired as a calendar (owner, 26 Nov 2026); only a reminder list is ever made.
-        guard type == .reminder else {
-            throw HubScheduleError.message("No iCloud calendar named Calendar is available. Choose a calendar in Connections.")
-        }
+        guard type == .reminder else { throw noEventCalendar }
         let calendar = EKCalendar(for: type, eventStore: events)
-        calendar.title = "Hub Health"
+        calendar.title = HubCalendarRules.ownListTitle
         let defaultSource = type == .reminder ? events.defaultCalendarForNewReminders()?.source : events.defaultCalendarForNewEvents?.source
         guard let source = defaultSource ?? events.sources.first(where: { $0.sourceType == .local || $0.sourceType == .calDAV }) else {
             throw HubScheduleError.message("No writable account is available. Create a list or calendar in Apple’s app and try again.")
@@ -591,7 +600,7 @@ final class HubScheduleService {
         }
         let now = Date()
         guard let calendar = try preferred(.event, selectedID: store.connections.eventCalendarID) else {
-            throw HubScheduleError.message("No iCloud calendar named Calendar is available. Choose a calendar in Connections.")
+            throw noEventCalendar
         }
         // Include prior cycle tails, while bounding the read to this one selected calendar.
         let horizon = max(end, HealthEngine.calendar.date(byAdding: .day, value: 366, to: now)!)

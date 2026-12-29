@@ -47,54 +47,6 @@ enum HealthCalendarPlanner {
         var removals: [String] = []
     }
 
-    // MARK: Where Calendar blocks go
-
-    /// A calendar reduced to what the destination rule reads, so the rule is tested without EventKit.
-    struct CalendarCandidate: Equatable {
-        let id: String
-        let title: String
-        let isICloud: Bool
-        let writable: Bool
-    }
-    /// The owner's rule (26 Nov 2026): never the shared "Family" calendar; by default the iCloud
-    /// calendar named "Calendar". "Hub Health" is no longer created.
-    static let excludedCalendarTitle = "Family"
-    static let automaticCalendarTitle = "Calendar"
-
-    /// The one Family rule for every path that writes to Calendar (Health blocks, Ask Hub, Siri):
-    /// the title trimmed and compared ignoring case.
-    nonisolated static func isExcluded(_ title: String) -> Bool { sameTitle(title, excludedCalendarTitle) }
-    /// Whether a calendar is titled "Calendar", by the same comparison.
-    nonisolated static func isAutomaticTitle(_ title: String) -> Bool { sameTitle(title, automaticCalendarTitle) }
-    private nonisolated static func sameTitle(_ title: String, _ expected: String) -> Bool {
-        title.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(expected) == .orderedSame
-    }
-    /// What the destination picker lists: writable calendars, never Family.
-    static func eventDestinations(_ calendars: [CalendarCandidate]) -> [CalendarCandidate] {
-        calendars.filter { $0.writable && !isExcluded($0.title) }
-    }
-    /// Where Calendar blocks go. A saved choice is honoured while it is writable and not Family
-    /// (else an error says to choose again); with none saved, only the one writable iCloud calendar
-    /// titled "Calendar". The system default is never a stand-in: it can be another account's or
-    /// Family. nil means the owner has to choose in Connections; nothing is saved for them.
-    static func eventDestination(_ calendars: [CalendarCandidate], savedID: String) throws -> CalendarCandidate? {
-        guard !savedID.isEmpty else { return try automaticEventDestination(calendars) }
-        if let saved = eventDestinations(calendars).first(where: { $0.id == savedID }) { return saved }
-        if calendars.contains(where: { $0.id == savedID && isExcluded($0.title) }) {
-            throw HubScheduleError.message("Hub never writes to the Family calendar. Choose Automatic or another calendar.")
-        }
-        throw HubScheduleError.message("The selected destination is missing or read only. Choose an available list or calendar before previewing.")
-    }
-    /// The automatic destination: the one writable iCloud "Calendar", else none. Two are ambiguous
-    /// and refused.
-    static func automaticEventDestination(_ calendars: [CalendarCandidate]) throws -> CalendarCandidate? {
-        let named = eventDestinations(calendars).filter { $0.isICloud && isAutomaticTitle($0.title) }
-        if named.count > 1 {
-            throw HubScheduleError.message("Several iCloud calendars are named Calendar. Choose the intended one in Connections.")
-        }
-        return named.first
-    }
-
     static func marker(_ kind: String, _ id: String, cycle: String? = nil) -> URL {
         HubLink.health(kind, id, cycle: cycle)
     }

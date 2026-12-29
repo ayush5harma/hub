@@ -19,8 +19,9 @@ actor AppleReader {
     private let store = EKEventStore()
 
     /// `only`: a debug launch confined to the lists and calendar of one title. `window`: the days of calendar
-    /// that can hold a block or series of the plan (`LinkedSync.eventWindow`); nil reads no events.
-    func read(window: CalendarWindow?, only: String?) async -> AppleSnapshot {
+    /// that can hold a block or series of the plan (`LinkedSync.eventWindow`); nil reads no events. `rules`: the
+    /// plan's names, for the calendars left alone.
+    func read(window: CalendarWindow?, only: String?, rules: HubCalendarRules) async -> AppleSnapshot {
         store.reset()
         var snapshot = AppleSnapshot()
         snapshot.places = places(only: only)
@@ -34,7 +35,7 @@ actor AppleReader {
             }
             snapshot.reminders = records
         }
-        let destinations = writable(.event, only: only)
+        let destinations = writable(.event, only: only).filter { !rules.isLeftAlone($0.title) }
         if !destinations.isEmpty {
             guard let window else { snapshot.events = []; return snapshot }
             let now = Date()
@@ -93,9 +94,7 @@ actor AppleReader {
 
     /// The ones whose items are read and written: `HubScheduleService.calendars` by the same rule.
     private func writable(_ type: EKEntityType, only: String?) -> [EKCalendar] {
-        calendars(type, only: only).filter {
-            $0.allowsContentModifications && (type != .event || !HealthCalendarPlanner.isExcluded($0.title))
-        }
+        calendars(type, only: only).filter(\.allowsContentModifications)
     }
 
     private func records(in list: EKCalendar) async -> [LinkedSync.Record]? {

@@ -48,7 +48,8 @@ struct HubConnectionsView: View {
                     run { try await service.loadReminderDestinations(store: store); feedback = "Writable reminder lists loaded. No reminders changed." }
                 }
                 Picker("Destination list", selection: $editable.connections.reminderListID) {
-                    Text("Automatic · unique Master Plan or Hub Health").tag("")
+                    Text(store.connections.calendarRules.reminderListByName
+                         ? "Automatic · unique Master Plan or Hub Health" : "Automatic · default list").tag("")
                     ForEach(service.reminderDestinations) { Text($0.title).tag($0.id) }
                     if !store.connections.reminderListID.isEmpty && !service.reminderDestinations.contains(where: { $0.id == store.connections.reminderListID }) {
                         Text("Saved list · load to verify").tag(store.connections.reminderListID)
@@ -66,17 +67,31 @@ struct HubConnectionsView: View {
                 Button("Allow access & load calendars", systemImage: "calendar") {
                     run { try await service.loadCalendarDestinations(store: store); feedback = "Writable calendars loaded. No events changed." }
                 }
-                Picker("Destination calendar", selection: $editable.connections.eventCalendarID) {
-                    Text("Automatic · iCloud Calendar").tag("")
+                NavigationLink {
+                    HubLeftAloneCalendarsView()
+                } label: {
+                    LabeledContent("Calendars to leave alone", value: leftAloneSummary)
+                }
+                .accessibilityIdentifier("connections.leftAlone")
+                Picker("Destination calendar", selection: Binding(
+                    get: { store.connections.eventCalendarID },
+                    set: { store.connections.chooseEventCalendar($0) })) {
+                    Text(rules.eventCalendarName.isEmpty ? "Automatic · default calendar"
+                         : "Automatic · iCloud \(rules.eventCalendarName)").tag("")
                     ForEach(service.calendarDestinations) { Text($0.title).tag($0.id) }
                     if !store.connections.eventCalendarID.isEmpty && !service.calendarDestinations.contains(where: { $0.id == store.connections.eventCalendarID }) {
                         Text("Saved calendar · load to verify").tag(store.connections.eventCalendarID)
                     }
                 }
+                // Only a plan from before the setting can have Ask Hub adding elsewhere than the picker says.
+                if store.connections.sendsNewEventsElsewhere(chosenTitle: chosenCalendarName) {
+                    Button("Send Ask Hub and Siri events here too") { store.connections.sendNewEventsToTheChosenCalendar() }
+                        .accessibilityIdentifier("connections.newEventsHere")
+                }
                 Button("Preview Health calendar changes") {
                     run { preview = try await service.previewHealthCalendar(store: store) }
                 }.accessibilityIdentifier("connections.previewCalendar")
-                Text("Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family, so it is not listed. A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Hub replaces only its own future series, and deletes a single block only when it made it and its checkpoint was removed or is recorded on another date; the preview lists each deletion. Past entries and your own events are retained. Checkpoints are planning blocks, not appointments.")
+                Text(calendarNote + " A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Hub replaces only its own future series, and deletes a single block only when it made it and its checkpoint was removed or is recorded on another date; the preview lists each deletion. Past entries and your own events are retained. Checkpoints are planning blocks, not appointments.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
                 Text("Last applied: \(store.connections.lastCalendarSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastCalendarSync))")
                     .font(.caption).foregroundStyle(HubTheme.secondaryText)
@@ -148,8 +163,30 @@ struct HubConnectionsView: View {
         .disabled(busy)
         .onChange(of: store.connections.reminderListID) { _, _ in preview = nil }
         .onChange(of: store.connections.eventCalendarID) { _, _ in preview = nil }
+        .onChange(of: rules) { _, _ in preview = nil }
         .onChange(of: service.clinicalItemsConfirmed) { _, _ in preview = nil }
     }
+    private var rules: HubCalendarRules { store.connections.calendarRules }
+    private var leftAloneSummary: String {
+        switch rules.leftAlone.count {
+        case 0: "None"
+        case 1: rules.leftAlone[0]
+        default: "\(rules.leftAlone.count) calendars"
+        }
+    }
+    private var chosenCalendarName: String? {
+        service.writableCalendarsRead.first { $0.id == store.connections.eventCalendarID }?.name
+    }
+    /// Where new events go, and which calendars are not offered.
+    private var calendarNote: String {
+        let name = rules.eventCalendarName
+        let goes = name.isEmpty
+            ? "Health blocks, Ask Hub and Siri add new events to the calendar chosen here; on automatic, to this \(HubDevice.name)'s default calendar."
+            : "Blocks go to your iCloud calendar named \(name) unless you choose another; Ask Hub and Siri add to \(name) until you choose one here."
+        guard !rules.leftAlone.isEmpty else { return goes }
+        return goes + " Hub never writes to \(ListFormatter.localizedString(byJoining: rules.leftAlone)), which is not listed."
+    }
+
     /// Apply sits in a bottom bar once a preview is on screen, the one prominent
     /// action, so it stays in reach under a long preview instead of at its end.
     @ViewBuilder private var applyBar: some View {
@@ -204,6 +241,70 @@ struct HubConnectionsView: View {
         Task { @MainActor in
             defer { busy = false }
             do { try await action() }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// Reminders & calendars > Calendars to leave alone: names Hub never writes to. A name can be typed before
+/// Calendar access is given, so an empty plan can set this first.
+struct HubLeftAloneCalendarsView: View {
+    @Environment(PlanStore.self) private var store
+    @State private var service = HubScheduleService.shared
+    @State private var typed = ""
+    @State private var error: String?
+
+    /// The names left alone, then every other calendar that was read, once each.
+    private var names: [String] {
+        service.writableCalendarsRead.map(\.name).reduce(into: store.connections.calendarRules.leftAlone) { names, name in
+            if !names.contains(where: { HubCalendarRules.sameName($0, name) }) { names.append(name) }
+        }
+    }
+
+    var body: some View {
+        HubColumnScreen {
+            EmptyView()
+        } primary: {
+            HubCard {
+                if names.isEmpty {
+                    Text("No calendar is left alone.").accessibilityIdentifier("leftAlone.none")
+                }
+                ForEach(names, id: \.self) { name in
+                    Toggle(name, isOn: Binding(
+                        get: { store.connections.calendarRules.isLeftAlone(name) },
+                        set: { store.connections.leaveAlone(name, $0) }))
+                        .accessibilityIdentifier("leftAlone.toggle.\(name)")
+                }
+                Text("Hub never adds, moves or removes anything in a calendar that is on. A shared calendar is a common one to leave alone.")
+                    .font(.footnote).foregroundStyle(HubTheme.secondaryText)
+            }
+        } secondary: {
+            HubCard {
+                TextField("Calendar name", text: $typed)
+                    .textInputAutocapitalization(.words)
+                    .onSubmit(add)
+                    .accessibilityIdentifier("leftAlone.name")
+                Button("Leave this calendar alone", systemImage: "plus", action: add)
+                    .disabled(typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("leftAlone.add")
+                Button("Allow access & load calendars", systemImage: "calendar") { load() }
+                    .accessibilityIdentifier("leftAlone.load")
+                if let error { Text(error).font(.footnote).foregroundStyle(HubTheme.cautionText) }
+            }
+        }
+        .navigationTitle("Leave alone")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func add() {
+        store.connections.leaveAlone(typed, true)
+        typed = ""
+    }
+
+    private func load() {
+        error = nil
+        Task { @MainActor in
+            do { try await service.loadCalendarDestinations(store: store) }
             catch { self.error = error.localizedDescription }
         }
     }

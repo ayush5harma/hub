@@ -44,13 +44,14 @@ enum HubVoiceTargets {
         }
     }
 
-    /// The calendar events Health checkpoints link to. One in Family is left out: Hub never
-    /// changes that calendar, so offering it would only end in a refusal. `calendarTitles` maps an
+    /// The calendar events Health checkpoints link to. One in a calendar left alone is left out: Hub
+    /// never changes it, so offering it would only end in a refusal. `calendarTitles` maps an
     /// event ID to its calendar's title where Hub could read it; an unread one stays listed and
     /// the move itself says why it failed.
     static func events(plan: PlanData, calendarTitles: [String: String]) -> [HubVoiceTarget] {
-        HubAssistantTargets(plan: plan, reminders: nil).events.compactMap { id, item in
-            if let calendar = calendarTitles[id], HealthCalendarPlanner.isExcluded(calendar) { return nil }
+        let rules = plan.calendarRules
+        return HubAssistantTargets(plan: plan, reminders: nil).events.compactMap { id, item in
+            if let calendar = calendarTitles[id], rules.isLeftAlone(calendar) { return nil }
             return HubVoiceTarget(id: id, title: item.title, when: item.when, done: item.done, checkpoint: true)
         }
     }

@@ -7,44 +7,18 @@ import HubCore
 /// service's one EKEventStore, permission request and reminder schedule policy; only the lookups
 /// and single-record edits below are new.
 ///
-/// Calendar rule (owner, 26 Nov 2026): events go to the iCloud calendar named "Calendar", never to
-/// "Family", and Hub never creates a calendar for them.
+/// Calendar rule: new events go where the plan says (`HubCalendarRules.newEventCalendar`), never to a calendar
+/// it leaves alone, and Hub never creates a calendar for them.
 extension HubScheduleService {
-    nonisolated static let personalCalendarTitle = HealthCalendarPlanner.automaticCalendarTitle
-
-    /// What the calendar choice needs to know about one writable calendar, so the rule is testable
-    /// without EventKit.
-    struct CalendarCandidate: Equatable {
-        let title: String
-        let sourceTitle: String
-        let isCalDAV: Bool
-        let writable: Bool
-    }
-
-    /// The index of the iCloud "Calendar", or a message saying why there is none. Hub picks no
-    /// stand-in: another account's "Calendar" or a new calendar would put events where the owner
-    /// does not look.
-    nonisolated static func personalCalendarIndex(in candidates: [CalendarCandidate]) -> Result<Int, HubScheduleError> {
-        let matches = candidates.indices.filter {
-            let c = candidates[$0]
-            return c.writable && c.isCalDAV && HealthCalendarPlanner.isAutomaticTitle(c.title)
-                && c.sourceTitle.localizedCaseInsensitiveContains("icloud")
-        }
-        switch matches.count {
-        case 1: return .success(matches[0])
-        case 0: return .failure(.message("Hub adds events only to your iCloud calendar named “Calendar”, and it was not found. Check Settings > Apps > Calendar > Accounts."))
-        default: return .failure(.message("Several iCloud calendars are named “Calendar”. Rename the extra one so Hub knows which to use."))
-        }
-    }
-
-    func personalCalendar() async throws -> EKCalendar {
+    func newEventCalendar() async throws -> EKCalendar {
         try await permission(.event)
-        let calendars = events.calendars(for: .event)
-        let candidates = calendars.map {
-            CalendarCandidate(title: $0.title, sourceTitle: $0.source?.title ?? "", isCalDAV: $0.source?.sourceType == .calDAV,
-                              writable: $0.allowsContentModifications)
-        }
-        return calendars[try Self.personalCalendarIndex(in: candidates).get()]
+        // A debug launch confined to one calendar stays in it here too.
+        let calendars = events.calendars(for: .event).filter { Self.onlyTitle == nil || $0.title == Self.onlyTitle }
+        let picked = try rules.newEventCalendar(calendars.map(Self.candidate),
+                                                savedID: PlanStore.shared.connections.eventCalendarID,
+                                                defaultID: events.defaultCalendarForNewEvents?.calendarIdentifier)
+        guard let calendar = calendars.first(where: { $0.calendarIdentifier == picked.id }) else { throw noEventCalendar }
+        return calendar
     }
 
     // MARK: Reminders
@@ -133,13 +107,13 @@ extension HubScheduleService {
 
     // MARK: Calendar
 
-    /// A new event in the iCloud "Calendar". A whole-day event runs from `start`'s day to `end`'s day.
+    /// A new event. A whole-day event runs from `start`'s day to `end`'s day.
     @discardableResult
     func createPersonalEvent(title: String, start: Date, end: Date, allDay: Bool, notes: String?) async throws -> EKEvent {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { throw HubScheduleError.message("An event needs a title.") }
         try Self.checkSpan(start: start, end: end, allDay: allDay)
-        let calendar = try await personalCalendar()
+        let calendar = try await newEventCalendar()
         let event = EKEvent(eventStore: events)
         event.calendar = calendar
         event.title = title
@@ -152,14 +126,15 @@ extension HubScheduleService {
         return event
     }
 
-    /// Moves one occurrence; an event in "Family" is refused, as Hub never writes there.
+    /// Moves one occurrence; an event in a calendar left alone is refused.
     @discardableResult
     func moveEvent(_ id: String, start: Date, end: Date, allDay: Bool) async throws -> EKEvent {
         try Self.checkSpan(start: start, end: end, allDay: allDay)
         try await permission(.event)
         guard let event = assistantEvent(id) else { throw HubScheduleError.message("That calendar event could not be found; it may have been deleted.") }
-        guard !HealthCalendarPlanner.isExcluded(event.calendar?.title ?? "") else {
-            throw HubScheduleError.message("That event is in the Family calendar, which Hub never changes. Move it in Calendar.")
+        let title = event.calendar?.title ?? ""
+        guard !rules.isLeftAlone(title) else {
+            throw HubScheduleError.message("That event is in the \(title) calendar, which Hub never changes. Move it in Calendar.")
         }
         guard event.calendar?.allowsContentModifications == true else {
             throw HubScheduleError.message("That event's calendar is read only.")
@@ -176,8 +151,8 @@ extension HubScheduleService {
         events.calendarItems(withExternalIdentifier: id).compactMap({ $0 as? EKEvent }).first ?? events.event(withIdentifier: id)
     }
 
-    /// The calendar each of `ids` is in, for Siri's list of events (HubVoiceCatalog), so one in
-    /// Family is never offered. Only with Calendar access already given: a list must not prompt.
+    /// The calendar each of `ids` is in, for Siri's list of events (HubVoiceCatalog), so one in a
+    /// calendar left alone is never offered. Only with Calendar access already given: a list must not prompt.
     func linkedEventCalendarTitles(_ ids: [String]) -> [String: String] {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return [:] }
         var titles: [String: String] = [:]

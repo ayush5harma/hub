@@ -298,28 +298,8 @@ struct HubActionRunnerTests {
     }
 }
 
-@Suite("Ask Hub calendar rule")
-struct HubPersonalCalendarTests {
-    typealias Candidate = HubScheduleService.CalendarCandidate
-
-    @Test("Only the iCloud calendar named Calendar is used")
-    func picksICloudCalendar() throws {
-        let candidates = [Candidate(title: "Family", sourceTitle: "iCloud", isCalDAV: true, writable: true),
-                          Candidate(title: "Calendar", sourceTitle: "Example Work", isCalDAV: true, writable: true),
-                          Candidate(title: "Calendar", sourceTitle: "iCloud", isCalDAV: true, writable: true)]
-        #expect(try HubScheduleService.personalCalendarIndex(in: candidates).get() == 2)
-    }
-
-    @Test("Family alone, another account's Calendar, or two iCloud Calendars are refused",
-          arguments: [[Candidate(title: "Family", sourceTitle: "iCloud", isCalDAV: true, writable: true)],
-                      [Candidate(title: "Calendar", sourceTitle: "Example Work", isCalDAV: true, writable: true)],
-                      [Candidate(title: "Calendar", sourceTitle: "iCloud", isCalDAV: true, writable: false)],
-                      [Candidate(title: "Calendar", sourceTitle: "iCloud", isCalDAV: true, writable: true),
-                       Candidate(title: "Calendar", sourceTitle: "iCloud", isCalDAV: true, writable: true)]])
-    func refuses(candidates: [HubScheduleService.CalendarCandidate]) {
-        #expect((try? HubScheduleService.personalCalendarIndex(in: candidates).get()) == nil)
-    }
-
+@Suite("Ask Hub reminder notes")
+struct HubAssistantNoteTests {
     @Test("A note is added on a dated line under what was there")
     func appendsNote() {
         #expect(HubScheduleService.appending("Called", to: "First line", on: today) == "First line\n2026-11-26: Called")

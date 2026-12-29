@@ -7,7 +7,7 @@ import HubCore
 /// and nothing is removed.
 extension HubScheduleService: AppleRecords {
     func read(_ window: CalendarWindow?) async -> AppleSnapshot {
-        let snapshot = await reader.read(window: window, only: Self.onlyTitle)
+        let snapshot = await reader.read(window: window, only: Self.onlyTitle, rules: rules)
         var found: [String: LinkedSync.Record] = [:]
         for (app, records) in [(LinkedApp.reminders, snapshot.reminders), (.calendar, snapshot.events)] {
             for record in records ?? [] where !record.detached {
@@ -154,7 +154,7 @@ extension HubScheduleService: AppleRecords {
             case (_, .calendar):
                 guard let milestone, let due else { return }
                 guard let calendar = try preferred(.event, selectedID: store.connections.eventCalendarID) else {
-                    throw HubScheduleError.message("No iCloud calendar named Calendar is available. Choose a calendar in Connections.")
+                    throw noEventCalendar
                 }
                 let event = EKEvent(eventStore: events)
                 event.calendar = calendar
