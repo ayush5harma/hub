@@ -179,9 +179,12 @@ public struct HealthRestartUndo: Equatable, Sendable {
         for old in before.milestones where old.dayOffset != nil && (old.fixedDate?.isEmpty ?? true) {
             guard let index = result.milestones.firstIndex(where: { $0.id == old.id }) else { continue }
             if old.completed { result.milestones[index].completed = true }
-            // Applying after the restart can link a new reminder beside one finished in Apple's app, ticked
-            // here or not. Going back to the old link leaves the new one to be offered for removal.
-            if !(old.reminderID ?? "").isEmpty { result.milestones[index].reminderID = old.reminderID }
+            // Applying after the restart can link a new reminder: beside one finished in Apple's app, ticked
+            // here or not, or for a recorded checkpoint that never had one and was unticked by the restart.
+            // Going back to what was linked, for the second also when that was nothing, leaves the new one
+            // to be offered for removal rather than moved and completed (29 Dec 2026). An unticked checkpoint
+            // that had none keeps the new one: Apply would make it anyway.
+            if old.completed || !(old.reminderID ?? "").isEmpty { result.milestones[index].reminderID = old.reminderID }
             // A calendar block's link has no cycle, so Hub knows its own only by this saved id: a new one
             // stays linked, to be moved back or removed, and the old one is a past block or the same one.
             if (result.milestones[index].calendarEventID ?? "").isEmpty { result.milestones[index].calendarEventID = old.calendarEventID }
