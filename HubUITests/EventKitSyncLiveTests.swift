@@ -39,6 +39,10 @@ import XCTest
     override func tearDown() async throws {
         guard store != nil else { return }
         app?.terminate()
+        // Without access there is nothing of the test's to remove, and asking EventKit for the lists then waited
+        // on the unanswered alert for twenty minutes (iPhone, 29 Dec 2026).
+        guard EKEventStore.authorizationStatus(for: .reminder) == .fullAccess,
+              EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
         try removeContainers()
     }
 
@@ -376,11 +380,20 @@ import XCTest
 
     private func access() async throws {
         for type in [EKEntityType.reminder, .event] where EKEventStore.authorizationStatus(for: type) != .fullAccess {
+            // iOS shows the alert only for the app in front. On a device the runner was not always there (a second
+            // run on an iPhone asked and no alert came in 77 s), so it is brought forward before it asks.
+            if let runner = Bundle.main.bundleIdentifier { XCUIApplication(bundleIdentifier: runner).activate() }
             // The request's answer waits for the alert, so it is tapped while the request is open.
-            let done: @Sendable (Bool, (any Error)?) -> Void = { _, _ in }
+            let done: @Sendable (Bool, (any Error)?) -> Void = { granted, error in
+                print("ACCESS \(type == .reminder ? "reminders" : "calendar") answered: \(granted) \(String(describing: error))")
+            }
             if type == .reminder { store.requestFullAccessToReminders(completion: done) }
             else { store.requestFullAccessToEvents(completion: done) }
             for _ in 0..<30 where EKEventStore.authorizationStatus(for: type) == .notDetermined { allowIfAsked() }
+            if EKEventStore.authorizationStatus(for: type) != .fullAccess {
+                let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                print("ACCESS \(type == .reminder ? "reminders" : "calendar") status \(EKEventStore.authorizationStatus(for: type).rawValue); alerts on screen: \(springboard.alerts.allElementsBoundByIndex.map(\.label)); runner state \(Bundle.main.bundleIdentifier.map { XCUIApplication(bundleIdentifier: $0).state.rawValue } ?? 99)")
+            }
             XCTAssertEqual(EKEventStore.authorizationStatus(for: type), .fullAccess, "full access for the test runner")
         }
         store.reset()
