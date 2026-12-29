@@ -21,7 +21,7 @@ reads an older or partial file, but it refuses an update group that adds a row w
 
 ## Contents
 
-[`PlanData`](#plandata) · [`PurchaseInputs`](#purchaseinputs) · [`BankOffer`](#bankoffer) · [`EvidenceItem`](#evidenceitem) · [`HoldingSnapshot`](#holdingsnapshot) · [`TaxLot`](#taxlot) · [`JourneyTask`](#journeytask) · [`TaskLink`](#tasklink) · [`TaskLiveCheck`](#tasklivecheck) · [`TaskLiveCheckResult`](#tasklivecheckresult) · [`LandRecordQuery`](#landrecordquery) · [`LandSurvey`](#landsurvey) · [`SnagItem`](#snagitem) · [`FurnitureItem`](#furnitureitem) · [`PaymentMilestone`](#paymentmilestone) · [`MeetingPreparation`](#meetingpreparation) · [`MeetingReference`](#meetingreference) · [`DecisionWorkspace`](#decisionworkspace) · [`TokenOption`](#tokenoption) · [`DecisionProtection`](#decisionprotection) · [`PurchaseScenario`](#purchasescenario) · [`ScenarioFunding`](#scenariofunding) · [`BankDecisionTerms`](#bankdecisionterms) · [`FinanceWorkspace`](#financeworkspace) · [`FinanceCard`](#financecard) · [`FinanceReferenceSection`](#financereferencesection) · [`RepaymentInputs`](#repaymentinputs) · [`FinanceRoadmap`](#financeroadmap) · [`RoadmapBalance`](#roadmapbalance) · [`RoadmapAssumption`](#roadmapassumption) · [`RoadmapEvent`](#roadmapevent) · [`RoadmapAction`](#roadmapaction) · [`HeldMoney`](#heldmoney) · [`HeldMoneyRateTable`](#heldmoneyratetable) · [`HeldMoneySlab`](#heldmoneyslab) · [`HeldMoneyPayment`](#heldmoneypayment) · [`HeldMoneyStatement`](#heldmoneystatement) · [`HeldMoneyBalance`](#heldmoneybalance) · [`HeldMoneyCredit`](#heldmoneycredit) · [`BankAccount`](#bankaccount) · [`TaxYearRecord`](#taxyearrecord) · [`TaxSalary`](#taxsalary) · [`TaxPayslip`](#taxpayslip) · [`TaxIncomeLine`](#taxincomeline) · [`TaxDatedAmount`](#taxdatedamount) · [`TaxPayment`](#taxpayment) · [`TaxDocumentRecord`](#taxdocumentrecord) · [`TaxDebitNote`](#taxdebitnote) · [`TaxSource`](#taxsource) · [`JobSwitchWorkspace`](#jobswitchworkspace) · [`JobSearchProfile`](#jobsearchprofile) · [`JobCurrentPackage`](#jobcurrentpackage) · [`JobLead`](#joblead) · [`JobFit`](#jobfit) · [`JobSearchRun`](#jobsearchrun) · [`LedgerState`](#ledgerstate) · [`LedgerInboxItem`](#ledgerinboxitem) · [`LedgerRowNotice`](#ledgerrownotice) · [`HealthWorkspace`](#healthworkspace) · [`HealthHabit`](#healthhabit) · [`HealthMilestone`](#healthmilestone) · [`HealthLog`](#healthlog) · [`HealthReferenceSection`](#healthreferencesection) · [`HealthCycleArchive`](#healthcyclearchive) · [`PropertyReviewData`](#propertyreviewdata) · [`PropertyReviewSection`](#propertyreviewsection) · [`PropertyComparable`](#propertycomparable) · [`PropertyValuationInputs`](#propertyvaluationinputs) · [`HomeStatus`](#homestatus) · [`HomePhase`](#homephase) · [`HomeFact`](#homefact) · [`HomeDocument`](#homedocument) · [`HomeLoanStatus`](#homeloanstatus) · [`HomeDraw`](#homedraw) · [`HomeLoanAccount`](#homeloanaccount) · [`HomeLoanInterestEntry`](#homeloaninterestentry) · [`HomeLoanPayment`](#homeloanpayment) · [`HomeLoanRateChange`](#homeloanratechange) · [`HomeLoanRateLink`](#homeloanratelink) · [`HomeConstruction`](#homeconstruction) · [`ConstructionStage`](#constructionstage) · [`HomeQuestion`](#homequestion) · [`HubConnections`](#hubconnections) · [`AppleSync`](#applesync) · [`LinkedState`](#linkedstate) · [`LinkedChange`](#linkedchange) · [`MoveInPlan`](#moveinplan) · [`MoveInItem`](#moveinitem) · [`MoveInOption`](#moveinoption) · [`MoveInResearch`](#moveinresearch) · [`HouseWalkthrough`](#housewalkthrough) · [`WalkthroughRoom`](#walkthroughroom) · [`PlanPatchGroup`](#planpatchgroup) · [`PlanPatchOp`](#planpatchop) · [`AppliedPatch`](#appliedpatch)
+[`PlanData`](#plandata) · [`PurchaseInputs`](#purchaseinputs) · [`BankOffer`](#bankoffer) · [`EvidenceItem`](#evidenceitem) · [`HoldingSnapshot`](#holdingsnapshot) · [`TaxLot`](#taxlot) · [`JourneyTask`](#journeytask) · [`TaskLink`](#tasklink) · [`TaskLiveCheck`](#tasklivecheck) · [`TaskLiveCheckResult`](#tasklivecheckresult) · [`LandRecordQuery`](#landrecordquery) · [`LandSurvey`](#landsurvey) · [`SnagItem`](#snagitem) · [`FurnitureItem`](#furnitureitem) · [`PaymentMilestone`](#paymentmilestone) · [`MeetingPreparation`](#meetingpreparation) · [`MeetingReference`](#meetingreference) · [`DecisionWorkspace`](#decisionworkspace) · [`TokenOption`](#tokenoption) · [`DecisionProtection`](#decisionprotection) · [`PurchaseScenario`](#purchasescenario) · [`ScenarioFunding`](#scenariofunding) · [`BankDecisionTerms`](#bankdecisionterms) · [`FinanceWorkspace`](#financeworkspace) · [`FinanceCard`](#financecard) · [`FinanceReferenceSection`](#financereferencesection) · [`RepaymentInputs`](#repaymentinputs) · [`FinanceRoadmap`](#financeroadmap) · [`RoadmapBalance`](#roadmapbalance) · [`RoadmapAssumption`](#roadmapassumption) · [`RoadmapEvent`](#roadmapevent) · [`RoadmapAction`](#roadmapaction) · [`HeldMoney`](#heldmoney) · [`HeldMoneyRateTable`](#heldmoneyratetable) · [`HeldMoneySlab`](#heldmoneyslab) · [`HeldMoneyPayment`](#heldmoneypayment) · [`HeldMoneyStatement`](#heldmoneystatement) · [`HeldMoneyBalance`](#heldmoneybalance) · [`HeldMoneyCredit`](#heldmoneycredit) · [`BankAccount`](#bankaccount) · [`TaxYearRecord`](#taxyearrecord) · [`TaxSalary`](#taxsalary) · [`TaxPayslip`](#taxpayslip) · [`TaxIncomeLine`](#taxincomeline) · [`TaxDatedAmount`](#taxdatedamount) · [`TaxPayment`](#taxpayment) · [`TaxDocumentRecord`](#taxdocumentrecord) · [`TaxDebitNote`](#taxdebitnote) · [`TaxSource`](#taxsource) · [`JobSwitchWorkspace`](#jobswitchworkspace) · [`JobSearchProfile`](#jobsearchprofile) · [`JobCurrentPackage`](#jobcurrentpackage) · [`JobLead`](#joblead) · [`JobFit`](#jobfit) · [`JobSearchRun`](#jobsearchrun) · [`LedgerState`](#ledgerstate) · [`LedgerInboxItem`](#ledgerinboxitem) · [`LedgerRowNotice`](#ledgerrownotice) · [`HealthWorkspace`](#healthworkspace) · [`HealthHabit`](#healthhabit) · [`HealthMilestone`](#healthmilestone) · [`HealthLog`](#healthlog) · [`HealthReferenceSection`](#healthreferencesection) · [`HealthCycleArchive`](#healthcyclearchive) · [`PropertyReviewData`](#propertyreviewdata) · [`PropertyReviewSection`](#propertyreviewsection) · [`PropertyComparable`](#propertycomparable) · [`PropertyValuationInputs`](#propertyvaluationinputs) · [`HomeStatus`](#homestatus) · [`HomePhase`](#homephase) · [`HomeFact`](#homefact) · [`HomeDocument`](#homedocument) · [`HomeLoanStatus`](#homeloanstatus) · [`HomeDraw`](#homedraw) · [`HomeLoanAccount`](#homeloanaccount) · [`HomeLoanInterestEntry`](#homeloaninterestentry) · [`HomeLoanPayment`](#homeloanpayment) · [`HomeLoanRateChange`](#homeloanratechange) · [`HomeLoanRateLink`](#homeloanratelink) · [`HomeConstruction`](#homeconstruction) · [`ConstructionStage`](#constructionstage) · [`HomeQuestion`](#homequestion) · [`HubConnections`](#hubconnections) · [`AppleSync`](#applesync) · [`LinkedState`](#linkedstate) · [`LinkedChange`](#linkedchange) · [`MoveInPlan`](#moveinplan) · [`MoveInItem`](#moveinitem) · [`MoveInOption`](#moveinoption) · [`MoveInResearch`](#moveinresearch) · [`HouseWalkthrough`](#housewalkthrough) · [`WalkthroughRoom`](#walkthroughroom) · [`InsurancePlan`](#insuranceplan) · [`InsuranceCover`](#insurancecover) · [`InsuranceQuote`](#insurancequote) · [`AdvisorCall`](#advisorcall) · [`PlanPatchGroup`](#planpatchgroup) · [`PlanPatchOp`](#planpatchop) · [`AppliedPatch`](#appliedpatch)
 
 ## PlanData
 
@@ -56,6 +56,7 @@ The whole plan: the top level of plan/PersonalPlan.json.
 | `hubConnections` | object: [`HubConnections`](#hubconnections) |  | written by the app: which Reminders list and calendar it uses |  |
 | `meetingPreparation` | object: [`MeetingPreparation`](#meetingpreparation) |  | notes for a meeting |  |
 | `moveIn` | object: [`MoveInPlan`](#moveinplan) |  | shopping for the move and the house walkthrough |  |
+| `insurance` | object: [`InsurancePlan`](#insuranceplan) |  | covers, quotes being compared and an advisor call |  |
 | `pendingPatches` | list of [`PlanPatchGroup`](#planpatchgroup) |  | update groups a phone with a saved plan applies once, on its next launch |  |
 | `appliedPatches` | list of [`AppliedPatch`](#appliedpatch) |  | written by the app; leave it out |  |
 | `meetingNotes` | text | yes |  | `""` |
@@ -1396,6 +1397,75 @@ One room.
 | `present` | list; each is text, 0 to 30 of them, at most 160 characters |  | seen in the room | `["Example"]` |
 | `missing` | list; each is text, 0 to 30 of them, at most 160 characters |  | looked for and not seen | `["Example"]` |
 | `itemIDs` | list; each is text, 0 to 30 of them, at most 160 characters |  | ids of `items` | `["example-item"]` |
+
+## InsurancePlan
+
+Insurance you hold or mean to buy. No policy number and no nominee is kept.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `covers` | list of [`InsuranceCover`](#insurancecover) |  |  |  |
+| `quotes` | list of [`InsuranceQuote`](#insurancequote) |  | offers being compared |  |
+| `advisorCall` | object: [`AdvisorCall`](#advisorcall) |  | a call with an advisor |  |
+
+## InsuranceCover
+
+One cover.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `id` | text, not empty | yes | unique within `covers` | `"example-cover"` |
+| `kind` | one of "health", "term", "accident", "other" |  | "other" when absent; `term` is listed under Home | `"health"` |
+| `holder` | text |  | whose it is, in your words | `"Self"` |
+| `status` | one of "toBuy", "applied", "active" |  | "toBuy" when absent | `"toBuy"` |
+| `insurer` | text |  |  | `"Example Insurer"` |
+| `planName` | text |  |  | `"Sample plan"` |
+| `coverAmount` | a number, from 0 to 1000000000000 |  | rupees | `1000000` |
+| `yearlyPremium` | a number, from 0 to 1000000000000 |  | rupees | `12000` |
+| `dueDate` | a date written YYYY-MM-DD or empty |  | the day to buy it by, or once `active` its renewal day | `"2027-01-15"` |
+| `policyNote` | text |  |  | `""` |
+| `assignedTo` | text |  | the lender it is assigned to, or is to be | `"Example Bank"` |
+| `assignmentStatus` | one of "none", "planned", "done" |  | "none" when absent | `"none"` |
+
+## InsuranceQuote
+
+One offer for a cover. Leave out what the offer does not say.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `id` | text, not empty | yes | unique within `quotes` | `"example-quote"` |
+| `coverID` | text |  | the `id` of one of `covers`; a quote without one is refused | `"example-cover"` |
+| `insurer` | text |  |  | `"Example Insurer"` |
+| `planName` | text |  |  | `"Sample plan"` |
+| `coverAmount` | a number, from 0 to 1000000000000 |  | rupees | `1000000` |
+| `yearlyPremium` | a number, from 0 to 1000000000000 |  | rupees | `12000` |
+| `roomRentLimit` | text |  | health: the policy's words, or "No limit" | `"No limit"` |
+| `copayPercent` | a number, from 0 to 100 |  | health: your share of each claim | `0` |
+| `existingIllnessWaitMonths` | a whole number, from 0 to 1200 |  | health | `36` |
+| `restoration` | one of "yes", "no", "unknown" |  | health: is the cover restored after a claim | `"unknown"` |
+| `noClaimBonus` | text |  | health | `""` |
+| `hospitalsNearby` | text |  | health | `""` |
+| `claimRatioPercent` | a number, from 0 to 100 |  | claim settlement ratio | `98` |
+| `claimRatioYear` | text |  | the year the ratio is for | `"2025-26"` |
+| `coverUntilAge` | a whole number, from 0 to 150 |  | term | `60` |
+| `disabilityWaiver` | one of "yes", "no", "unknown" |  | term: premium waived on disability | `"unknown"` |
+| `criticalIllnessRider` | one of "yes", "no", "unknown" |  | term | `"unknown"` |
+| `source` | text |  | where the figures came from | `"The insurer's brochure"` |
+| `asOf` | a date written YYYY-MM-DD or empty |  | the day of the figures | `"2027-01-15"` |
+| `note` | text |  |  | `""` |
+| `chosen` | true or false |  | the one you picked; at most one for a cover | `false` |
+
+## AdvisorCall
+
+A call noted so it shows as a to-do until done.
+
+| Field | Takes | Needed | What it is | Example |
+| --- | --- | --- | --- | --- |
+| `who` | text |  |  | `"An advisor"` |
+| `date` | a date written YYYY-MM-DD or empty |  |  | `"2027-01-15"` |
+| `time` | a time written HH:mm or empty |  |  | `"09:30"` |
+| `note` | text |  |  | `""` |
+| `done` | true or false |  |  | `false` |
 
 ## PlanPatchGroup
 

@@ -9,12 +9,17 @@ Every part is optional. Hub ignores anything it does not know.
 
     python3 scripts/hub_profile.py init ~/HubProfile     # writes this template into an empty folder
     python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
+    python3 scripts/hub_profile.py leftovers ~/HubProfile    # lists what is still this template's
 
 `check` prints file names, counts, the paths of wrong fields and what is expected there. It never prints
 amounts, but it can print identifiers (such as your team and app ids) and file names from your profile. It applies the app's
 own rules to the plan, so a plan it passes is one the app loads; every field is in
 [docs/PLAN-FORMAT.md](https://github.com/ayush5harma/hub/blob/main/docs/PLAN-FORMAT.md). No Mac? Copy the
 folder's layout by hand in the Files app; the app checks it again before it imports anything.
+
+`check` passes this template as it stands. Run `leftovers` once you have replaced the content: it lists each
+value of the plan, cards and settings files, each file, and each line of a text file or update that is still
+the invented one. Add `--names-only` to leave the values out. Zeros and yes/no values are not compared.
 
 ## On the phone
 
@@ -171,7 +176,7 @@ in this form.
 ### A money plan line that stands for a to-do
 
 Hub writes some to-dos itself, from your records: the advance tax instalment, a month's unpaid loan interest, a
-card bill. If your money plan has its own line for that payment, on the day you chose, name the to-do in the
+card bill, an insurance renewal. If your money plan has its own line for that payment, on the day you chose, name the to-do in the
 line's `covers` so it is not listed twice. In `financeWorkspace.roadmap.events`:
 
     { "id": "sample-tax-balance", "date": "2027-03-12", "title": "Advance tax: pay the balance",
@@ -194,6 +199,8 @@ is owed, so record the payment there.
 | `loanRate` | `rate` |
 | `held`, `jobStep` | the `id` in `financeWorkspace.heldMoney` or `financeWorkspace.jobSwitch.leads` |
 | `holdingsSort`, `holdingsStale` | `sort`, `old` |
+| `advisorCall` | `call` |
+| `coverDue`, `termCoverDue`, `coverLien` | the cover's `id` in `insurance.covers` |
 
 A name that matches nothing changes nothing. A line cannot cover another money plan line.
 

@@ -162,6 +162,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         one("hubConnections", "HubConnections", "written by the app: which Reminders list and calendar it uses"),
         one("meetingPreparation", "MeetingPreparation", "notes for a meeting"),
         one("moveIn", "MoveInPlan", "shopping for the move and the house walkthrough"),
+        one("insurance", "InsurancePlan", "covers, quotes being compared and an advisor call"),
         many("pendingPatches", "PlanPatchGroup",
              "update groups a phone with a saved plan applies once, on its next launch"),
         many("appliedPatches", "AppliedPatch", "written by the app; leave it out"),
@@ -832,6 +833,45 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         texts("missing", "looked for and not seen", count=(0, 30), longest=160),
         texts("itemIDs", "ids of `items`", ["example-item"], count=(0, 30), longest=160),
     ]),
+    "InsurancePlan": ("Insurance you hold or mean to buy. No policy number and no nominee is kept.", [
+        many("covers", "InsuranceCover"), many("quotes", "InsuranceQuote", "offers being compared"),
+        one("advisorCall", "AdvisorCall", "a call with an advisor"),
+    ]),
+    "InsuranceCover": ("One cover.", [
+        ident("example-cover", "unique within `covers`"),
+        word("kind", ("health", "term", "accident", "other"), "\"other\" when absent; `term` is listed under Home"),
+        text("holder", "whose it is, in your words", "Self"),
+        word("status", ("toBuy", "applied", "active"), "\"toBuy\" when absent"),
+        text("insurer", example="Example Insurer"), text("planName", example="Sample plan"),
+        money("coverAmount", "rupees", 1000000, high=1e12), money("yearlyPremium", "rupees", 12000, high=1e12),
+        day("dueDate", "the day to buy it by, or once `active` its renewal day", blank=True),
+        text("policyNote"),
+        text("assignedTo", "the lender it is assigned to, or is to be", "Example Bank"),
+        word("assignmentStatus", ("none", "planned", "done"), "\"none\" when absent"),
+    ]),
+    "InsuranceQuote": ("One offer for a cover. Leave out what the offer does not say.", [
+        ident("example-quote", "unique within `quotes`"),
+        text("coverID", "the `id` of one of `covers`; a quote without one is refused", "example-cover"),
+        text("insurer", example="Example Insurer"), text("planName", example="Sample plan"),
+        money("coverAmount", "rupees", 1000000, high=1e12), money("yearlyPremium", "rupees", 12000, high=1e12),
+        text("roomRentLimit", "health: the policy's words, or \"No limit\"", "No limit"),
+        percent("copayPercent", "health: your share of each claim", 0),
+        whole("existingIllnessWaitMonths", "health", 36, low=0, high=1200),
+        word("restoration", ("yes", "no", "unknown"), "health: is the cover restored after a claim", "unknown"),
+        text("noClaimBonus", "health"), text("hospitalsNearby", "health"),
+        percent("claimRatioPercent", "claim settlement ratio", 98),
+        text("claimRatioYear", "the year the ratio is for", "2025-26"),
+        whole("coverUntilAge", "term", 60, low=0, high=150),
+        word("disabilityWaiver", ("yes", "no", "unknown"), "term: premium waived on disability", "unknown"),
+        word("criticalIllnessRider", ("yes", "no", "unknown"), "term", "unknown"),
+        text("source", "where the figures came from", "The insurer's brochure"),
+        day("asOf", "the day of the figures", blank=True), text("note"),
+        flag("chosen", "the one you picked; at most one for a cover", False),
+    ]),
+    "AdvisorCall": ("A call noted so it shows as a to-do until done.", [
+        text("who", example="An advisor"), day("date", blank=True), clock("time", blank=True), text("note"),
+        flag("done", example=False),
+    ]),
     "PlanPatchGroup": ("One update group (also the whole of a plan/updates/ file).", [
         ident("example-update", "a phone applies an id once"), text("summary", "shown before applying", "Example"),
         many("ops", "PlanPatchOp", "every `test` must match, or nothing changes"),
@@ -941,6 +981,8 @@ DECODER: dict[str, str] = {
     "MoveInItem": "id",
     "MoveInOption": "id",
     "WalkthroughRoom": "id",
+    "InsuranceCover": "id",
+    "InsuranceQuote": "id",
     "PlanPatchGroup": "id summary ops",
     "PlanPatchOp": "op path",
     "AppliedPatch": "id result date",
@@ -1353,6 +1395,19 @@ def check_rules(plan: dict, out: Found) -> None:
             if start < earlier:
                 out.error(f"{where}.startSeconds", "must not be before the room above")
             earlier = start
+
+    insurance = part(plan, "insurance")
+    within(insurance, "insurance", out, "covers", "quotes")
+    covers = {c.get("id") for _, c in rows(insurance, "covers") if isinstance(c.get("id"), str)}
+    chosen: set = set()
+    for where, quote in listed(insurance, "quotes", "insurance"):
+        cover = quote.get("coverID")
+        if not (isinstance(cover, str) and cover in covers):
+            out.error(f"{where}.coverID", "is not the id of any of the insurance covers")
+        elif quote.get("chosen") is True:
+            if cover in chosen:
+                out.error(f"{where}.chosen", "is true for a second quote of the same cover")
+            chosen.add(cover)
 
     # The app keeps these and shows nothing for them, so they are pointed out rather than refused.
     def dangling(value: object, ids: set, where: str, of: str) -> None:

@@ -101,6 +101,29 @@ do
   expect 1 "$kind" "$path fails" "$CHECK" --tree "$tree"
 done
 
+for path in .claude/settings.json .claude/settings.local.json .claude/memory/note.md .claude/skills \
+  .claude/worktrees/x/a.txt sub/.claude/skills/x/SKILL.md template/.claude/settings.json .Claude/notes.md
+do
+  tree="$(fresh agent)"
+  put "$tree" "$path" "{}"
+  expect 1 "AGENT" "$path fails" "$CHECK" --tree "$tree"
+done
+tree="$(fresh skill)"
+put "$tree" .claude/skills/x/SKILL.md "A skill."
+put "$tree" .claude/skills/x/reference/more.md "More."
+expect 0 "clean" "the repository's own skills pass" "$CHECK" --tree "$tree"
+
+# The same in a checkout, where only tracked files count: a forced add is what the ignore rule cannot stop.
+agent="$(fresh agent-repo)"
+mkdir -p "$agent/scripts" && cp "$CHECK" "$agent/scripts/" && cp "$ROOT/.gitignore" "$agent/"
+put "$agent" .claude/skills/x/SKILL.md "A skill."
+put "$agent" .claude/settings.json "{}"
+git -C "$agent" init -q && git -C "$agent" add -A
+expect 0 "clean" "local agent state is ignored and the skills are added" "$agent/scripts/public-tree-check.sh"
+expect 0 "" "the skill is tracked" git -C "$agent" ls-files --error-unmatch .claude/skills/x/SKILL.md
+git -C "$agent" add -f .claude/settings.json
+expect 1 "AGENT.*.claude/settings.json" "a forced add of it fails" "$agent/scripts/public-tree-check.sh"
+
 tree="$(fresh template)"
 put "$tree" template/profile/plan/PersonalPlan.json "{}"
 put "$tree" template/profile/cards/CardsPersonal.json "{}"

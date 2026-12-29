@@ -26,6 +26,7 @@ struct HealthAreaPage: View {
                     .hubTourAnchor(HubTourAnchorID.healthHero)
                 blocks(overview)
                     .hubTourAnchor(HubTourAnchorID.healthToday)
+                HealthCoverSection()
             } secondary: {
                 checkpoint(overview)
                 HealthTrackedAppsSection(apps: apps)

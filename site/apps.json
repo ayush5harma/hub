@@ -16,6 +16,16 @@
       "category": "lifestyle",
       "versions": [
         {
+          "version": "3.9",
+          "buildVersion": "54",
+          "date": "2026-12-29",
+          "localizedDescription": "Change your plan by hand everywhere; export a profile folder; reminders and calendar follow a new sprint start.",
+          "downloadURL": "https://github.com/ayush5harma/hub/releases/download/v3.9/Hub-3.9.ipa",
+          "size": 12918760,
+          "sha256": "85447a998c342d43e6f338b573678ad6fe2becf5361df26607a92ab0a70b38d5",
+          "minOSVersion": "27.0"
+        },
+        {
           "version": "3.8",
           "buildVersion": "53",
           "date": "2026-12-28",

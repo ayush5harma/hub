@@ -6,8 +6,7 @@ import HubCore
 /// Exporting what the app holds as a profile folder, and importing that folder into an empty one. The data
 /// is the invented template profile plus a few invented files, each in folders of the test's own.
 @MainActor final class HubProfileExportTests: XCTestCase {
-    private let template = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appendingPathComponent("../template/profile").standardizedFileURL
+    private var template: URL { get throws { try SourceTree.url("template/profile") } }
     private let today = "2027-01-05"
 
     private func temporaryDirectory() throws -> URL {

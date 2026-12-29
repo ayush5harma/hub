@@ -232,6 +232,8 @@ struct HubTodoDetail: View {
         case .jobStep: joined([lead.map { "\($0.role) at \($0.company)." }, lead?.note])
         case .holdingsSort: "Some holdings do not say when they can be sold."
         case .holdingsStale: "Some values are more than 45 days old, or have no date."
+        case .advisorCall, .coverDue, .termCoverDue, .coverLien:
+            joined(store.insurance.todoWhat(item.kind, item.sourceID))
         }
     }
 
@@ -258,6 +260,7 @@ struct HubTodoDetail: View {
         case .jobStep: "You put this date on the lead."
         case .holdingsSort: "Hub cannot count them as money you can use."
         case .holdingsStale: "The totals use each value as of its date."
+        case .advisorCall, .coverDue, .termCoverDue, .coverLien: store.insurance.todoWhy(item.kind, item.sourceID)
         }
     }
 
@@ -269,6 +272,7 @@ struct HubTodoDetail: View {
         case .question: ["Ask whoever knows.", "Mark it answered here."]
         case .tax: ["Pay it on the income tax site.", "Record the challan under Tax."]
         case .cardDue: ["Pay it from your bank's app.", "Record the payment on the card."]
+        case .coverLien: ["Ask the insurer how to assign the policy to the lender.", "Once the insurer confirms it, mark it done here."]
         default: []
         }
     }
@@ -310,7 +314,7 @@ struct HubTodoDetail: View {
         switch item.kind {
         case .task: task == nil
         case .question: question == nil
-        default: false
+        default: store.insurance.isDeleted(item.kind, item.sourceID)
         }
     }
 
@@ -333,6 +337,8 @@ struct HubTodoDetail: View {
             listed || (home?.construction.map { $0.stages.isEmpty || $0.stages.contains { $0.status != .complete } } ?? false)
         case .cardDue: listed || typedBillOwed
         case .tax, .loanRate, .holdingsSort, .holdingsStale: listed
+        case .advisorCall, .coverDue, .termCoverDue, .coverLien:
+            store.insurance.isOpen(item.kind, item.sourceID, today: today)
         }
     }
 
@@ -406,6 +412,16 @@ struct HubTodoDetail: View {
                 push("Sort the holdings")
             case .holdingsStale:
                 push("Update the values")
+            case .advisorCall:
+                button("Mark done") {
+                    do { try store.setAdvisorCallDone(true) } catch { problem = error.localizedDescription }
+                }
+            case .coverDue, .termCoverDue:
+                push("Update the cover")
+            case .coverLien:
+                button("Mark the lien done") {
+                    do { try store.setAssignment(cover: item.sourceID, .done) } catch { problem = error.localizedDescription }
+                }
             }
         }
         .padding(.top, HubTheme.Space.section - HubTheme.Space.cardGap)
@@ -478,7 +494,10 @@ struct HubTodoDetail: View {
         case .constructionTarget: HubDestinations.category(.construction)
         case .loanRate: HubDestinations.category(.loanDraws)
         case .holdingsSort, .holdingsStale: HubDestinations.category(.holdings)
-        case .draw, .loanInterest, .question, .task, .repair, .roadmap, .checkpoint, .held, .jobStep: EmptyView()
+        case .coverDue: HubDestinations.category(.healthCover)
+        case .termCoverDue: HubDestinations.category(.termCover)
+        case .draw, .loanInterest, .question, .task, .repair, .roadmap, .checkpoint, .held, .jobStep, .advisorCall, .coverLien:
+            EmptyView()
         }
     }
 
@@ -522,7 +541,11 @@ struct HubTodoDetail: View {
                 open(.loanDraws)
             case .repair, .question, .checkpoint:
                 open(HubTodo.category(item.kind))
-            case .constructionTarget, .tax, .cardDue, .loanRate, .holdingsSort, .holdingsStale:
+            case .advisorCall:
+                open(.healthCover)
+            case .coverLien:
+                open(.termCover)
+            case .constructionTarget, .tax, .cardDue, .loanRate, .holdingsSort, .holdingsStale, .coverDue, .termCoverDue:
                 // The button above already opens the page.
                 EmptyView()
             }

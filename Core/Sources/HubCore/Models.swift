@@ -325,6 +325,8 @@ public struct PlanData: Codable, Sendable {
     public var meetingPreparation: MeetingPreparation? = nil
     /// Things to buy in the possession month; optional so older plans decode and re-encode without it.
     public var moveIn: MoveInPlan? = nil
+    /// Covers, quotes and an advisor call; absent until the person or an update group records one.
+    public var insurance: InsurancePlan? = nil
     /// Facts patches shipped in the bundled seed; the phone's own plan never needs to carry them.
     public var pendingPatches: [PlanPatchGroup]? = nil
     /// Which patch groups this phone has already decided, applied or skipped.

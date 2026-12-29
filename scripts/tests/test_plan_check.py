@@ -94,6 +94,20 @@ class PlanCheckTests(unittest.TestCase):
             self.assertEqual([path for path, _ in plan_schema.check_plan(self.plan).errors],
                              ["financeWorkspace.roadmap.events[1].covers"], wrong)
 
+    def test_insurance_is_checked_as_the_app_checks_it(self) -> None:
+        plan = plan_schema.example("PlanData")
+        self.assertEqual(plan_schema.check_plan(plan).errors, [])
+        cover, quote = plan["insurance"]["covers"][0], plan["insurance"]["quotes"][0]
+        cover["coverAmount"], quote["yearlyPremium"] = 2e12, 2e12
+        self.assertEqual({path for path, _ in plan_schema.check_plan(plan).errors},
+                         {"insurance.covers[0].coverAmount", "insurance.quotes[0].yearlyPremium"})
+        cover["coverAmount"], quote["yearlyPremium"] = 1e12, 1e12
+        quote["chosen"] = True
+        plan["insurance"]["quotes"].append({"id": "another", "coverID": quote["coverID"], "chosen": True})
+        plan["insurance"]["quotes"].append({"id": "orphan", "coverID": "no-such-cover"})
+        self.assertEqual({path for path, _ in plan_schema.check_plan(plan).errors},
+                         {"insurance.quotes[1].chosen", "insurance.quotes[2].coverID"})
+
     def test_a_reference_to_nothing_is_refused(self) -> None:
         plan = plan_schema.example("PlanData")
         plan["decisionWorkspace"]["bankTerms"][0]["bankID"] = "no-such-bank"
