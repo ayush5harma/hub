@@ -58,7 +58,10 @@ public struct LoanPlan: Sendable {
         self.finance = finance
         self.today = today
         let events = RoadmapEngine.sorted(finance.roadmap?.events ?? [])
-            .filter { $0.kind == .prepayment && $0.direction == .outflow && $0.status != .skipped }
+            // Every part payment counts, whatever its money direction: plans written before 3.9 mark most
+            // planned ones as no money movement (measured 29 Dec 2026: 47 of 59 on one plan; counting only
+            // outflows moved its debt-free month from 2032 to 2039). The form saves a new one as money out.
+            .filter { $0.kind == .prepayment && $0.status != .skipped }
         self.events = events
         unknownAmountCount = events.filter { $0.amount == nil }.count
 

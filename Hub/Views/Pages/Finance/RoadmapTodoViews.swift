@@ -238,7 +238,7 @@ struct RoadmapEventEditor: View {
                 Section {
                     HubTextField(title: "Title", text: $title, axis: .vertical, identifier: "roadmap.editor.title")
                     HubDateField("Date", iso: $date, identifier: "roadmap.editor.date", clearable: false)
-                    // A prepayment is money out: left at None it shortened the loan without leaving the bank.
+                    // A part payment has no Money choice; RoadmapSeries.savedDirection says what is saved.
                     if kind != .prepayment {
                         Picker("Money", selection: $direction) {
                             Text("Out").tag(RoadmapDirection.outflow)
@@ -374,7 +374,7 @@ struct RoadmapEventEditor: View {
         saved.date = date
         saved.time = time.isEmpty ? nil : time
         saved.kind = kind
-        saved.direction = kind == .prepayment ? .outflow : direction
+        saved.direction = RoadmapSeries.savedDirection(kind: kind, chosen: direction, editing: event)
         saved.amount = amount
         // Untouched text is left exactly as a data update wrote it.
         if note != (event?.note ?? "") { saved.note = trimmed(note).isEmpty ? nil : trimmed(note) }

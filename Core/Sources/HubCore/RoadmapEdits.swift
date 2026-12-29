@@ -38,6 +38,16 @@ extension RoadmapKind {
 }
 
 public enum RoadmapSeries {
+    /// The money direction the editor saves. A part payment has no Money choice: a new one, or a line turned
+    /// into one, is money out, so it cannot shorten the loan without leaving the bank. A part payment the
+    /// plan already holds keeps what it had, because plans written before 3.9 mark planned ones as no money
+    /// movement and an edit to the amount must not also move the bank forecast (29 Dec 2026).
+    public static func savedDirection(kind: RoadmapKind, chosen: RoadmapDirection, editing: RoadmapEvent?) -> RoadmapDirection {
+        guard kind == .prepayment else { return chosen }
+        if let editing, editing.kind == .prepayment { return editing.direction }
+        return .outflow
+    }
+
     /// The most lines one "repeat monthly" may add: ten years.
     public static let maximumMonths = 120
     public static let monthsRange = 2...maximumMonths
