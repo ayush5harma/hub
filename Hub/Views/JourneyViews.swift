@@ -11,6 +11,16 @@ struct JourneyTaskEditor: View {
     @State private var checkNowRequests = 0
     /// The typed-code step's requests: the serial makes a second Submit with the same action a new request.
     @State private var codeRequest: (serial: Int, action: LandCodeAction?) = (0, nil)
+    /// The title as typed. It is written while it has words; cleared, the one the to-do had when the
+    /// form opened comes back, so a title being retyped is never left as its first letter or empty.
+    @State private var title: String
+    @State private var opened: String
+
+    init(task: Binding<JourneyTask>) {
+        _task = task
+        _title = State(initialValue: task.wrappedValue.title)
+        _opened = State(initialValue: task.wrappedValue.title)
+    }
 
     var body: some View {
         // A linked reminder's live tick wins (LinkedTasks), so the button shows and sets that one.
@@ -19,12 +29,12 @@ struct JourneyTaskEditor: View {
         Form {
             Section("To-do") {
                 // The bar cuts a long title off, so it is the first row, wrapping.
-                Text(task.title)
+                HubTextField(title: "Title", text: $title, axis: .vertical, identifier: "home.todo.title")
                     .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("home.todo.title")
-                if !task.detail.isEmpty { Text(task.detail) }
+                if Self.cleanTitle(title).isEmpty {
+                    Text("A to-do needs a title. Left empty, it keeps “\(opened)”.").font(.footnote).foregroundStyle(.secondary)
+                }
+                HubTextField(title: "Details", text: $task.detail, axis: .vertical, identifier: "journey.taskDetail")
                 Button {
                     do {
                         try store.setTaskComplete(task.id, !complete)
@@ -57,7 +67,12 @@ struct JourneyTaskEditor: View {
                 if linked.isLinked {
                     Text("Used when the linked reminder can’t be read.").font(.footnote).foregroundStyle(.secondary)
                 }
-                HubTextField(title: "Notes and document references", text: $task.notes, axis: .vertical)
+                HubTextField(title: "Notes and document references", text: $task.notes, axis: .vertical,
+                             identifier: "journey.taskNotes")
+                if linked.isLinked {
+                    Text("The title and details here are Hub’s own. The linked reminder is changed in the Reminders app.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
             if let link = task.link, let url = link.webURL { TaskLinkSection(link: link, url: url) }
             if let check = task.liveCheck, check.kind.isSupported {
@@ -66,10 +81,25 @@ struct JourneyTaskEditor: View {
             }
             if linked.isLinked { LinkedReminderSection(linked: linked) }
             Section { NoteBox(text: "Record what was reviewed and when. A completed to-do is a personal planning record, not independent verification.") }
+            HomeSetupRemoveSection(title: "Delete to-do", message: Self.deleteMessage(linked: linked.isLinked,
+                                                                     mutationRow: task.liveCheck?.kind.isSupported == true && !task.isRetired),
+                                   identifier: "journey.taskDelete") {
+                try store.applyHomeSetup { try $0.removingTask(id: task.id) }
+            }
         }
         .hubReadableList()
         .navigationTitle("To-do")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: title) { _, typed in
+            let clean = Self.cleanTitle(typed)
+            let kept = clean.isEmpty ? opened : clean
+            if kept != task.title { task.title = kept }
+        }
+        // Renamed from somewhere else while open, such as by an approved suggestion.
+        .onChange(of: task.title) { _, saved in
+            let typed = Self.cleanTitle(title)
+            if typed.isEmpty ? saved != opened : saved != typed { (title, opened) = (saved, saved) }
+        }
         // Only on opening the to-do, and only when the last answer is a day old (TaskLiveCheckModel).
         .task(id: task.id) { await liveCheck.checkIfDue(taskID: task.id, store: store) }
         // Check now runs here, not in a Task of its own: SwiftUI cancels this one when the to-do
@@ -85,6 +115,17 @@ struct JourneyTaskEditor: View {
             case nil: break
             }
         }
+    }
+
+    /// One line, without the blanks around it: the field wraps, so Return can put a newline in it.
+    static func cleanTitle(_ typed: String) -> String {
+        typed.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    static func deleteMessage(linked: Bool, mutationRow: Bool) -> String {
+        "It leaves the plan and every list, and cannot be brought back. To keep it on record instead, turn on No longer applies."
+            + (mutationRow ? " Its row under Ownership, Mutation goes with it." : "")
+            + (linked ? " The linked reminder stays in Reminders." : "")
     }
 }
 

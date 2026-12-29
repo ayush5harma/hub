@@ -127,6 +127,32 @@ final class HealthCalendarPlannerTests: XCTestCase {
         XCTAssertNil(action(result, "remove-H"))
     }
 
+    func testASeriesOfACycleThisPlanNeverHadIsLeftAlone() throws {
+        let workspace = try restartedWorkspace().new
+        let result = plan(workspace, [occurrence("strength", cycle: "another-devices-cycle", notes: nil, series: "THEIRS")])
+        XCTAssertTrue(result.removals.isEmpty)
+        XCTAssertEqual(result.rows.first { $0.id == "unknown-THEIRS" }?.action, "Check")
+    }
+
+    func testOnlyALinkedBlockOnAStaleDateIsRemovedOrShown() {
+        let workspace = HealthWorkspace(cycleID: "c", startDate: "2030-01-01", milestones: [
+            HealthMilestone(id: "done", title: "Done", dayOffset: 13, completed: true, calendarEventID: "E1"),
+            HealthMilestone(id: "missed", title: "Missed", dayOffset: 6, calendarEventID: "E2"),
+            HealthMilestone(id: "ahead", title: "Ahead", dayOffset: 40, calendarEventID: "E3"),
+            HealthMilestone(id: "fixed", title: "Fixed", fixedDate: "2030-02-01", completed: true, calendarEventID: "E4")
+        ])
+        func stranded(_ checkpoint: String, _ event: String, on day: String) -> String? {
+            HealthCalendarPlanner.stranded(HealthCalendarPlanner.marker("milestone", checkpoint), eventID: event,
+                                           eventDay: day, today: "2030-01-20", in: workspace)?.action
+        }
+        XCTAssertEqual(stranded("done", "E1", on: "2030-03-01"), "Remove future")
+        XCTAssertNil(stranded("done", "E1", on: "2030-01-14"), "on its own date")
+        XCTAssertNil(stranded("done", "another-devices-event", on: "2030-03-01"), "not linked here")
+        XCTAssertEqual(stranded("missed", "E2", on: "2030-03-01"), "Check", "moved by hand or left over: not Hub's to delete")
+        XCTAssertNil(stranded("ahead", "E3", on: "2030-03-01"), "an upcoming checkpoint's block is moved")
+        XCTAssertNil(stranded("fixed", "E4", on: "2030-03-01"), "a fixed date never moves with the sprint")
+    }
+
     func testASeriesCarryingTwoMarkersIsRemovedOnce() throws {
         let (old, new) = try restartedWorkspace()
         let signature = HealthCalendarPlanner.routineSignature(new.habits[0], workspace: new)

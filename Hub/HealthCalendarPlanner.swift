@@ -25,6 +25,10 @@ enum HealthCalendarPlanner {
         /// The series' days, Calendar weekdays 1 Sunday ... 7 Saturday, empty for every day; nil
         /// when the event does not repeat daily or weekly, so it is never adopted as a routine.
         var weekdays: [Int]? = nil
+        /// An occurrence of the series that was changed on its own.
+        var detached = false
+        /// The occurrence's own identifier, for the row of one Hub leaves alone.
+        var id = ""
     }
     struct RoutineAddition: Equatable {
         let habit: HealthHabit
@@ -168,7 +172,8 @@ enum HealthCalendarPlanner {
         return nil
     }
 
-    /// `occurrences` are future events in start order; `stamp` gives a series' revision string.
+    /// `occurrences` are events in start order, past ones included: those say whose a series is, and only
+    /// what starts from `now` on is shown or written. `stamp` gives a series' revision string.
     static func routines(workspace: HealthWorkspace, occurrences: [Occurrence], now: Date, stamp: (String) -> String) -> RoutinePlan {
         var plan = RoutinePlan()
         guard let start = HealthEngine.date(workspace.startDate), let endString = HealthEngine.endDate(in: workspace),
@@ -177,8 +182,28 @@ enum HealthCalendarPlanner {
         func row(_ id: String, _ title: String, _ action: String, _ detail: String, revision: String = "") {
             plan.rows.append(HubSchedulePreviewRow(id: id, title: title, action: action, detail: detail, revision: revision))
         }
-        let groups = Dictionary(grouping: occurrences.filter { isRoutineMarker(URL(string: $0.marker)) }, by: \.marker)
-        let ownersEvents = occurrences.filter(isOwnersEvent)
+        let series = Dictionary(grouping: occurrences, by: \.seriesID)
+        let ahead = occurrences.filter { ($0.start ?? now) >= now }
+        func own(_ occurrence: Occurrence) -> String? {
+            keptOccurrenceReason(occurrence, in: series[occurrence.seriesID] ?? [], now: now)
+        }
+        func day(_ occurrence: Occurrence) -> String { occurrence.start.map { HealthEngine.dateString($0) } ?? "" }
+        let hubSeries = Set(series.filter { isHubSeries($0.value, now: now) }.keys)
+        /// Series with something of Hub's still ahead, so that there is something to end.
+        let removable = Set(ahead.filter { hubSeries.contains($0.seriesID) && own($0) == nil }.map(\.seriesID))
+        for occurrence in ahead where (series[occurrence.seriesID] ?? []).contains(where: { isRoutineMarker(URL(string: $0.marker)) }) {
+            if let why = own(occurrence) {
+                row("routine-check-\(occurrence.id)", occurrence.title ?? "Hub routine", "Check", "Dated \(day(occurrence)). \(why)")
+            }
+        }
+        let groups = Dictionary(grouping: ahead.filter { isRoutineMarker(URL(string: $0.marker)) }, by: \.marker)
+        let ownersEvents = ahead.filter(isOwnersEvent)
+        /// A series that goes, goes with the occurrences its owner only moved; each is named.
+        func movedAlong(_ seriesID: String) -> String {
+            let names = ahead.filter { $0.seriesID == seriesID && $0.detached && own($0) == nil }
+                .map { "\(day($0)) \($0.title ?? "Hub routine")" }
+            return names.isEmpty ? "" : " Also removes what you moved: \(names.joined(separator: ", "))."
+        }
         var keepMarkers = Set<String>()
         var adoptedMarkers = Set<String>()
         for habit in workspace.habits where habit.enabled {
@@ -199,33 +224,61 @@ enum HealthCalendarPlanner {
                 row(id, habit.title, "Keep", "Your own series in Calendar matches this block (title, days and time). Hub adds no copy."); continue
             }
             keepMarkers.insert(url.absoluteString)
-            let matches = groups[url.absoluteString] ?? []
+            // A series of which only the person's own occurrences are left is not the habit's series: read
+            // as that, it kept a sprint "existing" while Apply removed the only live one (29 Dec 2026).
+            let matches = (groups[url.absoluteString] ?? []).filter { removable.contains($0.seriesID) }
             if Set(matches.map(\.seriesID)).count > 1 {
                 row(id, habit.title, "Conflict", "Several owned series share this marker. Resolve duplicate series in Calendar."); continue
             }
             let signature = routineSignature(habit, workspace: workspace)
-            if let match = matches.first, match.notes == signature {
+            // The person's own occurrence says nothing about the series.
+            let current = matches.first { !$0.detached } ?? matches.first { own($0) == nil }
+            if let match = current, match.notes == signature {
                 row(id, habit.title, "Keep", "Existing future series through \(endString).", revision: stamp(match.seriesID)); continue
             }
-            if let match = matches.first, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }
+            if let match = current, !plan.removals.contains(match.seriesID) { plan.removals.append(match.seriesID) }
             let repeats = habit.weekdays.isEmpty || Set(habit.weekdays).count == 7 ? "Daily" : "Weekly"
             row(id, habit.title, matches.isEmpty ? "Create" : "Replace future",
                 "\(repeats) routine from \(HealthEngine.dateString(first)) through \(endString), \(habit.time) \(HubCalendar.timeZoneName), "
-                + "\(HubFormat.duration(minutes: habit.calendarMinutes)), alerts 10 min before and at start. Past occurrences retained.",
-                revision: matches.first.map { stamp($0.seriesID) } ?? "")
+                + "\(HubFormat.duration(minutes: habit.calendarMinutes)), alerts 10 min before and at start. Past occurrences retained."
+                + (current.map { movedAlong($0.seriesID) } ?? ""),
+                revision: current.map { stamp($0.seriesID) } ?? "")
             plan.additions.append(RoutineAddition(habit: habit, marker: url, title: routineTitle(habit), start: first,
                                                   end: end.addingTimeInterval(-1), minutes: habit.calendarMinutes, signature: signature))
         }
         // A series is removed once even when its occurrences carry several markers (a detached
         // occurrence edited elsewhere); removing the same event twice would fail the whole apply.
+        // A series is ended when it is of a sprint this plan has had, or of an unnamed sprint (keyed by its
+        // start day) for a habit in this plan. Another device's cycle id is left alone. Its unnamed sprint
+        // cannot be told from this one's earlier start, so each removal row says to check there (29 Dec 2026).
+        let habitIDs = Set(workspace.habits.map(\.id))
+        func isKnown(_ marker: String) -> Bool {
+            guard let parts = URL(string: marker)?.pathComponents, parts.count == 4 else { return false }
+            return !isUnknownCycle(parts[3], in: workspace) || (habitIDs.contains(parts[2]) && isUnnamedCycleKey(parts[3]))
+        }
+        let knownSeries = Set(groups.filter { isKnown($0.key) }.values.flatMap { $0.map(\.seriesID) })
+        var unknownSeries: Set<String> = []
         for (url, series) in groups.sorted(by: { $0.key < $1.key }) where !keepMarkers.contains(url) {
             for (seriesID, items) in Dictionary(grouping: series, by: \.seriesID).sorted(by: { $0.key < $1.key }) {
-                guard let first = items.first, !plan.removals.contains(seriesID) else { continue }
+                // Named after what goes: a renamed occurrence that stays would say the person's own
+                // appointment is being removed (review of 29 Dec 2026).
+                guard removable.contains(seriesID),
+                      let first = items.first(where: { !$0.detached }) ?? items.first(where: { own($0) == nil }) ?? items.first,
+                      !plan.removals.contains(seriesID) else { continue }
+                guard knownSeries.contains(seriesID) else {
+                    if unknownSeries.insert(seriesID).inserted {
+                        row("unknown-\(seriesID)", first.title ?? "Hub routine", "Check",
+                            "Made for a sprint this plan does not know, perhaps on another device, so it stays beside this plan's own. Delete it in Calendar if it is a copy.",
+                            revision: stamp(seriesID))
+                    }
+                    continue
+                }
                 plan.removals.append(seriesID)
                 let why = adoptedMarkers.contains(url) ? "Hub's copy of a block you already keep in Calendar."
-                    : "Owned series from another cycle or disabled routine."
+                    : "Owned series from another cycle or disabled routine. If another device runs this sprint, check it there first."
+                let next = items.filter { own($0) == nil }.compactMap(\.start).min().map { "Next on \(HealthEngine.dateString($0)). " } ?? ""
                 row("remove-\(seriesID)", first.title ?? "Hub routine", "Remove future",
-                    "\(why) Past occurrences retained.", revision: stamp(seriesID))
+                    "\(next)\(why) Past occurrences retained.\(movedAlong(seriesID))", revision: stamp(seriesID))
             }
         }
         return plan

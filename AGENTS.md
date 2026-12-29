@@ -41,7 +41,9 @@ taught it, so read the code it points at before altering that behaviour.
   profile's `plan/updates/` is only what the in-app import reads. Writing the
   file alone changes nothing in a build (27 Dec 2026: a build shipped without
   its group for exactly this reason). Pin an added field to its object with a
-  `test` on that object's `id`.
+  `test` on that object's `id`. Rows can be deleted in the app since 3.9, so a
+  group that changes or removes `/list/N/...` must first `test` something of
+  row N; `hub_profile.py check` refuses one that does not.
 - The plan saved on the phone wins over a rebuilt profile. Never ship code that
   overwrites a saved plan from a bundle.
 - Update groups are written against a phone's saved plan, which also holds
@@ -50,6 +52,20 @@ taught it, so read the code it points at before altering that behaviour.
   (28 Dec 2026: 35 of 39 skipped on a second device). Refresh the base from the
   phone's own `plan.json` now and then (drop `ledger`, keep `appliedPatches`,
   carry `pendingPatches` over); `hub_profile.py check` skips recorded groups.
+- Reminders and Calendar (29 Dec 2026): Hub knows its own items by their
+  `hub://health/...` link or by the identifier it saved when it linked one,
+  never by title or notes. Whether one is moved,
+  removed or only shown as "Check" is decided by the pure functions in
+  `Hub/HealthRecordRules.swift`, which the EventKit code calls; change a rule
+  there with a test per case, and never add a delete that skips them. Nothing
+  is changed before the person sees the list and taps Apply. No test may touch
+  the real Reminders or Calendar; `EventKitLiveFlowTests` runs the real
+  framework on a simulator only, when `TEST_RUNNER_HUB_EVENTKIT_LIVE=1`. Run it
+  after any change to these rules: the fakes missed four defects it found.
+  Measured there (iOS 27.0 local store): an occurrence changed by hand has no
+  recurrence rule and its own identifier, so group a series by external
+  identifier without "/RID=" and remove such occurrences one by one; compare
+  dates read back by field, never with `==`.
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows
@@ -156,8 +172,23 @@ taught it, so read the code it points at before altering that behaviour.
   step and runs only when its owner says the phone is free: taps sent while the
   owner uses the phone land in whatever app is in front.
 
+## Data goes in and comes out
+
+- The app writes the profile folder it reads (29 Dec 2026). Anything new that a
+  person can keep is added to `ProfileExportInventory` as exported or left out
+  on purpose. A test fails until a new plan key, card key, setting, or file name
+  written as a literal is listed; a name held in a constant is not seen.
+  `docs/EXTENDING.md` says what exporting it takes.
+- A launch only adds from a bundled seed. Only an import the person chooses
+  updates what is already on the phone.
+- `build.json` in the template leaves every derivable field empty: example
+  values that pass the check and then fail to sign are refused.
+- A build made from a profile keeps files inside the app, and a backup made there
+  takes them along (`BundledFiles`, 29 Dec 2026), since the person may move to the
+  published build, which has none of them. A new bundled file the app reads is
+  added there.
+
 ## Known limits, on purpose
 
-Tax tables end 31 March 2027, the currency is rupees, and the app cannot write
-a profile folder back out. `docs/EXTENDING.md` says where each lives. Do not
-paper over them with partial support.
+Tax tables end 31 March 2027 and the currency is rupees. `docs/EXTENDING.md`
+says where each lives. Do not paper over them with partial support.

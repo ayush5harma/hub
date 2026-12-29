@@ -11,6 +11,7 @@ struct HomeMoveInPage: View {
     @State private var importer = WalkthroughImporter()
     @State private var choosingVideo = false
     @State private var starting = false
+    @State private var changingList = false
     /// The item open from a row. The page holds it: ticking an item on its own page moves its row
     /// to Bought, which must not close that page.
     @State private var opened: String?
@@ -37,6 +38,9 @@ struct HomeMoveInPage: View {
                         HubListRow("Refresh prices", subtitle: refreshSubtitle(plan), symbol: "arrow.triangle.2.circlepath",
                                    area: .home, hint: "Opens the price refresh", identifier: "home.moveIn.refresh",
                                    tap: .push { HomeMoveInRefreshPage() })
+                        HubListRow("Month and city", subtitle: monthAndCity(plan), symbol: "calendar",
+                                   area: .home, hint: "Changes when and where you move in", identifier: "home.moveIn.editList",
+                                   tap: .action { changingList = true })
                     }
                 }
                 buying(plan)
@@ -74,6 +78,7 @@ struct HomeMoveInPage: View {
         .toolbar { ToolbarItem(placement: .topBarTrailing) { AskHubButton(section: .moveIn) } }
         .sheet(isPresented: $adding) { HomeMoveInAddItemSheet(editing: nil) }
         .sheet(isPresented: $starting) { HomeShoppingStartForm() }
+        .sheet(isPresented: $changingList) { HomeShoppingStartForm(existing: store.data.moveIn) }
         .walkthroughVideoPicker(isPresented: $choosingVideo, importer: importer)
         .task { research.start(store: store) }
         .navigationDestination(item: $opened) { HomeMoveInItemPage(itemID: $0) }
@@ -128,6 +133,12 @@ struct HomeMoveInPage: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("home.moveIn.inHouse.section")
         }
+    }
+
+    private func monthAndCity(_ plan: MoveInPlan) -> String {
+        let parts = [plan.month.isEmpty ? "Month not set" : HubFormat.monthYear(plan.month),
+                     plan.city.isEmpty ? "City not set" : plan.city]
+        return parts.joined(separator: " · ")
     }
 
     private var about: [String] {
@@ -233,6 +244,7 @@ struct HomeMoveInItemPage: View {
     @State private var showingReview = false
     @State private var researchMessage: String?
     @State private var showingWalkthrough = false
+    @State private var editingOption: HomeMoveInOptionEdit?
 
     var body: some View {
         let item = store.data.moveIn?.item(itemID)
@@ -260,9 +272,11 @@ struct HomeMoveInItemPage: View {
                 }
             } secondary: {
                 if let item {
-                    HubPageSection("Options") {
+                    HubPageSection("Options", action: "Add", hint: "Adds an option you found yourself",
+                                   identifier: "home.moveIn.option.add",
+                                   tap: .action { editingOption = HomeMoveInOptionEdit(option: nil) }) {
                         if item.options.isEmpty {
-                            HomeEmptyRow(text: "No options recorded yet. Research the item or refresh prices to look for some.")
+                            HomeEmptyRow(text: "No options recorded yet. Add one you found, research the item or refresh prices.")
                                 .background(Color(uiColor: .secondarySystemGroupedBackground), in: HubTheme.cardShape)
                         }
                         ForEach(item.options) { option in optionCard(option, item: item) }
@@ -293,6 +307,7 @@ struct HomeMoveInItemPage: View {
         .sheet(isPresented: $editing) {
             if let item { HomeMoveInAddItemSheet(editing: item) }
         }
+        .sheet(item: $editingOption) { HomeMoveInOptionSheet(itemID: itemID, option: $0.option) }
         .confirmationDialog("Delete \(item?.title ?? "this item")?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete Item", role: .destructive) {
                 store.removeMoveInItem(itemID)
@@ -397,6 +412,7 @@ struct HomeMoveInItemPage: View {
             HubCardHeader(title: item.category.isEmpty ? "No category" : item.category, area: .home,
                           symbol: MoveInText.symbol(item.status), status: MoveInText.status(item.status), showsChevron: false)
             HubMetricValueView(value: .rupees(item.budgetINR, caption: "Budget"))
+            if let price = item.priceINR { HomeInfoLine(label: "Your price", value: HubFormat.fullRupees(price)) }
             HomeInfoLine(label: "Chosen", value: item.chosenOption.map { MoveInText.optionSummary($0) } ?? "None chosen")
             HomeInfoLine(label: "Lowest verified", value: item.cheapestVerifiedOption.map { MoveInText.optionSummary($0) } ?? "No verified price")
             if let needs = item.needs, !needs.isEmpty { HomeInfoLine(label: "Must fit", value: needs) }
@@ -489,6 +505,18 @@ struct HomeMoveInItemPage: View {
         .tint(HubTheme.Area.home.tint)
         .accessibilityLabel(chosen ? "Clear choice of \(option.name)" : "Choose \(option.name)")
         .accessibilityIdentifier("home.moveIn.option.\(option.id).choose")
+        // Typed by the owner or brought by the plan: those carry no source.
+        if option.source == nil {
+            Button {
+                editingOption = HomeMoveInOptionEdit(option: option)
+            } label: {
+                Text("Edit").hubTextOnFill(.home)
+            }
+            .buttonStyle(.bordered)
+            .tint(HubTheme.Area.home.tint)
+            .accessibilityLabel("Edit \(option.name)")
+            .accessibilityIdentifier("home.moveIn.option.\(option.id).edit")
+        }
         if let link {
             Button {
                 openURL(link)
@@ -549,7 +577,9 @@ struct HomeInfoLine: View {
             if let seenAt = item.seenAt { parts.append("Seen at \(HouseWalkthrough.clock(seenAt))") }
             return parts.joined(separator: " · ")
         }
-        if let chosen = item.chosenOption {
+        if let price = item.priceINR {
+            parts.append("Price \(HubFormat.fullRupees(price))")
+        } else if let chosen = item.chosenOption {
             parts.append("Chosen \(chosen.priceINR.map(HubFormat.fullRupees) ?? chosen.name)")
         }
         parts.append(item.cheapestVerifiedPriceINR.map { "Lowest verified \(HubFormat.fullRupees($0))" } ?? "No verified price")
@@ -671,7 +701,7 @@ extension MoveInText {
 
     /// Who found an option: the hub, Apple Intelligence (named exactly), or the plan itself.
     static func source(_ option: MoveInOption) -> String {
-        guard let raw = option.source else { return "Your plan" }
+        guard let raw = option.source else { return "You or your plan" }
         guard let provider = HubAIProvider(rawValue: raw) else { return raw }
         return provider.hasWebAccess ? provider.label : "\(provider.label), a suggestion"
     }

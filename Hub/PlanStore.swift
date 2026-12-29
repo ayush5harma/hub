@@ -194,10 +194,12 @@ final class PlanStore {
         persistenceMessage = nil; lastSaved = Date(); publishWidget()
     }
 
-    /// A personal plan that was never changed is still only in memory, and a backup copies files. The
-    /// example is never written: a later personal build would take it for the owner's.
+    /// A personal build shows what it never wrote: a plan not changed yet, and sections its bundle has
+    /// that an older saved plan lacks. A backup copies files, so both are written first. The example is
+    /// never written: a later personal build would take it for the owner's.
     func saveBeforeBackup() {
-        if !isSample, !hasSavedPlan, policy == .personal || DemoSeed.isActive { save() }
+        guard !isSample, recovery == nil else { return }
+        if policy == .personal || !hasSavedPlan && DemoSeed.isActive { save() }
     }
 
     var hasSavedPlan: Bool { FileManager.default.fileExists(atPath: stateURL.path) }
@@ -419,7 +421,8 @@ final class PlanStore {
         var plan = data
         plan.financeWorkspace = next
         // In the same save as the edit, so a change is never kept without the mark that the sheet is owed it.
-        plan.ledger?.noteLeadEdits(before: current.jobSwitch?.leads ?? [], after: next.jobSwitch?.leads ?? [])
+        plan.ledger?.noteLeadEdits(before: current.jobSwitch?.leads ?? [], after: next.jobSwitch?.leads ?? [],
+                                   removed: Set(current.jobSwitch?.removedLinks ?? []))
         data = plan
         return true
     }
@@ -427,6 +430,25 @@ final class PlanStore {
     // MARK: Shared ledger (LedgerState)
 
     var jobLeads: [JobLead] { data.financeWorkspace?.jobSwitch?.leads ?? [] }
+    var removedJobLinks: Set<String> { Set(data.financeWorkspace?.jobSwitch?.removedLinks ?? []) }
+
+    @discardableResult func saveJobLead(_ draft: JobLeadDraft, status: JobLeadStatus, note: String?, nextDate: String?,
+                                        today: String) -> Bool {
+        updateFinance {
+            let saved = $0.savingJobLead(draft, today: today)
+            // A new job is found by the id the save gave it.
+            guard let id = draft.leadID ?? saved.jobSwitch?.leads.last?.id else { return saved }
+            return saved.updatingJobLead(id: id, status: status, note: note, nextDate: nextDate, today: today)
+        }
+    }
+
+    @discardableResult func addJobLead(_ draft: JobLeadDraft, today: String) -> Bool {
+        updateFinance { $0.savingJobLead(draft, today: today) }
+    }
+
+    @discardableResult func removeJobLead(id: String, today: String) -> Bool {
+        updateFinance { $0.removingJobLead(id: id, today: today) }
+    }
 
     func startLedger() {
         if data.ledger == nil { data.ledger = .newConnection }
@@ -453,7 +475,7 @@ final class PlanStore {
     /// Takes in a sync answer. A job record is started only when the sheet has leads to put in it.
     func applyLedger(_ answer: LedgerAnswer, today: String, time: String) -> Bool {
         guard let state = data.ledger else { return false }
-        let merged = LedgerMerge.apply(answer, to: jobLeads, state: state, at: time)
+        let merged = LedgerMerge.apply(answer, to: jobLeads, state: state, at: time, removed: removedJobLinks)
         var plan = data
         plan.ledger = merged.state
         if merged.leads != jobLeads {

@@ -77,6 +77,7 @@ struct HealthPlanEditPage: View {
 
     @Environment(PlanStore.self) private var store
     @State private var sheet: Sheet?
+    @State private var confirmingUndo = false
 
     var body: some View {
         let workspace = store.healthWorkspace
@@ -89,6 +90,9 @@ struct HealthPlanEditPage: View {
                     HubListRow("Day 1", symbol: "calendar", area: .health,
                                trailing: workspace.hasStart ? HubFormat.weekdayDate(workspace.startDate) : HubMetricValue.notSet,
                                identifier: "health.edit.start", tap: .action { sheet = .start })
+                    if let previous = SprintUndoSlot.shared.previousStart(for: workspace) {
+                        HealthUndoRestartRow(previous: previous, confirming: $confirmingUndo)
+                    }
                 }
             }
             HubPageSection("Blocks") {
@@ -115,6 +119,7 @@ struct HealthPlanEditPage: View {
             }
         }
         .columnsOnPadOnly()
+        .healthUndoRestart(confirming: $confirmingUndo)
         .sheet(item: $sheet) { which in
             switch which {
             case .length: HealthSprintSheet()
@@ -189,6 +194,7 @@ struct HealthBlockEditor: View {
                     HubTextField(title: "Name", text: $draft.title, identifier: "health.block.name")
                     HealthTimeField(time: $draft.time, identifier: "health.block.time")
                     OptionalIntField(title: "Length", value: $draft.durationMinutes, unit: "min", identifier: "health.block.minutes")
+                    HubTextField(title: "Category", text: $draft.category, identifier: "health.block.category")
                     HubTextField(title: "Notes", text: $draft.detail, axis: .vertical, identifier: "health.block.notes")
                 } footer: {
                     if let coverage = draft.appleCoverage {
@@ -331,7 +337,7 @@ struct HealthCheckpointEditor: View {
                     if error == nil { dismiss() }
                 }
             } message: {
-                Text("A reminder already made for it stays in Reminders.")
+                Text("Reminders & calendars then offers to delete the reminder and upcoming block Hub made for it. One already ticked off, repeating, in another list or calendar, or without Hub's link stays; delete it in Apple's app.")
             }
         }
         .tint(HubTheme.Area.health.tint)

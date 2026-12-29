@@ -102,14 +102,26 @@ public struct LedgerState: Codable, Equatable, Sendable {
     public var suggestions: [LedgerInboxItem] { inbox.filter { decisions[$0.id] == nil } }
     public var handled: [LedgerHandled] { decisions.sorted { $0.key < $1.key }.map { LedgerHandled(id: $0.key, status: $0.value) } }
 
-    /// Marks what an edit on this phone changed.
-    public mutating func noteLeadEdits(before: [JobLead], after: [JobLead]) {
+    /// Marks what an edit on this phone changed. `removed` are the link keys deleted before the edit.
+    public mutating func noteLeadEdits(before: [JobLead], after: [JobLead], removed: Set<String> = []) {
         let old = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for lead in after {
-            guard let was = old[lead.id] else { continue }
-            let changed = LedgerLeadField.allCases.filter { LedgerMerge.value($0, of: was) != LedgerMerge.value($0, of: lead) }
+            guard let was = old[lead.id] else {
+                // Added again after a delete is a new job: the row the sheet kept must not bring its marks back.
+                if let key = JobLink.key(lead.link), removed.contains(key) { changes[lead.id] = LedgerLeadField.allCases.sorted() }
+                continue
+            }
+            // A new address may already have a row with older marks; what is set here goes with the job.
+            let moved = JobLink.key(was.link) != JobLink.key(lead.link)
+            let changed = LedgerLeadField.allCases.filter {
+                let now = LedgerMerge.value($0, of: lead)
+                return LedgerMerge.value($0, of: was) != now
+                    || (moved && !now.isEmpty && !($0 == .status && lead.status == .new))
+            }
             if !changed.isEmpty { changes[lead.id] = Set((changes[lead.id] ?? []) + changed).sorted() }
         }
+        // A deleted lead owes the sheet nothing; left here, adding it again would send its old marks.
+        for gone in Set(old.keys).subtracting(after.map(\.id)) { changes[gone] = nil }
     }
 
     public mutating func setAgendaSharing(_ on: Bool) {
@@ -228,9 +240,10 @@ public enum LedgerMerge {
     }
 
     /// The leads and state after a sync answer. `leads` and `state` are as they are now, so an edit made while
-    /// the request was out is still owed to the sheet.
+    /// the request was out is still owed to the sheet. `removed` are the link keys the owner deleted: the
+    /// sheet keeps those rows, and they are not taken in again.
     public static func apply(_ answer: LedgerAnswer, to leads: [JobLead], state: LedgerState,
-                             at time: String) -> (leads: [JobLead], state: LedgerState) {
+                             at time: String, removed: Set<String> = []) -> (leads: [JobLead], state: LedgerState) {
         var state = state
         var notices = (answer.leadsSkipped ?? []).map { notice(.leads, $0) }
         var rows: [(key: String, row: LedgerLead, lead: JobLead)] = []
@@ -274,6 +287,15 @@ public enum LedgerMerge {
             lead.foundOn = lead.foundOn ?? local.foundOn
             // The sheet has no column for it.
             lead.fit = local.fit
+            lead.ownFields = local.ownFields
+            for field in local.ownFields ?? [] {
+                switch field {
+                case "company": lead.company = local.company
+                case "role": lead.role = local.role
+                case "pay": lead.payText = local.payText
+                default: break
+                }
+            }
             if owed.contains(.status) { lead.status = local.status }
             if owed.contains(.note) { lead.note = local.note }
             if owed.contains(.nextDate) { lead.nextDate = local.nextDate }
@@ -281,7 +303,7 @@ public enum LedgerMerge {
             state.changes[local.id] = owed.isEmpty ? nil : owed
         }
         var taken = Set(result.map(\.id))
-        for found in rows where !matched.contains(found.key) {
+        for found in rows where !matched.contains(found.key) && !removed.contains(found.key) {
             var lead = found.lead
             let base = "lead-" + CardImporter.fnv1a(found.key)
             var id = base, number = 2

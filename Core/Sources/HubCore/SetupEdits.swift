@@ -5,7 +5,7 @@ public enum SetupProblem: Error, Equatable, LocalizedError {
     case roadmapExists, noRoadmap, balance, floor
     case date
     case cardName, cardLast4, cardDay, cardDueDays, cardLimit, cardDuplicate, cardUnknown, paymentAmount
-    case sprintExists, sprintLength, blockTitle, checkpointTitle, gone
+    case sprintExists, sprintLength, blockTitle, checkpointTitle, sectionTitle, gone
 
     public var errorDescription: String? {
         switch self {
@@ -26,6 +26,7 @@ public enum SetupProblem: Error, Equatable, LocalizedError {
         case .sprintLength: "A sprint is from 1 to 3660 days long."
         case .blockTitle: "Give the block a name."
         case .checkpointTitle: "Give the checkpoint a name."
+        case .sectionTitle: "Give the note a title."
         case .gone: "That entry is no longer in the sprint."
         }
     }
@@ -148,6 +149,8 @@ public extension HealthWorkspace {
         habit.title = trimmed(habit.title)
         guard !habit.title.isEmpty else { throw SetupProblem.blockTitle }
         habit.weekdays = Array(Set(habit.weekdays)).sorted()
+        habit.category = trimmed(habit.category)
+        if habit.category.isEmpty { habit.category = "Routine" }
         var copy = self
         if let index = copy.habits.firstIndex(where: { $0.id == habit.id }) { copy.habits[index] = habit }
         else { copy.habits.append(habit) }
@@ -176,6 +179,26 @@ public extension HealthWorkspace {
         guard milestones.contains(where: { $0.id == id }) else { throw SetupProblem.gone }
         var copy = self
         copy.milestones.removeAll { $0.id == id }
+        copy.removedCheckpointIDs = (copy.removedCheckpointIDs ?? []).filter { $0 != id } + [id]
+        return try checked(copy)
+    }
+
+    /// Adds or replaces one of the plan's reference notes.
+    func savingReferenceSection(_ draft: HealthReferenceSection) throws -> HealthWorkspace {
+        var section = draft
+        section.title = trimmed(section.title)
+        section.body = trimmed(section.body)
+        guard !section.title.isEmpty else { throw SetupProblem.sectionTitle }
+        var copy = self
+        if let index = copy.referenceSections.firstIndex(where: { $0.id == section.id }) { copy.referenceSections[index] = section }
+        else { copy.referenceSections.append(section) }
+        return try checked(copy)
+    }
+
+    func removingReferenceSection(id: String) throws -> HealthWorkspace {
+        guard referenceSections.contains(where: { $0.id == id }) else { throw SetupProblem.gone }
+        var copy = self
+        copy.referenceSections.removeAll { $0.id == id }
         return try checked(copy)
     }
 

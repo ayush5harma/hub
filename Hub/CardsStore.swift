@@ -112,6 +112,14 @@ final class CardsStore {
         if source.isPersonal && grew && message == nil { try? write(seeded, notify: false) }
     }
 
+    /// Cards a personal build's seed added may still be only in memory: a launch with something to say
+    /// about the saved file writes nothing. A backup copies files.
+    func saveBeforeBackup() {
+        guard seedKind == .personal, policy != .sample, recovery == nil else { return }
+        let saved = (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode(CardsWorkspace.self, from: $0) }
+        if saved != workspace { try? write(workspace, notify: false) }
+    }
+
     /// The sample's cards, from the sample's own temporary folder.
     func showSample(in folder: URL) {
         stateURL = folder.appendingPathComponent("cards.json")
@@ -212,11 +220,7 @@ final class CardsStore {
     }
 
     func removeManualTransaction(id: String) throws {
-        try update { ws in
-            var copy = ws
-            copy.transactions.removeAll { $0.id == id && $0.provenance == .manual }
-            return copy
-        }
+        try update { $0.removingManualRow(id: id) }
     }
 
     /// The owner's category and route for a row. Marked as an owner edit, which a re-import of the

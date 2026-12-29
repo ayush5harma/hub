@@ -8,7 +8,7 @@
 
 # Hub
 
-**One iPhone app for buying a home, planning the money around it and keeping your health on track.**
+**One iPhone and iPad app for buying a home, planning the money around it and keeping your health on track.**
 
 No account, no Hub cloud, no analytics. What you enter stays on your phone unless you connect something.
 
@@ -21,7 +21,9 @@ No account, no Hub cloud, no analytics. What you enter stays on your phone unles
 
 </div>
 
-Current release: **3.5** ([releases](https://github.com/ayush5harma/hub/releases)). Screenshots of the built-in sample data are on
+**Making it yours:** [Your own Hub](docs/YOUR-OWN-HUB.md) goes from a first install to a new phone, in order.
+
+[Releases](https://github.com/ayush5harma/hub/releases). Screenshots of the built-in sample data are on
 [the page](https://ayush5harma.github.io/hub/#look).
 
 ## What it does
@@ -36,7 +38,14 @@ Five tabs: **Today**, **Home**, **Finance**, **Health** and **Search**.
   not cross, a home loan payoff plan, cards and rewards, investments, the tax
   year, money you hold for other people and a job switch.
 - **Health** runs a fixed-length sprint: daily blocks and checkpoints.
-  Measurements stay in Apple's Health and Fitness apps.
+  Measurements stay in Apple's Health and Fitness apps. If Hub has made
+  reminders or calendar blocks for the sprint and you move its start, it lists
+  what it would change in them and waits for **Apply**.
+
+You add, change and delete things on the phone: to-dos, money plan lines,
+holdings, job leads, held money, house papers, stages and payments, move-in
+items and the sprint. On iPad every page sits in a reading column, with a second
+one when the screen is wide enough.
 
 A figure Hub does not know is shown as unknown. It is never filled in with zero
 or a guess.
@@ -88,7 +97,7 @@ without it.** [Setting up a hub](docs/hub-server.md) has the steps.
 Two optional connections need no hub: your own Google Sheet for a shared job
 ledger ([tools/hub-ledger](tools/hub-ledger/README.md)) and the two government
 portals above. The sheet also has a **Snapshot** tab for your headline figures,
-written only if you turn on **Share headline figures** (3.5). Refreshing holdings
+written only if you turn on **Share headline figures**. Refreshing holdings
 from INDmoney needs a hub: the figures it reads are saved through "Update with AI",
 which sends them to your hub when you tap Send. Your INDmoney sign-in never goes there.
 
@@ -137,8 +146,8 @@ free account is limited to three sideloaded apps.
 
 ### 2. Build from source
 
-You need a Mac that runs Xcode 27, and your Apple account added under
-**Xcode > Settings > Accounts**.
+You need a Mac that runs Xcode 27, Python 3.9 or newer for the scripts (the one that comes with Xcode's
+command line tools will do), and your Apple account added under **Xcode > Settings > Accounts**.
 
 ```sh
 git clone https://github.com/ayush5harma/hub.git
@@ -151,7 +160,7 @@ For your own device, write `Hub.local.json` at the top of the clone with your
 Apple team id and a bundle id of yours:
 
 ```json
-{ "team": "YOURTEAMID", "bundleId": "com.example.myhub" }
+{ "team": "YOURTEAMID", "bundleId": "com.yourname.hub" }
 ```
 
 The team id is the 10-character code on your Apple Developer account's
@@ -233,7 +242,8 @@ On first launch Hub asks what you want:
   to keep here (change it later under **Settings > Areas**), then follow the
   "Set up" rows.
 - **Look around with sample data:** an invented household, never saved as yours.
-- **Restore:** a backup saved earlier, or a profile folder.
+- **Restore a backup or a profile:** a backup saved earlier, or a profile
+  folder.
 
 <!-- SCREENSHOT PLACE 2: the first screen. -->
 <!-- SCREENSHOT PLACE 3: Home, Finance and Health, set up with sample data. -->
@@ -251,10 +261,13 @@ hold the Home Screen, **Edit > Add Widget**, search for Hub.
   everything. With a password it is encrypted; without one, anyone who gets the
   file can read your data.
 - **In a profile folder, if you want one.** A plain folder in Files or iCloud
-  Drive with your plan, cards and documents, which Hub can import. Start one with
+  Drive with your plan, cards, papers, photos and résumé, which Hub imports and
+  **Settings > Backup & restore > Export profile folder** writes. It is not
+  encrypted and never holds passwords, tokens or keys. Start one by hand with
   `python3 scripts/hub_profile.py init <folder>`; see
-  [template/profile](template/profile), and [the plan format](docs/PLAN-FORMAT.md)
-  for every field. Keep it out of any git repository.
+  [template/profile](template/profile), [the plan format](docs/PLAN-FORMAT.md)
+  and [the other files](docs/PROFILE-FILES.md). Keep it out of any git
+  repository.
 
 A published build also asks GitHub for new releases ([Updates](#updates)).
 
@@ -267,10 +280,15 @@ going there.
   2027 Hub keeps your papers and figures but estimates nothing until a table for
   the new year is added.
 - **Rupees only.** The currency is written into the code and the field names.
-- **Nothing exports your data as a profile folder.** A profile goes into the app;
-  what you change on the phone comes out only as a backup file, or as the plan
-  alone with **Share Plan**, which you can save as `plan/PersonalPlan.json`
-  (cards stay in the backup).
+- **A plan update can undo a delete.** One that adds an item you have deleted
+  brings it back.
+- **Hub looks for calendars and lists by name.** New events from Ask Hub
+  and Siri go to the iCloud calendar named **Calendar**, and Health blocks do too unless you
+  pick another under **Connections**. A calendar named **Family** is never
+  written. Reminders go to the list you pick there; else to the one list with
+  "Master Plan" in its name (with several,
+  Hub asks you to choose); else to a list named **Hub Health**, which Hub makes
+  when needed (a reminder added by Ask Hub goes to your default list instead).
 
 [docs/EXTENDING.md](docs/EXTENDING.md) says where each of these lives and what
 changing it takes.
@@ -280,8 +298,8 @@ changing it takes.
 - English only.
 - No app lock: anyone holding your unlocked phone can read Hub, and the app
   switcher shows its last screen.
-- No screens to edit ownership facts, open questions, money plan assumptions or
-  health reference notes.
+- No screen to edit the ownership facts, or which records a money plan line
+  stands for (`covers`). Both come from your plan file or a plan update.
 - Installing a re-signed copy and then checking that saved passwords and tokens
   still work has not been verified on a real device.
 

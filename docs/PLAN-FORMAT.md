@@ -506,6 +506,7 @@ Money expected in and out.
 | `reserveNote` | text |  |  | `""` |
 | `assumptions` | list of [`RoadmapAssumption`](#roadmapassumption) |  |  |  |
 | `events` | list of [`RoadmapEvent`](#roadmapevent) |  |  |  |
+| `deletedEventIDs` | list; each is text |  | written by the app: lines deleted here, so their reminders can be completed | `["example-deleted-line"]` |
 
 ## RoadmapBalance
 
@@ -540,7 +541,7 @@ One line of money in or out, or a dated thing to do.
 | `time` | a time written HH:mm |  |  | `"09:30"` |
 | `title` | text | yes |  | `"Salary"` |
 | `kind` | one of "salary", "emi", "construction", "tax", "insurance", "investment", "bill", "transfer", "milestone", "deadline", "review", "prepayment", "other" |  | "other" when absent | `"salary"` |
-| `direction` | one of "inflow", "outflow", "neutral" |  | "neutral" when absent, which moves no money | `"inflow"` |
+| `direction` | one of "inflow", "outflow", "neutral" |  | "neutral" when absent, which moves no money; a prepayment with none is "outflow" | `"inflow"` |
 | `amount` | a number, from 0 to 1000000000000 |  | rupees, never negative: `direction` says which way | `50000` |
 | `status` | one of "planned", "toConfirm", "done", "skipped" |  | "toConfirm" when absent | `"planned"` |
 | `source` | text |  |  | `""` |
@@ -771,6 +772,7 @@ The search for a new job.
 | `leads` | list of [`JobLead`](#joblead) |  |  |  |
 | `updatedOn` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `lastSearch` | object: [`JobSearchRun`](#jobsearchrun) |  | written by the app |  |
+| `removedLinks` | list; each is text |  | written by the app: postings deleted here, so a sync or search does not bring them back | `["https://example.com/jobs/9"]` |
 
 ## JobSearchProfile
 
@@ -822,6 +824,7 @@ One opening.
 | `note` | text |  |  | `""` |
 | `nextDate` | a date written YYYY-MM-DD |  |  | `"2027-01-15"` |
 | `fit` | object: [`JobFit`](#jobfit) |  | written by the app; dropped if any required key is missing |  |
+| `ownFields` | list; each is text |  | written by the app: which of company, role and pay were changed here and a sync keeps | `["pay"]` |
 
 ## JobFit
 
@@ -911,6 +914,8 @@ The Health area: a plan of a number of days.
 | `logs` | list of [`HealthLog`](#healthlog) | yes | measurements saved by builds before 3.1 |  |
 | `referenceSections` | list of [`HealthReferenceSection`](#healthreferencesection) | yes |  |  |
 | `archivedCycles` | list of [`HealthCycleArchive`](#healthcyclearchive) | yes | earlier runs, written by the app |  |
+| `removedCheckpointIDs` | list; each is text |  | checkpoints removed by hand, written by the app | `["example-checkpoint"]` |
+| `retiredCycleIDs` | list; each is text |  | cycles taken back with Undo, written by the app | `["example-cycle"]` |
 
 ## HealthHabit
 
@@ -1285,6 +1290,7 @@ One thing to buy.
 | `title` | text |  |  | `"Fridge"` |
 | `status` | one of "toResearch", "shortlisted", "bought", "inHouse" |  | "toResearch" when absent | `"toResearch"` |
 | `budgetINR` | a number, 0 or more |  | rupees | `30000` |
+| `priceINR` | a number, 0 or more |  | what it costs, typed by hand; counts before a chosen option | `29000` |
 | `chosenOptionID` | text |  | the `id` of one of `options` | `"example-option"` |
 | `note` | text |  |  | `""` |
 | `options` | list of [`MoveInOption`](#moveinoption) |  |  |  |

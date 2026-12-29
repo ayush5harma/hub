@@ -88,6 +88,8 @@ public struct BackupEngine: Sendable {
     let settings: any BackupSettings
     public let secrets: any BackupSecrets
     var iterations: Int
+    /// This build's data folder; a test stands in for a build that uses another.
+    var dataFolder = BackupInventory.dataFolderName
     /// Tests make a restore fail part way here.
     var interrupt: (@Sendable (String) throws -> Void)?
 
@@ -142,13 +144,22 @@ public struct BackupEngine: Sendable {
     // MARK: making a backup
 
     /// Call on the thread that writes the data: it is quick, since APFS clones the files.
-    public func capture() throws -> BackupCapture {
+    /// `bundled` finds a file a build keeps inside itself (BundledFiles); the capture takes those along.
+    public func capture(bundled: (String) -> URL? = { _ in nil }) throws -> BackupCapture {
         let target = work.appendingPathComponent("capture-\(UUID().uuidString)", isDirectory: true)
         try folder(target)
         for (name, url) in locations.container where files.fileExists(atPath: url.path) {
             try files.copyItem(at: url, to: target.appendingPathComponent(name, isDirectory: true))
         }
+        let data = target.appendingPathComponent("ApplicationSupport/" + dataFolder, isDirectory: true)
+        if files.fileExists(atPath: data.path) { try BundledFiles.add(to: data, bundled: bundled) }
         return BackupCapture(folder: target, settings: try Self.plist(backedUpSettings()), secrets: try secrets.items())
+    }
+
+    /// After `restore`: see `BundledFiles.removeCopies`.
+    public func dropBundledCopies(_ bundled: (String) -> URL?) {
+        guard let support = locations.container.first(where: { $0.0 == "ApplicationSupport" })?.1 else { return }
+        BundledFiles.removeCopies(in: support.appendingPathComponent(dataFolder, isDirectory: true), bundled: bundled)
     }
 
     /// Writes the capture to `destination` and removes it. Without a password the file holds everything
@@ -315,7 +326,7 @@ public struct BackupEngine: Sendable {
 
     /// A figure past `AmountLimit` is refused before anything changes. Only the numbers are judged, so a
     /// backup taken while a record failed some other rule still restores (2026-12-27).
-    private static func onlyUsableNumbers(_ value: JSONValue) -> Bool {
+    static func onlyUsableNumbers(_ value: JSONValue) -> Bool {
         switch value {
         case .number(let number): AmountLimit.holds(number)
         case .array(let list): list.allSatisfy(onlyUsableNumbers)

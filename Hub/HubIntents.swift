@@ -396,13 +396,13 @@ struct SyncHubHealthRemindersIntent: AppIntent {
         HubRouter.shared.openArea(.health)
         let service = HubScheduleService.shared
         let preview = try await service.previewHealthReminders(store: .shared)
-        guard !preview.rows.contains(where: { $0.action == "Conflict" }) else {
+        guard !preview.needsReview else {
             HubRouter.shared.openTool(HubTool.connections.rawValue)
-            return .result(dialog: "Some reminder records could not be matched safely. Review the conflicts in Hub Connections; no changes were made.")
+            return .result(dialog: "Some reminders need a look before they are changed or removed. Review them in Hub Connections; no changes were made.")
         }
         guard preview.writableCount > 0 else {
             HubRouter.shared.openTool(HubTool.connections.rawValue)
-            return .result(dialog: "No reminder changes are ready. Review skipped items or conflicts in Hub Connections.")
+            return .result(dialog: "No reminder changes are ready. They are up to date, or need a look in Hub Connections.")
         }
         try await requestConfirmation(dialog: IntentDialog(stringLiteral: "Apply \(preview.writableCount) health reminder changes to \(preview.destination)? Checkpoint start and due times will be aligned. Absolute time alerts will be replaced with a due-time alert; other relative offsets are kept. Clinical items awaiting confirmation are skipped."))
         let message = try await service.syncHealthReminders(store: .shared, expectedPreviewID: preview.id)

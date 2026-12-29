@@ -249,10 +249,10 @@ def generate(project: Path, who: Identity, private_files: list[Path]) -> None:
 
     common_settings = {
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "53",
+        "CURRENT_PROJECT_VERSION": "54",
         "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
         "IPHONEOS_DEPLOYMENT_TARGET": "27.0",
-        "MARKETING_VERSION": "3.8",
+        "MARKETING_VERSION": "3.9",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SDKROOT": "iphoneos",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
@@ -375,7 +375,7 @@ def main() -> None:
     chosen = next((path for path in candidates if path.is_file()), None)
     public = identity({"updateRepository": PUBLIC_UPDATE_REPOSITORY}, "defaults")
     # A local project never inherits the published update repository, with or without a build.json.
-    who = identity(read_json(chosen), chosen.name) if chosen else identity({}, "defaults")
+    who = identity(read_json(chosen), chosen.name, own=bool(profile)) if chosen else identity({}, "defaults")
     if args.personal and not chosen:
         raise SystemExit("--personal needs your names: put your build.json at the repository root as Hub.local.json, "
                          "or use --profile <folder with build.json>. Under the public names it would install a "

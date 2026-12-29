@@ -114,9 +114,9 @@
     <img src="icon.png" alt="Hub app icon" width="88" height="88">
   </picture>
   <h1>Hub</h1>
-  <p class="lead">One private place on your iPhone for your money plan, home loan, tax year, house purchase, job switch and health sprint.</p>
+  <p class="lead">One private place on your iPhone or iPad for your money plan, home loan, tax year, house purchase, job switch and health sprint.</p>
   <p>Every figure comes from a paper you imported, a word you typed or a change you confirmed. A figure Hub does not know is shown as unknown, never as zero. There is no account, no Hub server and no analytics. What you enter stays on your phone unless you connect or send something yourself.</p>
-  <p>It is for someone in <strong>India</strong> who is buying a home and wants the purchase, the money around it and their own routine together. It is open source under the MIT licence. This page describes <strong>Hub 3.5</strong>.</p>
+  <p>It is for someone in <strong>India</strong> who is buying a home and wants the purchase, the money around it and their own routine together. It is open source under the MIT licence. This page describes <strong>Hub 3.9</strong>.</p>
   <ul class="actions">
     <li><a class="button primary" href="#get">Get Hub</a></li>
     <li><a class="button" href="guide.html">Read the full guide</a></li>
@@ -146,16 +146,16 @@
 <section id="new" aria-labelledby="new-h" style="--accent: var(--green)">
   <h2 id="new-h">What's new</h2>
   <div class="card">
+    <h3>3.9: change it on the phone</h3>
+    <p>Edit and delete to-dos, money plan lines, payments, open questions, holdings, job leads and move-in items. Fix a wrong sprint start without losing ticks, and see what a new start would change in Reminders and Calendar before it does. <a href="guide.html#backup">Export your data</a> as a plain folder.</p>
+  </div>
+  <div class="card">
+    <h3>3.7 and 3.8: made for iPad</h3>
+    <p>Every page sits on one grid, a wide screen uses a second column, and the full to-do list shows the chosen to-do beside it. <a href="guide.html#ipad">Hub on iPad</a>.</p>
+  </div>
+  <div class="card">
     <h3>3.5: share your figures with assistants</h3>
-    <p>A new switch, <strong>Share headline figures</strong>, writes a Snapshot tab in your own Google Sheet. It is off until you turn it on, and turning it off clears the tab. <a href="guide.html#snapshot">What goes in it and what never does</a>. If you already use the sheet, paste the new script into it first.</p>
-  </div>
-  <div class="card">
-    <h3>3.4: your plan wins, and a safer Hub</h3>
-    <p>A payment you planned on the money roadmap now stands in for Hub's own reminder of it. Restoring a backup asks before it changes where Hub sends data. What you confirm after an AI update is exactly what is saved. Fixes from a security review and an open-source usability review.</p>
-  </div>
-  <div class="card">
-    <h3>3.3: update check</h3>
-    <p>Hub tells you on Today when a newer version is out. You can switch the check off.</p>
+    <p>A switch, <strong>Share headline figures</strong>, writes a Snapshot tab in your own Google Sheet. It is off until you turn it on, and turning it off clears the tab. <a href="guide.html#snapshot">What goes in it and what never does</a>. If you already use the sheet, paste the current script into it first.</p>
   </div>
   <p><a href="#releases">The full list, release by release</a>.</p>
 </section>
@@ -232,11 +232,12 @@
       <h3>Health</h3>
       <ul>
         <li>A <a href="guide.html#sprint">sprint</a> of days you choose, with a week plan and checkpoints.</li>
-        <li>Blocks can go to Calendar and checkpoints to Reminders.</li>
+        <li>Blocks can go to Calendar and checkpoints to Reminders. If Hub has made any, moving the start lists the changes to them before making them.</li>
         <li>Measurements stay in Apple's Health and Fitness apps.</li>
       </ul>
     </div>
   </div>
+  <p>Everyday changes are made on the phone: you add, edit and delete what you keep, without a computer. On iPad every page sits in a reading column, with a second one when the screen is wide enough.</p>
   <p>Hub does not move money, place trades, apply for a loan or contact anyone. Nothing in it is financial, tax, legal or medical advice.</p>
 </section>
 
@@ -301,7 +302,7 @@ open Hub-local.xcodeproj</code></pre>
     <p>On a Mac, in your clone of the repository:</p>
     <pre><code>python3 scripts/hub_profile.py init ~/HubProfile
 python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
-    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names and counts only, never what a file holds. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
+    <p><code>init</code> writes the template, which is all invented, into an empty folder. <code>check</code> says what is there and what is wrong with it. It prints file names, counts, the paths of wrong fields and what is expected there. It never prints amounts, but it can print identifiers (such as your team and app ids) and file names from your profile, so read the output before you share it. Without a Mac, copy the <a href="https://github.com/ayush5harma/hub/tree/main/template/profile">template's layout</a> by hand in the Files app; the app checks the folder again before it imports.</p>
     <ul>
       <li><code>plan/PersonalPlan.json</code>: your home, money, health and to-dos.</li>
       <li><code>plan/updates/*.json</code>: one small change to the plan per file.</li>
@@ -312,6 +313,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <li><code>build.json</code>: only for building your own signed copy.</li>
     </ul>
     <p>No secrets go in the folder: no token, password or key file. Mask identity, account and loan numbers on a paper before you add it.</p>
+    <p>The app writes this folder too: <strong>Settings &gt; Backup &amp; restore &gt; Export profile folder</strong>. It is not encrypted and holds no token, key or saved password. <a href="https://github.com/ayush5harma/hub/blob/main/docs/YOUR-OWN-HUB.md">Your own Hub</a> goes from a first install to a new phone, including a move from a build of your own to the published app with a password backup.</p>
   </div>
 
   <div class="card">
@@ -331,13 +333,13 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
         "kind": "salary",
         "direction": "inflow",
         "amount": 90000,</code></pre>
-    <p>Run the <code>check</code> command again; it ends with <code>ok</code> when it finds no fault. Then, on the phone, open <strong>Settings &gt; Backup &amp; restore &gt; Import a profile folder</strong> and choose the folder. Hub shows what it found and what it would change, and waits for you to tap <strong>Import</strong>. The imported plan replaces the one on the phone; a copy of the old one is kept first.</p>
-    <p>To change part of a plan without replacing it, use <strong>Apply a plan update</strong> and pick one file from <code>plan/updates/</code>. Its checks must match what is on the phone, or nothing changes.</p>
+    <p>Run the <code>check</code> command again; it ends with <code>ok</code> when it finds no fault. Then, on the phone, open <strong>Settings &gt; Backup &amp; restore &gt; Import a profile folder</strong> and choose the folder. Hub shows what it found and what it would change, and waits for you to tap <strong>Import</strong>. The imported plan replaces the one on the phone; a copy of the old one is kept first. On a new phone, the first screen's <strong>Restore a backup or a profile</strong> takes the folder too.</p>
+    <p>To change part of a plan without replacing it, use <strong>Apply a plan update</strong> and pick one file from <code>plan/updates/</code>. Its checks must match what is on the phone, or nothing changes. An update that adds an item you have deleted brings it back.</p>
   </div>
 
   <div class="card">
     <h3>Build your own signed copy with your data in it</h3>
-    <p>In the folder's <code>build.json</code>, set <code>bundleId</code> and <code>team</code> to your own. The template also spells out <code>widgetBundleId</code>, <code>appKeychainGroup</code> and <code>sharedKeychainGroup</code> with example values: delete those three lines, and they follow from your bundle id and team. Change <code>keychainServicePrefix</code> before your first install if you like, not after. Then either make the Xcode project:</p>
+    <p>In the folder's <code>build.json</code>, set <code>bundleId</code> and <code>team</code> to your own. The widget's id and the Keychain groups follow from them. <code>keychainServicePrefix</code> can be set before your first install, not after. Then either make the Xcode project:</p>
     <pre><code>python3 scripts/generate_project.py --profile ~/HubProfile</code></pre>
     <p>or build, sign and keep the signed app. This one also needs a signing identity, provisioning profiles and entitlement files named in <code>build.json</code>. It does not install on a phone.</p>
     <pre><code>scripts/release_personal.sh --profile ~/HubProfile</code></pre>
@@ -356,7 +358,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <p>A small server you run yourself, from the <a href="https://github.com/ayush5harma/claude-for-safari">claude-for-safari</a> project, folder <code>bridge/</code>. There is no shared or hosted one, and it needs your own Anthropic access.</p>
       <dl>
         <dt>What goes where</dt>
-        <dd>What the feature you use needs goes to your server, and from it to Anthropic, whose model reads it: for example your question with a summary of that part of the app, or job titles and skills (never your current pay or employer in a job search). A card statement goes as text, with card numbers cut to their last four digits and the names and address lines you list replaced; anything else printed on it goes as printed.</dd>
+        <dd>What the feature you use needs goes to your server, and from it to Anthropic, whose model reads it: for example your question with a summary of that part of the app, or job titles and skills (never your current pay or employer in a job search). A card statement goes as text, with card numbers and other long numbers cut to their last four digits, PAN and e-mail addresses removed and the names and address lines you list replaced; anything else printed on it goes as printed. One gap: a run of nine or more digits followed by a dot and two digits is read as an amount and is not masked.</dd>
         <dt>When</dt>
         <dd>Mostly when you tap. Once a hub is connected, some things also run by themselves: waiting shopping research when the app comes forward, and a due loan rate check or a job search when you open those pages.</dd>
       </dl>
@@ -369,7 +371,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <p>Your own sheet, shared between you and any assistant, through a script you deploy to your Google account.</p>
       <dl>
         <dt>What goes where</dt>
-        <dd>Job leads with their notes and status go to that sheet. Your to-dos and dates for the next 60 days, their amounts, and your headline figures go only if you turn on each switch. All three switches start off.</dd>
+        <dd>Job leads with their notes and status go to that sheet. Your to-dos and dates for the next 60 days, their amounts, and your headline figures go only if you turn on the switch for each. All three switches start off.</dd>
         <dt>Note</dt>
         <dd>Whoever owns the script, and anyone or any assistant who can open the sheet, can read what is sent.</dd>
       </dl>
@@ -414,7 +416,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
       <p>A regional feature for Madhya Pradesh.</p>
       <dl>
         <dt>What goes where</dt>
-        <dd>The district, village and survey numbers, or the case reference, go to the state's portals. This happens when you press check, and by itself when you open that to-do and the last answer is a day old.</dd>
+        <dd>The district, village and survey numbers, or the case reference, go to the state's portals. This happens when you press check, and by itself when you open that to-do with no answer yet, or one a day old.</dd>
       </dl>
     </div>
   </div>
@@ -451,8 +453,9 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
     <h3>Not there yet</h3>
     <ul>
       <li>No App Store or TestFlight build, and no widget in the downloaded build.</li>
-      <li>No screens to edit ownership facts, open questions, money plan assumptions or health reference notes.</li>
-      <li>Nothing exports your data as a profile folder.</li>
+      <li>No screen to edit the ownership facts, or which records a money plan line stands for (<code>covers</code>). Both come from your plan file or a plan update.</li>
+      <li>A plan update that adds an item you have deleted brings it back.</li>
+      <li>Hub looks for calendars and lists by name: new events from Ask Hub and Siri go to the iCloud calendar named Calendar, and a calendar named Family is never written. <a href="guide.html#sprint">Which names Hub looks for</a>.</li>
       <li>Installing a re-signed copy and then checking that saved passwords and tokens still work has not been verified on a real device.</li>
     </ul>
   </div>
@@ -481,7 +484,7 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
     <h3>Limits to know about</h3>
     <ul>
       <li>There is no app lock and no cover in the app switcher. Anyone holding your unlocked phone can read Hub.</li>
-      <li>In a build that has the Home Screen widget, the widget can show amounts, health progress and your latest weight.</li>
+      <li>In a build that has the Home Screen widget, the widget can show amounts, a card bill's name and date, a house to-do and sprint progress.</li>
       <li>Anyone who can change your shared sheet or its script can read what you chose to share there.</li>
     </ul>
 
@@ -496,6 +499,34 @@ python3 scripts/hub_profile.py check ~/HubProfile</code></pre>
   <p>Every public release. Each has its own page with the file to download.</p>
 
   <details open>
+    <summary>Hub 3.9</summary>
+    <ul>
+      <li><strong>Change it yourself</strong>: edit and delete to-dos; delete money plan lines, repeat one monthly, or change this and later ones; correct holdings, job leads and payments to someone you hold money for; add and edit open questions, assumptions, construction payments, stages and move-in prices and options.</li>
+      <li><strong>Sprint start</strong> can fix a wrong date without losing ticks, or start a new cycle and undo it once. Hub lists the reminders and calendar blocks to change and waits for <strong>Apply these changes</strong>.</li>
+      <li><strong>Export profile folder</strong> under Backup &amp; restore writes your data as plain files that Hub can import again. The first screen can restore from it.</li>
+      <li>The profile check refuses a plan update that changes a numbered row without first checking which row it is.</li>
+    </ul>
+  </details>
+
+  <details>
+    <summary>Hub 3.8 (28 December 2026)</summary>
+    <ul>
+      <li>On a wide iPad the full to-do list shows the chosen to-do beside it. Today shows up to ten to-dos there.</li>
+      <li>Home's To-dos offers Undo after a tick. Buttons on the move-in item page are easier to read.</li>
+    </ul>
+    <p><a href="https://github.com/ayush5harma/hub/releases/tag/v3.8">Release page</a>.</p>
+  </details>
+
+  <details>
+    <summary>Hub 3.7 (28 December 2026)</summary>
+    <ul>
+      <li>Made for iPad: every page on one grid, and a second column on a wide screen.</li>
+      <li>The What's New sheet is headed with the version you are running. 3.6 was not published; 3.7 carries its changes.</li>
+    </ul>
+    <p><a href="https://github.com/ayush5harma/hub/releases/tag/v3.7">Release page</a>.</p>
+  </details>
+
+  <details>
     <summary>Hub 3.5 (28 December 2026)</summary>
     <ul>
       <li><strong>Share headline figures</strong>: a new switch under Job switch &gt; Shared sheet writes a Snapshot tab to your own Google Sheet on each sync: bank balances, investments, tax, the home loan and house, and the sprint.</li>

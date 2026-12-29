@@ -5,6 +5,8 @@ properties, which is what the compiler's decoder uses.
 """
 from __future__ import annotations
 
+import copy
+import json
 import re
 import sys
 import unittest
@@ -126,6 +128,19 @@ class PlanFormatTests(unittest.TestCase):
                 described = {field.name for field in fields}
                 self.assertEqual(sorted(decoded - described), [], "add these to scripts/plan_schema.py")
                 self.assertEqual(sorted(described - decoded), [], "the app no longer decodes these")
+
+    def test_the_fields_hand_edits_write_are_type_checked(self) -> None:
+        full = json.loads((ROOT / "scripts/tests/plan_required.json").read_text())["plan"]
+        self.assertEqual(plan_schema.check_plan(full).errors, [])
+        finance = "financeWorkspace"
+        for path in ((finance, "roadmap", "deletedEventIDs"), (finance, "jobSwitch", "removedLinks"),
+                     (finance, "jobSwitch", "leads", 0, "ownFields")):
+            wrong = copy.deepcopy(full)
+            at = wrong
+            for key in path[:-1]:
+                at = at[key]
+            at[path[-1]] = [7]
+            self.assertTrue(plan_schema.check_plan(wrong).errors, path)
 
     def test_every_type_reached_from_the_plan_is_documented(self) -> None:
         for name, (_, fields) in plan_schema.TYPES.items():

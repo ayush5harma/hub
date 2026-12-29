@@ -104,9 +104,46 @@ import Foundation
         var plan = try Self.demo()
         let index = try #require(plan.tasks.firstIndex { $0.liveCheck?.landRecord != nil })
         let survey = try #require(plan.tasks[index].liveCheck?.landRecord?.surveys.first?.surveyNo)
-        plan.tasks[index].title = "Check khasra \(survey) and \(survey)9"
-        let item = try #require(Self.rows(plan, today: "2026-11-15").first { $0.item.hasPrefix("Check khasra") }?.item)
-        #expect(item == "Check khasra [id] and \(survey)9")
+        plan.tasks[index].title = "Check plot \(survey) and \(survey)9"
+        let item = try #require(Self.rows(plan, today: "2026-11-15").first { $0.item.hasPrefix("Check plot") }?.item)
+        #expect(item == "Check plot [id] and \(survey)9")
+    }
+
+    /// Deleting a to-do takes its reference and case number off the list of things to mask, so another
+    /// title that repeats one has to be caught by its shape.
+    @Test func aDeletedToDosNumbersStayMasked() throws {
+        var plan = try Self.demo()
+        let landRecord = try #require(plan.tasks.first { $0.liveCheck?.landRecord != nil })
+        let result = TaskLiveCheckResult(checkedAt: "2026-11-14T10:00:00Z", status: "InProces",
+                                         caseNumber: "24/अ-6/2026-27")
+        plan.tasks = [landRecord,
+                      JourneyTask(id: "kept", stage: .funds, title: "Watch", detail: "",
+                                  liveCheck: TaskLiveCheck(kind: .mpRCMSApplicationStatus, reference: "A-1",
+                                                           lastResult: result)),
+                      JourneyTask(id: "gone", stage: .funds, title: "Gone", detail: "",
+                                  liveCheck: TaskLiveCheck(kind: .mpRCMSApplicationStatus,
+                                                           reference: "0700000000000-APP-10000001", lastResult: result))]
+        plan.tasks[1].title = "Case 24/अ-6/2026-27, application 0700000000000-APP-10000001, "
+            + "khasra 12/3 and 14/1, survey no. 77, due 12/03/2026"
+        let after = try plan.removingTask(id: landRecord.id).removingTask(id: "gone")
+        let item = try #require(Self.rows(after, today: "2026-11-15").first { $0.item.hasPrefix("Case") }?.item)
+        #expect(item == "Case [id], application [id], khasra [id], survey no. [id], due 12/03/[number]")
+    }
+
+    @Test(arguments: [
+        ("khasra number 12/3", "khasra number [id]"),
+        ("khasra nos. 12/3 and 14", "khasra nos. [id]"),
+        ("khasra: 12/3", "khasra: [id]"),
+        ("खसरा नं. 12/3", "खसरा नं. [id]"),
+        ("survey numbers 12/3, 14/1", "survey numbers [id]"),
+        ("खसरा क्रमांक- 12/3 एवं 14 व 15", "खसरा क्रमांक- [id]"),
+        // A number the record holds is already masked when the word is looked at.
+        ("Khasra No [id] & 14", "Khasra No [id]"),
+        ("Pay Rs 25,000 for the plot", "Pay Rs 25,000 for the plot"),
+        ("Registry on 12/03/2026", "Registry on 12/03/2026"),
+    ])
+    func everyNumberAfterTheSurveyWordIsMasked(text: String, shared: String) {
+        #expect(LedgerSnapshot.clean(text) == shared)
     }
 
     @Test func anUnknownFigureHasNoRow() {

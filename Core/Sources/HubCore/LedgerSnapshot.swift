@@ -108,11 +108,26 @@ public enum LedgerSnapshot {
         "Rs " + value.formatted(.number.locale(Locale(identifier: "en_IN")).precision(.fractionLength(0)))
     }
 
+    /// Every number straight after the word for a survey number: the word, an optional "number" and
+    /// punctuation, then a number or a list of them. "[id]" counts as one, for a list whose first number
+    /// the record already masked. A sum written straight after the word goes too, which is accepted.
+    private static let surveyNumbers: String = {
+        let word = #"(?:khasra|खसरा|survey)(?!\p{L})\s*(?:(?:numbers?|nos?|नं|क्रमांक)(?!\p{L})\.?)?[\s:\-]*"#
+        let number = #"(?:\[id\]|[0-9]+(?:/[0-9]+)*)"#
+        let joint = #"(?:\s*[,&]\s*|\s+(?:and|व|एवं)\s+)"#
+        return "(?i)(\(word))\(number)(?:\(joint)\(number))*"
+    }()
+
     /// Titles and names are typed by hand or read from files, so anything shaped like an account or card
     /// number, a PAN, an email address or a link is masked before it leaves the phone.
     static func clean(_ text: String) -> String {
         var result = text
+        // An office's numbers are also known by their shape, because a title can repeat one after the to-do
+        // that held it was deleted: RCMS case and application numbers, and a survey number after its word.
         for (pattern, mask) in [(#"https?://\S+"#, "[link]"), (#"\S+@\S+\.\S+"#, "[email]"),
+                                (#"(?<![0-9])[0-9]{1,8}/\p{L}[\p{L}\p{M}]{0,5}-[0-9]{1,3}/(?:19|20)[0-9]{2}(?:-[0-9]{2,4})?"#, "[id]"),
+                                (#"\b[0-9]{4,}-[A-Z]{2,6}-[0-9]{4,}\b"#, "[id]"),
+                                (surveyNumbers, "$1[id]"),
                                 (#"\b[A-Z]{5}[0-9]{4}[A-Z]\b"#, "[id]"), (#"[0-9](?:[ -]?[0-9]){8,}"#, "[number]")] {
             result = result.replacingOccurrences(of: pattern, with: mask, options: .regularExpression)
         }

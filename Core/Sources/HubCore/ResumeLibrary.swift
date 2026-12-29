@@ -73,6 +73,25 @@ public struct ResumeLibrary: Codable, Equatable, Sendable {
 
     public init() { version = 1; mainID = nil; copies = [] }
 
+    /// Calls every copy `name`, as a name.txt in the folder does.
+    mutating func name(every name: String) {
+        for index in copies.indices {
+            copies[index].fileName = copies[index].job.map { ResumeFileName.forJob(name, company: $0.company) }
+                ?? ResumeFileName.pdf(name)
+        }
+    }
+
+    /// Gives `name` to the copies kept under the standard one, which have no name of their own.
+    public mutating func name(unnamedCopies name: String) {
+        for index in copies.indices {
+            let company = copies[index].job?.company
+            func called(_ text: String) -> String {
+                company.map { ResumeFileName.forJob(text, company: $0) } ?? ResumeFileName.pdf(text)
+            }
+            if copies[index].fileName == called(ResumeFileName.standard) { copies[index].fileName = called(name) }
+        }
+    }
+
     private enum CodingKeys: String, CodingKey { case version, mainID, copies }
 
     public init(from decoder: Decoder) throws {
@@ -164,6 +183,23 @@ public enum ResumeFileName {
         if text.lowercased().hasSuffix(".pdf") { text.removeLast(4) }
         let cleaned = clean(text, bytes: 120)
         return cleaned.isEmpty ? "Resume" : cleaned
+    }
+
+    /// Whether a kept copy's name is one file name. It is joined to a temporary folder to share or preview
+    /// the PDF, and index.json can come from a profile folder or a backup: "../" there reached the plan.
+    public static func isPlain(_ name: String) -> Bool {
+        !name.isEmpty && name.utf8.count <= 250 && !name.hasPrefix(".") && !name.contains("/") && !name.contains("\\")
+            && !name.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
+    }
+
+    public static func safe(_ name: String) -> String { isPlain(name) ? name : standard }
+
+    /// The first line of a name file that says something.
+    public static func firstLine(of file: URL) -> String? {
+        (try? String(contentsOf: file, encoding: .utf8))?
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty }
     }
 
     public static func pdf(_ name: String?) -> String { stem(name) + ".pdf" }

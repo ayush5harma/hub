@@ -11,18 +11,31 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
     public var reserveFloor: Double?
     public var reserveNote: String?
     public var assumptions: [RoadmapAssumption]
-    public var events: [RoadmapEvent]
+    public var events: [RoadmapEvent] { didSet { forgetReturnedDeletions() } }
+    /// Ids of lines deleted on a phone, so their reminders can be completed (`retiredReminder`). Kept
+    /// because the Reminders app would otherwise keep a deleted line's alert going, and "no such line here"
+    /// cannot tell it from a line only another device on the same list has.
+    public var deletedEventIDs: [String]?
 
     public init(asOf: String = "", title: String = "Money roadmap", openingBalance: RoadmapBalance? = nil,
                 reserveFloor: Double? = nil, reserveNote: String? = nil,
-                assumptions: [RoadmapAssumption] = [], events: [RoadmapEvent] = []) {
+                assumptions: [RoadmapAssumption] = [], events: [RoadmapEvent] = [], deletedEventIDs: [String]? = nil) {
         self.asOf = asOf; self.title = title; self.openingBalance = openingBalance
         self.reserveFloor = reserveFloor; self.reserveNote = reserveNote
-        self.assumptions = assumptions; self.events = events
+        self.assumptions = assumptions; self.events = events; self.deletedEventIDs = deletedEventIDs
+        forgetReturnedDeletions()
+    }
+
+    /// A line that is here again, put back by a plan update or an import, is no longer a deleted one.
+    private mutating func forgetReturnedDeletions() {
+        guard let deleted = deletedEventIDs else { return }
+        let here = Set(events.map(\.id))
+        let gone = deleted.filter { !here.contains($0) }
+        if gone.count != deleted.count { deletedEventIDs = gone.isEmpty ? nil : gone }
     }
 
     private enum CodingKeys: String, CodingKey {
-        case asOf, title, openingBalance, reserveFloor, reserveNote, assumptions, events
+        case asOf, title, openingBalance, reserveFloor, reserveNote, assumptions, events, deletedEventIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -34,6 +47,8 @@ public struct FinanceRoadmap: Codable, Equatable, Sendable {
         reserveNote = try c.decodeIfPresent(String.self, forKey: .reserveNote)
         assumptions = try c.decodeIfPresent([RoadmapAssumption].self, forKey: .assumptions) ?? []
         events = try c.decodeIfPresent([RoadmapEvent].self, forKey: .events) ?? []
+        deletedEventIDs = try c.decodeIfPresent([String].self, forKey: .deletedEventIDs)
+        forgetReturnedDeletions()
     }
 }
 
@@ -190,6 +205,8 @@ public struct RoadmapEvent: Codable, Equatable, Identifiable, Sendable {
         time = try c.decodeIfPresent(String.self, forKey: .time)
         title = try c.decode(String.self, forKey: .title)
         kind = try c.decodeIfPresent(RoadmapKind.self, forKey: .kind) ?? .other
+        // No direction reads as no money movement, for every kind, as it always has: reading a part
+        // payment as money out here lowered the bank forecast of a plan that never said so.
         direction = try c.decodeIfPresent(RoadmapDirection.self, forKey: .direction) ?? .neutral
         amount = try c.decodeIfPresent(Double.self, forKey: .amount)
         status = try c.decodeIfPresent(RoadmapStatus.self, forKey: .status) ?? .toConfirm

@@ -93,3 +93,75 @@ struct RoadmapFloorSheet: View {
         }
     }
 }
+
+/// Adds or changes one thing the forecast takes as given, and whether it has been confirmed.
+struct RoadmapAssumptionSheet: View {
+    let assumption: RoadmapAssumption?
+
+    @Environment(PlanStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var title: String
+    @State private var text: String
+    @State private var status: RoadmapAssumptionStatus
+    @State private var deleting = false
+
+    init(assumption: RoadmapAssumption?) {
+        self.assumption = assumption
+        _title = State(initialValue: assumption?.title ?? "")
+        _text = State(initialValue: assumption?.text ?? "")
+        _status = State(initialValue: assumption?.status ?? .toConfirm)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HubTextField(title: "Assumption", text: $text, axis: .vertical, identifier: "roadmap.assumption.editor.text")
+                    HubTextField(title: "Short title", text: $title, identifier: "roadmap.assumption.editor.title")
+                    Picker("State", selection: $status) {
+                        Text("To confirm").tag(RoadmapAssumptionStatus.toConfirm)
+                        Text("Confirmed").tag(RoadmapAssumptionStatus.confirmed)
+                    }
+                    .accessibilityIdentifier("roadmap.assumption.editor.status")
+                } footer: {
+                    Text("The short title is what the closed row shows. Without one it shows the start of the text.")
+                }
+                if let assumption {
+                    Section {
+                        Button("Delete assumption", role: .destructive) { deleting = true }
+                            .accessibilityIdentifier("roadmap.assumption.editor.delete")
+                    }
+                    .confirmationDialog("Delete this assumption?", isPresented: $deleting, titleVisibility: .visible) {
+                        Button("Delete", role: .destructive) {
+                            store.updateRoadmap { $0.removingAssumption(id: assumption.id) }
+                            dismiss()
+                        }
+                        .accessibilityIdentifier("roadmap.assumption.editor.confirmDelete")
+                    }
+                }
+            }
+            .navigationTitle(assumption == nil ? "New assumption" : "Edit assumption")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save", action: save)
+                        .disabled(trimmed(text).isEmpty)
+                        .accessibilityIdentifier("roadmap.assumption.editor.save")
+                }
+            }
+        }
+    }
+
+    private func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func save() {
+        var saved = assumption ?? RoadmapAssumption(id: "own-assumption-" + UUID().uuidString.lowercased(), text: "",
+                                                    source: "Added by you")
+        saved.text = trimmed(text)
+        saved.title = trimmed(title).isEmpty ? nil : trimmed(title)
+        saved.status = status
+        store.updateRoadmap { $0.savingAssumption(saved) }
+        dismiss()
+    }
+}

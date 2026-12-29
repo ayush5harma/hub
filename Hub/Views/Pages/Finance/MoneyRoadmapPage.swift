@@ -18,6 +18,8 @@ struct MoneyRoadmapPage: View {
     @State private var showAllOverdue = false
     @State private var showAllMonths = false
     @State private var openAssumptions: Set<String> = []
+    @State private var editingAssumption: RoadmapAssumption?
+    @State private var addingAssumption = false
     @State private var adding = false
     @State private var addingIncome = false
     @State private var showAlerts = false
@@ -94,6 +96,8 @@ struct MoneyRoadmapPage: View {
         .sheet(isPresented: $adding) { RoadmapEventEditor(event: nil) }
         .sheet(isPresented: $addingIncome) { RoadmapEventEditor(event: nil, direction: .inflow) }
         .sheet(isPresented: $showAlerts) { RoadmapRemindersSheet() }
+        .sheet(item: $editingAssumption) { RoadmapAssumptionSheet(assumption: $0) }
+        .sheet(isPresented: $addingAssumption) { RoadmapAssumptionSheet(assumption: nil) }
     }
 
     // MARK: The answer
@@ -339,11 +343,14 @@ struct MoneyRoadmapPage: View {
     }
 
     private func tools(_ overview: RoadmapOverview) -> some View {
+        // Once something was written or a line deleted, there may be a reminder left to complete.
         let enabled = overview.reminderCount > 0 || overview.roadmap.events.contains { $0.remind && !$0.status.isOpen }
+            || overview.roadmap.deletedEventIDs?.isEmpty == false || !store.connections.lastReminderSync.isEmpty
         return HubPageSection(HubSectionTitle.tools) {
             HubRowGroup {
                 HubListRow("Add alerts to Reminders",
-                           subtitle: overview.reminderCount == 0 ? "No open item asks for an alert"
+                           subtitle: overview.reminderCount == 0
+                               ? (enabled ? "No open item asks for one. Old reminders can be completed" : "No open item asks for an alert")
                                : "\(HubFormat.count(overview.reminderCount, "upcoming item")), previewed before anything is written",
                            symbol: "bell.badge", area: .finance, hint: "Opens a preview of the reminders", identifier: "roadmap.alerts",
                            tap: .action { showAlerts = true })
@@ -354,12 +361,33 @@ struct MoneyRoadmapPage: View {
         }
     }
 
-    @ViewBuilder private func assumptions(_ roadmap: FinanceRoadmap) -> some View {
-        if !roadmap.assumptions.isEmpty {
-            HubPageSection("Assumptions") {
-                FinanceRowCard {
-                    ForEach(roadmap.assumptions) { assumption in assumptionRow(assumption) }
+    private func assumptions(_ roadmap: FinanceRoadmap) -> some View {
+        HubPageSection("Assumptions") {
+            FinanceRowCard {
+                ForEach(roadmap.assumptions) { assumption in
+                    VStack(alignment: .leading, spacing: 0) {
+                        assumptionRow(assumption)
+                        // Beside the row rather than inside it: a button within a button cannot be tapped.
+                        if openAssumptions.contains(assumption.id) {
+                            Button("Edit") { editingAssumption = assumption }
+                                .font(HubType.sectionAction)
+                                .buttonStyle(.borderless)
+                                .frame(minWidth: HubTheme.Size.minimumTarget, minHeight: HubTheme.Size.minimumTarget,
+                                       alignment: .leading)
+                                .padding(.horizontal, HubTheme.Space.cardPadding)
+                                .accessibilityIdentifier("roadmap.assumption.\(assumption.id).edit")
+                        }
+                    }
                 }
+                Button { addingAssumption = true } label: {
+                    Label("Add an assumption", systemImage: "plus")
+                        .font(HubType.sectionAction)
+                        .frame(maxWidth: .infinity, minHeight: HubTheme.Size.minimumTarget, alignment: .leading)
+                        .padding(.horizontal, HubTheme.Space.cardPadding)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("roadmap.assumption.add")
             }
         }
     }
@@ -580,8 +608,10 @@ struct RoadmapEventRow: View {
 /// The done / skipped / planned choice for a tapped item, and the way to its details.
 private struct RoadmapEventActions: ViewModifier {
     @Environment(PlanStore.self) private var store
+    @Environment(CardsStore.self) private var cards
     @Binding var editing: RoadmapEvent?
     @State private var detail: RoadmapEvent?
+    @State private var deleting: RoadmapEvent?
 
     func body(content: Content) -> some View {
         content.sheet(item: $detail) { event in
@@ -597,10 +627,18 @@ private struct RoadmapEventActions: ViewModifier {
                 if event.status != .skipped { Button("Skip") { store.setRoadmapStatus(event.id, .skipped) } }
                 if event.status != .planned { Button("Back to planned") { store.setRoadmapStatus(event.id, .planned) } }
                 Button("Details and edit") { detail = event }
+                Button("Delete", role: .destructive) { deleting = event }
                 Button("Cancel", role: .cancel) {}
             }
         } message: {
             if let event = editing { Text("\(HubFormat.weekdayDate(event.date)) · now \(RoadmapEventRow.statusName(event.status) ?? "planned")") }
+        }
+        .alert(RoadmapDeletion.title, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+               presenting: deleting) { event in
+            Button("Delete", role: .destructive) { store.updateRoadmap { $0.removingEvent(id: event.id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { event in
+            Text(RoadmapDeletion.message(event, plan: store.data, cards: cards.workspace))
         }
     }
 }

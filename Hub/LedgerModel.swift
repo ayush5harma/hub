@@ -42,6 +42,8 @@ final class LedgerModel {
     static let shared = LedgerModel.forThisLaunch()
 
     private(set) var isConnected = false
+    /// The sheet's address while connected, for a profile export. Never the key.
+    var connectedAddress: String? { isConnected ? secrets.address() : nil }
     private(set) var isBusy = false
     /// One line about the last failure; nil after a success.
     private(set) var problem: String?
@@ -242,7 +244,8 @@ final class LedgerModel {
         let shown = {
             var plan = self.store.data
             plan.tasks = self.store.linkedTasks.map(\.task)
-            plan.financeWorkspace?.jobSwitch?.leads = LedgerMerge.apply(answer, to: self.store.jobLeads, state: prepared.state, at: today).leads
+            plan.financeWorkspace?.jobSwitch?.leads = LedgerMerge.apply(answer, to: self.store.jobLeads, state: prepared.state,
+                                                                       at: today, removed: self.store.removedJobLinks).leads
             return plan
         }
         let agenda = prepared.state.agenda {

@@ -44,7 +44,7 @@ struct HubConnectionsView: View {
                 Button("Preview Health reminder changes") {
                     run { preview = try await service.previewHealthReminders(store: store) }
                 }.accessibilityIdentifier("connections.previewReminders")
-                Text("Milestone reminders use dates from this sprint. Missing legacy identifiers are shown as conflicts and skipped. Completed reminders are retained.")
+                Text("Milestone reminders use dates from this sprint. Missing legacy identifiers are shown as conflicts and skipped. Completed reminders are retained; open ones of a removed checkpoint or an earlier start date are listed for removal.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
                 Text("Last applied: \(store.connections.lastReminderSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastReminderSync))")
                     .font(.caption).foregroundStyle(HubTheme.secondaryText)
@@ -63,7 +63,7 @@ struct HubConnectionsView: View {
                 Button("Preview Health calendar changes") {
                     run { preview = try await service.previewHealthCalendar(store: store) }
                 }.accessibilityIdentifier("connections.previewCalendar")
-                Text("Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family, so it is not listed. A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Only Hub’s marked future series can be replaced. Past entries and other calendar events are retained. Checkpoints are planning blocks, not appointments.")
+                Text("Blocks go to your iCloud calendar named Calendar unless you choose another; Hub never writes to Family, so it is not listed. A series you already keep in Calendar with the same title, days and start time is adopted, not copied. Timed blocks repeat through the sprint's last day. Hub replaces only its own future series, and deletes a single block only when it made it and its checkpoint was removed or is recorded on another date; the preview lists each deletion. Past entries and your own events are retained. Checkpoints are planning blocks, not appointments.")
                     .font(.footnote).foregroundStyle(HubTheme.secondaryText)
                 Text("Last applied: \(store.connections.lastCalendarSync.isEmpty ? "Never in this app" : HubFormat.timestamp(store.connections.lastCalendarSync))")
                     .font(.caption).foregroundStyle(HubTheme.secondaryText)
@@ -77,15 +77,18 @@ struct HubConnectionsView: View {
                 Section("\(preview.kind) preview · \(preview.destination)") {
                     Text("\(preview.writableCount) proposed changes · \(preview.rows.count) items reviewed")
                         .font(.headline)
+                        .accessibilityIdentifier("connections.headline")
                     ForEach(preview.rows) { item in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(item.title)
+                                Text(item.title).accessibilityIdentifier("connections.row.title.\(item.id)")
                                 Spacer()
                                 Text(item.action).font(.caption.weight(.semibold))
-                                    .foregroundStyle(item.action == "Conflict" ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .accessibilityIdentifier("connections.row.action.\(item.id)")
                             }
                             Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
+                                .accessibilityIdentifier("connections.row.detail.\(item.id)")
                         }
                     }
                     Text("Apply is in the bar below. A private local backup is saved before records are changed. Read the result below for actual counts and any skipped conflicts.")
@@ -93,8 +96,9 @@ struct HubConnectionsView: View {
                 }
             }
             if busy { Section { ProgressView("Working…") } }
-            if let error { Section("Could not complete") { Text(error).foregroundStyle(HubTheme.cautionText).textSelection(.enabled) } }
-            if let feedback { Section("Result") { Text(feedback).textSelection(.enabled) } }
+            if let error { Section("Could not complete") { Text(error).foregroundStyle(HubTheme.cautionText).textSelection(.enabled)
+                .accessibilityIdentifier("connections.error") } }
+            if let feedback { Section("Result") { Text(feedback).textSelection(.enabled).accessibilityIdentifier("connections.result") } }
             if !store.connections.syncNote.isEmpty { Section("Last saved result") { Text(store.connections.syncNote).font(.footnote) } }
             Section("Home Screen widget") {
                 Text(store.widgetMessage ?? "Latest saved summary shared with the Hub widget.")
@@ -144,7 +148,7 @@ struct HubConnectionsView: View {
                     Button("Add Hub’s blocks") { apply(preview) }
                     Button("Cancel", role: .cancel) {}
                 } message: {
-                    Text("Blocks you already keep in Calendar with the same title, days and time are left as they are; Hub adds only the ones the preview lists. Events you made yourself are not changed.")
+                    Text("Hub adds and deletes only what the preview lists. Blocks you already keep in Calendar with the same title, days and time are left as they are, and events you made yourself are not changed.")
                 }
             }
             .controlSize(.large)

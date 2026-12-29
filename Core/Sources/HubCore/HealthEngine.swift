@@ -95,6 +95,25 @@ public enum HealthEngine {
         try validate(result)
         return result
     }
+    /// Corrects a Day 1 that was typed wrongly: the same cycle with another first day. Ticks, links and
+    /// earlier cycles stay, and day-based dates follow on their own.
+    public static func correctingStart(_ workspace: HealthWorkspace, startDate: String) throws -> HealthWorkspace {
+        guard date(startDate) != nil else { throw HealthValidationError.invalid("Choose a valid start date.") }
+        guard !workspace.startDate.isEmpty else { throw HealthValidationError.invalid("There is no start date to correct yet.") }
+        try validate(workspace)
+        guard startDate != workspace.startDate else { return workspace }
+        var result = workspace
+        // An unnamed cycle is known by its first day, in its reminders' links and its history.
+        let cycle = workspace.cycleID ?? workspace.startDate
+        result.cycleID = cycle
+        result.startDate = startDate
+        for index in result.logs.indices where isCurrentCycle(workspace.logs[index], in: workspace) {
+            result.logs[index].cycleID = cycle
+            result.logs[index].cycleStartDate = startDate
+        }
+        try validate(result)
+        return result
+    }
     public static func validate(_ workspace: HealthWorkspace) throws {
         func require(_ condition: Bool, _ message: String) throws {
             if !condition { throw HealthValidationError.invalid(message) }
@@ -130,5 +149,77 @@ public enum HealthEngine {
         for archive in workspace.archivedCycles {
             try require(!archive.startDate.isEmpty && validDate(archive.startDate) && (1...3660).contains(archive.durationDays), "Archived cycle date or duration is invalid.")
         }
+    }
+}
+
+/// A restart that can still be taken back, held in memory only.
+public struct HealthRestartUndo: Equatable, Sendable {
+    public let before: HealthWorkspace
+    public let after: HealthWorkspace
+    public init(before: HealthWorkspace, after: HealthWorkspace) { self.before = before; self.after = after }
+
+    /// While the cycle the restart started is still the current one. A first start has nothing before it.
+    public func applies(to current: HealthWorkspace) -> Bool {
+        !before.startDate.isEmpty && current.cycleID == after.cycleID && after.cycleID != before.cycleID
+    }
+
+    /// The old cycle again, with its ticks. Blocks, checkpoints and ticks changed since the restart stay.
+    public func undone(_ current: HealthWorkspace) throws -> HealthWorkspace {
+        guard applies(to: current) else { throw HealthValidationError.invalid("The sprint has changed since, so there is nothing to undo.") }
+        var result = current
+        result.startDate = before.startDate
+        result.cycleID = before.cycleID
+        let added = Set(after.archivedCycles.map(\.id)).subtracting(before.archivedCycles.map(\.id))
+        result.archivedCycles.removeAll { added.contains($0.id) }
+        for old in before.logs {
+            guard let index = result.logs.firstIndex(where: { $0.id == old.id }) else { continue }
+            result.logs[index].cycleID = old.cycleID
+            result.logs[index].cycleStartDate = old.cycleStartDate
+        }
+        for old in before.milestones where old.dayOffset != nil && (old.fixedDate?.isEmpty ?? true) {
+            guard let index = result.milestones.firstIndex(where: { $0.id == old.id }) else { continue }
+            if old.completed { result.milestones[index].completed = true }
+            // Applying after the restart can link a new reminder: beside one finished in Apple's app, ticked
+            // here or not, or for a recorded checkpoint that never had one and was unticked by the restart.
+            // Going back to what was linked, for the second also when that was nothing, leaves the new one
+            // to be offered for removal rather than moved and completed (29 Dec 2026). An unticked checkpoint
+            // that had none keeps the new one: Apply would make it anyway.
+            if old.completed || !(old.reminderID ?? "").isEmpty { result.milestones[index].reminderID = old.reminderID }
+            // A calendar block's link has no cycle, so Hub knows its own only by this saved id: a new one
+            // stays linked, to be moved back or removed, and the old one is a past block or the same one.
+            if (result.milestones[index].calendarEventID ?? "").isEmpty { result.milestones[index].calendarEventID = old.calendarEventID }
+        }
+        // The archive dropped above held the only copy of the old ticks, so what was removed since comes back.
+        // Without links: Apply may have deleted its reminder or block, and a kept one is found by its Hub link.
+        for (position, old) in before.milestones.enumerated() where !result.milestones.contains(where: { $0.id == old.id }) {
+            var restored = old
+            restored.reminderID = nil
+            restored.calendarEventID = nil
+            result.milestones.insert(restored, at: min(position, result.milestones.count))
+            result.removedCheckpointIDs?.removeAll { $0 == old.id }
+        }
+        if let cycle = after.cycleID { result.retiredCycleIDs = (result.retiredCycleIDs ?? []) + [cycle] }
+        try HealthEngine.validate(result)
+        return result
+    }
+}
+
+extension HealthWorkspace {
+    /// Checkpoints this plan knows it once had and no longer has.
+    public var droppedCheckpointIDs: Set<String> {
+        Set(removedCheckpointIDs ?? []).union(archivedCycles.flatMap { $0.milestones.map(\.id) }).subtracting(milestones.map(\.id))
+    }
+    /// The names a finished or undone cycle may carry in a reminder's link. Never the current one, so
+    /// a cycle of another device that this plan does not know is not in it either.
+    public var endedCycleKeys: Set<String> {
+        Set(archivedCycles.flatMap { [$0.cycleID, $0.startDate].compactMap { $0 } })
+            .union(retiredCycleIDs ?? []).subtracting([cycleID ?? startDate])
+    }
+}
+
+extension HealthCycleArchive {
+    /// The last day this cycle was planned to reach.
+    public var endDate: String? {
+        HealthEngine.endDate(in: HealthWorkspace(startDate: startDate, durationDays: durationDays))
     }
 }

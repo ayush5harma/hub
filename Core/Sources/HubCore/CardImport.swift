@@ -73,16 +73,23 @@ public enum CardImporter {
     /// only when one of the two kinds is unknown and the periods overlap too: an extraction whose kind
     /// could not be read replaced an annual or monthly statement that merely shared a date with it.
     public static func earlierImport(of ex: StatementExtraction, cardId: String, in statements: [CardStatement]) -> CardStatement? {
-        let derived = statementId(cardId: cardId, extraction: ex)
-        if let same = statements.first(where: { $0.id == derived }) { return same }
-        let period = ex.periodStart.flatMap { start in ex.periodEnd.flatMap { end in start <= end ? start...end : nil } }
+        earlier(id: statementId(cardId: cardId, extraction: ex), cardId: cardId, kind: ex.kind,
+                periodStart: ex.periodStart, periodEnd: ex.periodEnd, statementDate: ex.statementDate,
+                dueDate: ex.dueDate, in: statements)
+    }
+
+    /// `earlierImport` for a statement already read, as a profile folder carries it.
+    static func earlier(id: String, cardId: String, kind: CardStatementKind, periodStart: String?, periodEnd: String?,
+                        statementDate: String?, dueDate: String?, in statements: [CardStatement]) -> CardStatement? {
+        if let same = statements.first(where: { $0.id == id }) { return same }
+        let period = periodStart.flatMap { start in periodEnd.flatMap { end in start <= end ? start...end : nil } }
         let candidates = statements.filter { s in
             guard s.cardId == cardId else { return false }
-            if s.kind == ex.kind { return true }
-            return (s.kind == .unknown || ex.kind == .unknown) && period.flatMap { overlapDays($0, s) } != nil
+            if s.kind == kind { return true }
+            return (s.kind == .unknown || kind == .unknown) && period.flatMap { overlapDays($0, s) } != nil
         }
-        if let date = ex.statementDate, let s = candidates.first(where: { $0.statementDate == date }) { return s }
-        if let due = ex.dueDate, let s = candidates.first(where: { $0.dueDate == due }) { return s }
+        if let date = statementDate, let s = candidates.first(where: { $0.statementDate == date }) { return s }
+        if let due = dueDate, let s = candidates.first(where: { $0.dueDate == due }) { return s }
         guard let period else { return nil }
         return candidates.compactMap { s -> (CardStatement, Int)? in
             guard let overlap = overlapDays(period, s) else { return nil }
@@ -295,13 +302,14 @@ public enum CardImporter {
 
         ws.statements.append(statement)
         ws.transactions += rows
+        ws.forget(superseded.map(\.id))
         return CardImportResult(workspace: ws, statement: statement, added: rows, replacedStatement: replaced,
                                 skippedDuplicates: duplicates, skippedCoveredByMonthly: coveredSkipped,
                                 removedAnnualRows: removedAnnual, supersededManual: superseded,
                                 rowCheck: estimatedRows.map { CardRowCheck(extracted: ex.transactions.count, estimated: $0) })
     }
 
-    private static func isSameCharge(manual m: CardTransaction, statementRow r: CardTransaction) -> Bool {
+    static func isSameCharge(manual m: CardTransaction, statementRow r: CardTransaction) -> Bool {
         guard m.provenance == .manual, m.cardId == r.cardId, m.direction == r.direction,
               m.amountINR.rounded() == r.amountINR.rounded(),
               let a = HealthEngine.date(m.date), let b = HealthEngine.date(r.date),

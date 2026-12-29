@@ -51,6 +51,14 @@ class PlanCheckTests(unittest.TestCase):
                 self.assertIsNone(failed, "the case does not fit the template plan")
                 self.assertRefused(plan, case["path"])
 
+    def test_a_typed_move_in_price_is_set_by_an_update_and_checked(self) -> None:
+        pin = {"op": "test", "path": "/moveIn/items/0/id", "value": "sample-fridge"}
+        plan, failed = plan_schema.apply(self.plan, [pin, {"op": "add", "path": "/moveIn/items/0/priceINR", "value": 29000}])
+        self.assertIsNone(failed)
+        self.assertEqual(self.check(plan).returncode, 0)
+        plan, _ = plan_schema.apply(self.plan, [pin, {"op": "add", "path": "/moveIn/items/0/priceINR", "value": "29,000"}])
+        self.assertRefused(plan, "moveIn.items[0].priceINR")
+
     def test_the_error_says_what_is_allowed_and_quotes_nothing(self) -> None:
         plan, _ = plan_schema.apply(self.plan, [
             {"op": "replace", "path": "/financeWorkspace/roadmap/events/1/direction", "value": "zarquon"}])
@@ -66,6 +74,15 @@ class PlanCheckTests(unittest.TestCase):
         # A version 1 file is filled in as the app reads it.
         self.plan["schemaVersion"] = 1
         self.assertEqual(self.check(self.plan).returncode, 0)
+
+    def test_the_sprint_keys_the_app_writes_are_checked(self) -> None:
+        health = self.plan["healthWorkspace"]
+        health["removedCheckpointIDs"], health["retiredCycleIDs"] = ["example-checkpoint"], ["example-cycle"]
+        self.assertEqual(self.check(self.plan).returncode, 0)
+        for key in ("removedCheckpointIDs", "retiredCycleIDs"):
+            health[key] = "not a list"
+            self.assertRefused(self.plan, f"healthWorkspace.{key}")
+            health[key] = []
 
     def test_covers_is_accepted_and_its_shape_checked(self) -> None:
         event = self.plan["financeWorkspace"]["roadmap"]["events"][1]

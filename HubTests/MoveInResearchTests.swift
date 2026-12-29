@@ -330,6 +330,30 @@ final class MoveInResearchTests: XCTestCase {
         XCTAssertNoThrow(try PlanValidation.validate(store.data))
     }
 
+    /// The owner types an option while the model is still thinking: theirs stays, nothing of the answer
+    /// replaces it, and the item does not wait for ever for a run that will not start.
+    @MainActor func testAnOptionTypedDuringARunLeavesNothingWaiting() async throws {
+        let store = try store()
+        let id = try XCTUnwrap(store.addMoveInItem(name: "Lamp", category: "Lighting", budgetINR: nil, needs: nil))
+        let research = model(hub: nil)
+        research.dependencies.suggester = ScriptedSuggester {
+            store.saveMoveInOption(id, option: MoveInOption(id: "mine", name: "Shop lamp", priceINR: 900), today: Self.today)
+        }
+        research.research(itemID: id, store: store)
+        await research.waitUntilIdle()
+
+        var item = try XCTUnwrap(store.data.moveIn?.item(id))
+        XCTAssertEqual(item.options.map(\.name), ["Shop lamp"])
+        XCTAssertNil(item.research)
+
+        // Asked again (the Retry button), it ends the same way.
+        research.research(itemID: id, store: store)
+        await research.waitUntilIdle()
+        item = try XCTUnwrap(store.data.moveIn?.item(id))
+        XCTAssertNil(item.research)
+        XCTAssertEqual(item.options.map(\.name), ["Shop lamp"])
+    }
+
     @MainActor func testRenamingDuringAnAppleRunNeverKeepsTheOldNamesSuggestions() async throws {
         let store = try store()
         let id = try XCTUnwrap(store.addMoveInItem(name: "Lamp", category: "Lighting", budgetINR: nil, needs: nil))

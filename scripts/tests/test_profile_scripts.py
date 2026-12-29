@@ -108,6 +108,23 @@ class CheckTests(Scratch):
         self.assertEqual(result.returncode, 1)
         self.assertIn("same id", result.stdout)
 
+    def test_an_update_that_names_a_row_by_position_must_pin_it(self) -> None:
+        # Since 3.9 a to-do, payment or question can be deleted in the app, which moves every later row up one.
+        # An update that says "row 0" without checking which row that is would then change a different one.
+        shutil.copytree(TEMPLATE, self.profile)
+        plan = json.loads((self.profile / "plan/PersonalPlan.json").read_text())
+        row = plan["tasks"][0]
+        change = {"op": "replace", "path": "/tasks/0/notes", "value": "Sample note"}
+        self.write("plan/updates/by-position.json", {"id": "by-position", "summary": "s", "ops": [
+            {"op": "test", "path": "/homeStatus/headline", "value": plan["homeStatus"]["headline"]}, change]})
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("/tasks/0", result.stdout)
+        self.assertIn("by position", result.stdout)
+        self.write("plan/updates/by-position.json", {"id": "by-position", "summary": "s", "ops": [
+            {"op": "test", "path": "/tasks/0/id", "value": row["id"]}, change]})
+        self.assertEqual(self.tool("check", str(self.profile)).returncode, 0)
+
     def test_an_update_the_plan_already_holds_is_not_applied_again(self) -> None:
         # A base plan read back from a phone lists the updates it took. A phone skips those ids, so the check
         # must too: applied a second time, an update that adds a to-do would make two with one id.
@@ -141,6 +158,107 @@ class CheckTests(Scratch):
 
 
 @unittest.skipUnless(sys.platform == "darwin", "the release script signs with macOS tools")
+class BuildSettingsTests(Scratch):
+    """A newcomer's build.json: what passes the check must also sign and install."""
+
+    def build(self, **filled) -> subprocess.CompletedProcess:
+        if not self.profile.exists():
+            shutil.copytree(TEMPLATE, self.profile)
+        settings = json.loads((TEMPLATE / "build.json").read_text())
+        settings.update(filled)
+        self.write("build.json", settings)
+        return self.tool("check", str(self.profile))
+
+    def test_a_bundle_id_and_a_team_are_enough_and_the_sample_entitlements_are_pointed_out(self) -> None:
+        result = self.build(bundleId="org.example.hub", team="ZZZZZ99999")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("signing.appEntitlements still holds the example", result.stdout)
+
+    def test_placeholders_are_refused_with_what_to_write(self) -> None:
+        for filled, words in (
+            ({"team": "ZZZZZ99999"}, "write bundleId"),
+            ({"bundleId": "com.example.hub", "team": "ZZZZZ99999"}, "com.yourname.hub"),
+            ({"bundleId": "org.example.hub", "team": "ABCDE12345"}, "your own 10-character"),
+            ({"bundleId": "org.example.hub", "team": "ZZZZZ99999",
+              "widgetBundleId": "org.example.other"}, "org.example.hub.HubWidgets"),
+            ({"signing": {"identity": "Apple Development: Example Person (ABCDE12345)"}}, "signing.identity is the example"),
+        ):
+            with self.subTest(filled):
+                result = self.build(**filled)
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(words, result.stdout)
+
+    def test_signing_with_the_sample_entitlements_is_refused(self) -> None:
+        result = self.build(bundleId="org.example.hub", team="ZZZZZ99999",
+                            signing={"identity": "Example Identity",
+                                     "appEntitlements": "signing/app.entitlements.plist"})
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("signing.appEntitlements still holds the example", result.stdout)
+
+
+class ProfilePartsTests(Scratch):
+    """The parts an export adds: each is checked, and none has to be there."""
+
+    def card(self) -> None:
+        self.write("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p"}]})
+
+    def test_a_cards_file_the_app_would_refuse_does_not_pass(self) -> None:
+        row = {"id": "t", "cardId": "a", "date": "2027-01-01", "amountINR": 1}
+        card = {"id": "a", "productKey": "p"}
+        for profiles, transactions, words in (
+            ([{"id": "a"}], [], "needs a productKey"),
+            ([dict(card, id="no spaces allowed")], [], "its own id"),
+            ([dict(card, statementDay=99)], [], "statementDay must be"),
+            ([dict(card, dueOffsetDays=61)], [], "dueOffsetDays must be"),
+            ([dict(card, last4=1234)], [], "written as text"),
+            ([card], [row, row], "the same id"),
+            ([card], [dict(row, date="nope")], "YYYY-MM-DD"),
+            ([card], [{k: v for k, v in row.items() if k != "amountINR"}], "amountINR"),
+        ):
+            with self.subTest(words):
+                shutil.rmtree(self.profile, True)
+                self.write("cards/CardsPersonal.json", {"profiles": profiles, "transactions": transactions})
+                result = self.tool("check", str(self.profile))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(words, result.stdout)
+
+    def test_settings_photos_and_resume_copies_are_read(self) -> None:
+        self.card()
+        self.write("settings.json", {"name": "Meera", "hiddenAreas": ["health"]})
+        self.write("photos/one.jpg", b"x")
+        self.write("resume/index.json", {"mainID": "a1", "copies": [{"id": "a1", "hasTex": True}]})
+        self.write("resume/versions/a1.tex", "tex")
+        result = self.tool("check", str(self.profile))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        for line in ("settings: yes", "repair photos: 1", "résumé copies: 1"):
+            self.assertIn(line, result.stdout)
+        self.assertNotIn("Meera", result.stdout)
+
+    def test_a_wrong_value_is_refused_without_quoting_it(self) -> None:
+        for path, content, words in (
+            ("settings.json", {"name": 7}, "name must be"),
+            ("settings.json", {"hiddenAreas": ["SECRETWORD"]}, "hiddenAreas must be"),
+            ("photos/one.heic", b"x", "not a .jpg"),
+            ("resume/index.json", {"mainID": "../x", "copies": [{"id": "../x"}]}, "plain ids"),
+            ("resume/index.json", {"mainID": "a", "copies": [{"id": "a", "hasPDF": True}]}, "file is missing"),
+            ("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p"}],
+                                          "statements": [{"id": "s", "cardId": "SECRETWORD"}]}, "does not hold"),
+            ("resume/index.json", {"mainID": "a", "copies": [{"id": "a", "fileName": "../SECRETWORD"}]}, "plain file name"),
+            ("cards/CardsPersonal.json", {"profiles": [{"id": "a", "productKey": "p"}],
+                                          "transactions": [{"id": "t", "cardId": "a", "date": "2027-01-01",
+                                                            "amountINR": 1e30}]}, "too large"),
+            ("cards/CardsPersonal.json", {"profiles": [], "statements": "SECRETWORD"}, "not a cards file"),
+        ):
+            with self.subTest(path=path, words=words):
+                shutil.rmtree(self.profile, True)
+                self.card()
+                self.write(path, content)
+                result = self.tool("check", str(self.profile))
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(words, result.stdout)
+                self.assertNotIn("SECRETWORD", result.stdout)
+
+
 class CloudTests(Scratch):
     """A file iCloud has evicted is reported and passed over; only a real fault fails the check."""
 
@@ -239,7 +357,7 @@ printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CF
         self.build_json()
 
     def build_json(self, **change) -> None:
-        settings = {"bundleId": "org.example.hub", "team": "ABCDE12345", "widget": True,
+        settings = {"bundleId": "org.example.hub", "team": "ZZZZZ99999", "widget": True,
                     "device": {"udid": "UDID-EXAMPLE"},
                     "signing": {"identity": "Example Identity", "appProfile": "signing/app.mobileprovision",
                                 "widgetProfile": "signing/widget.mobileprovision",
@@ -289,7 +407,7 @@ printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CF
     def test_a_team_without_the_widget_key_means_a_widget_to_sign(self) -> None:
         settings = json.loads((self.profile / "build.json").read_text())
         del settings["widget"]
-        settings["team"] = "ABCDE12345"
+        settings["team"] = "ZZZZZ99999"
         self.write("build.json", settings)
         self.assertEqual(self.release().returncode, 0)
         self.assertIn("Widgets.appex", self.calls())

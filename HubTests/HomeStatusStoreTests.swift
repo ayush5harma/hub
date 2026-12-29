@@ -1,4 +1,7 @@
 import Foundation
+import ImageIO
+import PDFKit
+import UIKit
 import XCTest
 import HubCore
 @testable import Hub
@@ -49,6 +52,103 @@ final class HomeStatusStoreTests: XCTestCase {
         let draw = try XCTUnwrap(PlanStore(directory: directory).data.homeStatus?.loan?.draws.first { $0.id == "d1" })
         XCTAssertEqual(draw.status, .planned)
         XCTAssertNil(draw.drawnOn)
+    }
+
+    @MainActor func testDeletesAndTypedOptionsPersist() throws {
+        let directory = try temporaryDirectory()
+        let store = store(in: directory)
+        store.data.tasks = [JourneyTask(id: "t1", stage: .funds, title: "Pay", detail: ""),
+                            JourneyTask(id: "t2", stage: .funds, title: "File", detail: "")]
+        store.data.moveIn = MoveInPlan(month: "2027-01", items: [MoveInItem(id: "lamp", category: "Lamp", title: "Lamp")])
+        try store.applyHomeSetup { try $0.savingConstructionPayment(Self.payment("p1"), today: "2026-11-02") }
+        try store.applyHomeSetup { try $0.removingTask(id: "t1") }
+        try store.applyHomeSetup { try $0.removingPayment(id: "p1", today: "2026-11-02") }
+        try store.applyHomeSetup { try $0.removingQuestion(id: "q1", today: "2026-11-02") }
+        store.saveMoveInOption("lamp", option: MoveInOption(id: "o1", name: "Shop lamp", priceINR: 900), today: "2026-11-02")
+        store.setMoveInPriceAndNote("lamp", priceINR: 850, note: "Paid in cash")
+
+        let restored = PlanStore(directory: directory).data
+        XCTAssertEqual(restored.tasks.map(\.id), ["t2"])
+        XCTAssertFalse(restored.payments.contains { $0.id == "p1" })
+        XCTAssertEqual(restored.homeStatus?.construction?.paymentIDs, [])
+        XCTAssertEqual(restored.homeStatus?.questions, [])
+        XCTAssertEqual(restored.moveIn?.item("lamp")?.options.map(\.name), ["Shop lamp"])
+        XCTAssertEqual(restored.moveIn?.item("lamp")?.priceINR, 850)
+        XCTAssertEqual(restored.moveIn?.item("lamp")?.note, "Paid in cash")
+    }
+
+    /// The payment form edits through this one chain, so a refused amount writes nothing.
+    @MainActor func testARefusedPaymentEditLeavesThePlanAsItWas() throws {
+        let store = store(in: try temporaryDirectory())
+        try store.applyHomeSetup { try $0.savingPayment(Self.payment("p1"), today: "2026-11-02") }
+        for amount in [0, 1e30] {
+            var edited = Self.payment("p1")
+            edited.grossAmount = amount
+            XCTAssertThrowsError(try store.applyHomeSetup {
+                try $0.savingPayment(edited, today: "2026-11-02").countingPayment(id: "p1", againstAgreement: true, today: "2026-11-02")
+            })
+        }
+        XCTAssertEqual(store.data.payments.first { $0.id == "p1" }?.grossAmount, 1_000)
+    }
+
+    @MainActor func testDeletingACheckedToDoSaysItsMutationRowGoes() {
+        XCTAssertTrue(JourneyTaskEditor.deleteMessage(linked: false, mutationRow: true).contains("Ownership, Mutation"))
+        XCTAssertFalse(JourneyTaskEditor.deleteMessage(linked: true, mutationRow: false).contains("Mutation"))
+    }
+
+    private static func payment(_ id: String) -> PaymentMilestone {
+        var payment = PaymentMilestone()
+        payment.id = id
+        payment.grossAmount = 1_000
+        return payment
+    }
+
+    /// A photo is kept as a PDF, so everything that opens an attached PDF opens it.
+    func testAPhotoBecomesAOnePagePDFNoLargerThanTheLimit() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // Wider than the limit, with a see-through corner, as a screenshot or a scan can be.
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 4_000, height: 2_000), format: format).pngData { context in
+            UIColor.darkGray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 2_000, height: 2_000))
+        }
+        let picked = try PickedPDF(file: picture, named: "scan of deed.png")
+        XCTAssertEqual(picked.name, "scan of deed.pdf")
+        let document = try XCTUnwrap(PDFDocument(data: picked.data))
+        XCTAssertEqual(document.pageCount, 1)
+        let page = try XCTUnwrap(document.page(at: 0)).bounds(for: .mediaBox)
+        XCTAssertEqual(page.width, 842, accuracy: 1)
+        XCTAssertEqual(page.height, 421, accuracy: 1)
+        // Packed as JPEG: raw pixels of this size would be several megabytes.
+        XCTAssertLessThan(picked.data.count, 1_000_000)
+        // The see-through half reads as paper, not as black.
+        let drawn = try XCTUnwrap(document.page(at: 0)).thumbnail(of: CGSize(width: 842, height: 421), for: .mediaBox)
+        XCTAssertGreaterThan(try brightness(drawn, x: 0.75, y: 0.5), 0.9)
+        XCTAssertLessThan(try brightness(drawn, x: 0.25, y: 0.5), 0.5)
+
+        XCTAssertEqual(try PickedPDF(photo: picture, named: "").name, "Photo.pdf")
+    }
+
+    func testWhatIsNeitherAPDFNorAPictureIsRefused() {
+        XCTAssertThrowsError(try PickedPDF(file: Data("not a paper".utf8), named: "note.txt")) { error in
+            XCTAssertEqual(error.localizedDescription, "That file is not a PDF or a photo that opens.")
+        }
+        XCTAssertThrowsError(try PickedPDF(photo: Data("not a photo".utf8), named: ""))
+        XCTAssertThrowsError(try PickedPDF(photo: Data(count: PickedPDF.sizeLimit + 1), named: "")) { error in
+            XCTAssertEqual(error.localizedDescription, "That file is over 30 MB. Attach a smaller copy.")
+        }
+    }
+
+    /// The brightness of the pixel at a point given as a share of the picture's size, 0 to 1.
+    private func brightness(_ image: UIImage, x: Double, y: Double) throws -> Double {
+        let source = try XCTUnwrap(image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(source, in: CGRect(x: -Double(source.width) * x, y: -Double(source.height) * (1 - y),
+                                        width: Double(source.width), height: Double(source.height)))
+        return (Double(pixel[0]) + Double(pixel[1]) + Double(pixel[2])) / (3 * 255)
     }
 
     @MainActor func testStageStatusAndQuestionTickPersist() throws {

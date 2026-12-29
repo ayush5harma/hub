@@ -69,6 +69,10 @@ struct HubBackupView: View {
             Section {
                 Button { pick() } label: { Label("Restore from a backup", systemImage: "arrow.down.doc") }
                     .accessibilityIdentifier("backup.restore")
+                NavigationLink { HubProfileExportView() } label: {
+                    Label("Export profile folder", systemImage: "square.and.arrow.up.on.square")
+                }
+                .accessibilityIdentifier("backup.export")
                 NavigationLink { HubProfileImportView() } label: { Label("Import a profile folder", systemImage: "folder") }
                     .accessibilityIdentifier("backup.profile")
                 if let undoable {
@@ -210,6 +214,16 @@ struct HubRestoreSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                // First in the form, so it is on screen in every state. Below the list of what a backup holds
+                // it was off the screen, and a restore that failed looked as if the button did nothing
+                // (seen 29 Dec 2026, rehearsing a move between two builds).
+                if let problem {
+                    Section {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.primary)
+                            .accessibilityIdentifier("restore.problem")
+                    }
+                }
                 if let contents {
                     preview(contents)
                 } else if needsPassword {
@@ -225,13 +239,6 @@ struct HubRestoreSheet: View {
                     }
                 }
                 if working { ProgressView("Checking the file") }
-                if let problem {
-                    Section {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.primary)
-                            .accessibilityIdentifier("restore.problem")
-                    }
-                }
             }
             .navigationTitle("Restore")
             .navigationBarTitleDisplayMode(.inline)

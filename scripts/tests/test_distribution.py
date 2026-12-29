@@ -4,6 +4,7 @@ Run: python3 -m unittest discover -s scripts/tests
 
 build-ipa.sh is given a made-up .app with --app, so nothing is compiled here.
 """
+from __future__ import annotations
 
 import hashlib
 import json

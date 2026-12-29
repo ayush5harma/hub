@@ -159,6 +159,10 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
         where ["json", "txt"].contains(url.pathExtension) && (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
             try? files.removeItem(at: url)
         }
+        // Profile folders written for Files: the same data, unencrypted.
+        for url in contents(temporary) where url.lastPathComponent.hasPrefix(HubProfileExport.workPrefix) {
+            try? files.removeItem(at: url)
+        }
         func written(_ url: URL) -> Date {
             (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
         }
@@ -185,8 +189,9 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
 
     static func makeBackup(password: String?) async throws -> URL {
         PlanStore.shared.saveBeforeBackup()
+        CardsStore.shared.saveBeforeBackup()
         let engine = engine
-        let capture = try engine.capture()
+        let capture = try engine.capture(bundled: BundledDocuments.bundled)
         let now = Date()
         let url = testFile ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("Hub backup \(HealthEngine.dateString(now)).hubbackup")
@@ -222,6 +227,7 @@ private final class HubBackupMemorySecrets: BackupSecrets, @unchecked Sendable {
 
     static func restore(_ contents: BackupContents, accepting: Set<BackupAddressChange.Connection>) throws {
         try engine.restore(contents, accepting: accepting)
+        engine.dropBundledCopies(BundledDocuments.bundled)
         UserDefaults.standard.set(contents.header.createdAt, forKey: BackupInventory.lastBackupKey)
         reloadApp()
     }
