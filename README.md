@@ -33,14 +33,22 @@ Five tabs: **Today**, **Home**, **Finance**, **Health** and **Search**.
 - **Today** shows what is due and what comes next across everything you keep.
 - **Home** follows one house from booking to move-in: its papers, to-dos, loan
   and draws, construction stages and payments, hand-over repairs, move-in
-  shopping and a walkthrough video.
+  shopping and a walkthrough video, and the term cover meant to clear the loan:
+  whether it is assigned to the lender and whether it is large enough.
 - **Finance** holds a dated money plan with a floor your bank balance should
   not cross, a home loan payoff plan, cards and rewards, investments, the tax
   year, money you hold for other people and a job switch.
 - **Health** runs a fixed-length sprint: daily blocks and checkpoints.
   Measurements stay in Apple's Health and Fitness apps. If Hub has made
   reminders or calendar blocks for the sprint and you move its start, it lists
-  what it would change in them and waits for **Apply**.
+  what it would change in them and waits for **Apply**. It also lists your
+  health and accident covers and an advisor call you noted.
+
+For health and term cover you can type in up to four quotes and read them side
+by side: the lowest premium and the largest cover are marked, premium per lakh
+is worked out, and what a quote does not say shows as not known. There is no
+score and no "best". Hub fetches no quote, estimates no premium and handles no
+claim.
 
 You add, change and delete things on the phone: to-dos, money plan lines,
 holdings, job leads, held money, house papers, stages and payments, move-in

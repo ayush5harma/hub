@@ -58,6 +58,13 @@ for a newer version, which is on until you switch it off.
 
 ## On the phone
 
+Insurance (covers, quotes and the advisor call) is kept in your plan on the
+phone and sent to no service: not to a hub, Ask Hub, "Update with AI", the
+shared sheet (its to-do dates and headline figures leave insurance out), the
+widget, Reminders or Calendar. It goes into the backups and profile folders you
+make. A money plan line or to-do you word yourself about insurance travels like
+any other. There is no field for a policy number or a nominee.
+
 The widget, where a build has one, reads a short summary that can include
 amounts, the next money plan item, a card bill's name and date, the next house
 to-do and sprint progress, so it is visible on your Home Screen to whoever can see it. Hub does not read or write Apple Health. It asks
