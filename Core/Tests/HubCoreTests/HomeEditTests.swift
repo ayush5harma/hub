@@ -282,4 +282,34 @@ struct HomeEditTests {
         plan.moveIn?.items[0].priceINR = -1
         #expect(throws: (any Error).self) { try PlanValidation.validate(plan) }
     }
+
+    @Test("a typed price belongs to the choice it was typed for, and goes when the choice changes or is deleted")
+    func typedPriceFollowsItsChoice() throws {
+        let other = MoveInOption(id: "b", name: "Model B", priceINR: 90_000)
+        let both = try list().savingOption(itemID: "sofa", option: other, today: today)
+        let typed = both.choosingOption(itemID: "sofa", optionID: "a")
+            .settingPriceAndNote(itemID: "sofa", priceINR: 28_000, note: nil)
+        #expect(typed.choosingOption(itemID: "sofa", optionID: "a").item("sofa")?.priceINR == 28_000)
+        #expect(typed.choosingOption(itemID: "sofa", optionID: "gone").item("sofa")?.priceINR == 28_000)
+        let changed = typed.choosingOption(itemID: "sofa", optionID: "b")
+        #expect(changed.item("sofa")?.priceINR == nil && changed.totals.chosenINR == 90_000)
+        #expect(typed.choosingOption(itemID: "sofa", optionID: nil).item("sofa")?.priceINR == nil)
+        #expect(typed.removingOption(itemID: "sofa", optionID: "a").item("sofa")?.priceINR == nil)
+        #expect(typed.removingOption(itemID: "sofa", optionID: "b").item("sofa")?.priceINR == 28_000)
+        let research = MoveInResearch(state: .checked, on: today)
+        #expect(typed.settingOptions(itemID: "sofa", options: [other], research: research).item("sofa")?.priceINR == nil)
+        let kept = typed.item("sofa")?.options ?? []
+        #expect(typed.settingOptions(itemID: "sofa", options: kept, research: research).item("sofa")?.priceINR == 28_000)
+    }
+
+    @Test("an edited payment is refused at zero or an absurd amount, the same as a new one", arguments: [0, 1e30])
+    func paymentEditRefusals(amount: Double) throws {
+        let plan = try built().savingConstructionPayment(payment("first"), today: today)
+        #expect(throws: HomeSetupError.badAmount("amount")) {
+            _ = try plan.savingPayment(payment("first", amount), today: today)
+        }
+        #expect(throws: HomeSetupError.badAmount("amount")) {
+            _ = try plan.savingConstructionPayment(payment("first", amount), today: today)
+        }
+    }
 }

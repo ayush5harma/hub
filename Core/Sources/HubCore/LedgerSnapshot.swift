@@ -112,7 +112,12 @@ public enum LedgerSnapshot {
     /// number, a PAN, an email address or a link is masked before it leaves the phone.
     static func clean(_ text: String) -> String {
         var result = text
+        // An office's numbers are also known by their shape, because a title can repeat one after the to-do
+        // that held it was deleted: RCMS case and application numbers, and a survey number after its word.
         for (pattern, mask) in [(#"https?://\S+"#, "[link]"), (#"\S+@\S+\.\S+"#, "[email]"),
+                                (#"(?<![0-9])[0-9]{1,8}/\p{L}[\p{L}\p{M}]{0,5}-[0-9]{1,3}/(?:19|20)[0-9]{2}(?:-[0-9]{2,4})?"#, "[id]"),
+                                (#"\b[0-9]{4,}-[A-Z]{2,6}-[0-9]{4,}\b"#, "[id]"),
+                                (#"(?i)((?:khasra|खसरा|survey (?:number|no\.?))\s*(?:no\.?\s*)?)[0-9]+(?:/[0-9]+)*(?:\s*(?:,|&|and)\s*[0-9]+(?:/[0-9]+)+)*"#, "$1[id]"),
                                 (#"\b[A-Z]{5}[0-9]{4}[A-Z]\b"#, "[id]"), (#"[0-9](?:[ -]?[0-9]){8,}"#, "[number]")] {
             result = result.replacingOccurrences(of: pattern, with: mask, options: .regularExpression)
         }
