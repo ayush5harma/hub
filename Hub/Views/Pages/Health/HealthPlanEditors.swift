@@ -337,7 +337,7 @@ struct HealthCheckpointEditor: View {
                     if error == nil { dismiss() }
                 }
             } message: {
-                Text("A reminder or calendar block already made for it stays until you apply changes under Reminders & calendars.")
+                Text("Reminders & calendars then offers to delete the reminder and upcoming block Hub made for it. One already ticked off, repeating, in another list or calendar, or without Hub's link stays; delete it in Apple's app.")
             }
         }
         .tint(HubTheme.Area.health.tint)

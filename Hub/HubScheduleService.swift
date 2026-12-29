@@ -345,21 +345,18 @@ final class HubScheduleService {
         // In a fixed order, so the check before writing compares the same list.
         let linked = Set(workspace.milestones.compactMap(\.reminderID))
         let kept = Set(operations.compactMap { $0.existing?.calendarItemIdentifier })
-        // An old reminder goes only where its checkpoint has another, gets one now, or is done: a skipped
-        // or conflicting checkpoint may have nothing but the old one.
-        let settled = Set(operations.map(\.milestoneID))
-            .union(rows.filter { $0.action == "Keep completed" }.map(\.id))
-            .union(workspace.milestones.filter(\.completed).map(\.id))
-        let removals = reminders.filter { reminder in
-            guard !reminder.isCompleted && !reminder.hasRecurrenceRules && !kept.contains(reminder.calendarItemIdentifier)
-                    && !linked.contains(reminder.calendarItemIdentifier) && !linked.contains(reminder.calendarItemExternalIdentifier ?? ""),
-                  let left = HealthCalendarPlanner.leftover(reminder.url, in: workspace) else { return false }
-            return left.removed || settled.contains(left.checkpointID)
-        }.sorted { $0.calendarItemIdentifier < $1.calendarItemIdentifier }
-        for reminder in removals {
-            let why = HealthCalendarPlanner.leftover(reminder.url, in: workspace)?.reason ?? ""
-            rows.append(row("remove-\(reminder.calendarItemIdentifier)", reminder.title ?? "Checkpoint", "Remove",
-                            "\(why) The reminder is deleted.", revision: stamp(reminder)))
+        // Which old reminders go, and which are only pointed out, is HealthRecordRules.swift.
+        let settled = HealthCalendarPlanner.settled(writing: operations.map(\.milestoneID),
+                                                    keptCompleted: rows.filter { $0.action == "Keep completed" }.map(\.id), in: workspace)
+        let findings = HealthCalendarPlanner.reminderFindings(reminders.map(record), listID: calendar?.calendarIdentifier ?? "",
+                                                              linked: linked, kept: kept, settled: settled, in: workspace)
+        var removals: [EKReminder] = []
+        for finding in findings {
+            guard let reminder = reminders.first(where: { $0.calendarItemIdentifier == finding.recordID }) else { continue }
+            let removes = finding.action == "Remove"
+            if removes { removals.append(reminder) }
+            rows.append(row("\(removes ? "remove" : "check")-\(finding.recordID)", reminder.title ?? "Checkpoint",
+                            finding.action, finding.detail, revision: stamp(reminder)))
         }
         let preview = HubSchedulePreview(kind: "Reminders", destination: calendar?.title ?? "New Hub Health list", rows: rows, createdAt: Date())
         preparedReminders = ReminderPlan(preview: preview, workspace: workspace, selectedID: store.connections.reminderListID, resolvedID: calendar?.calendarIdentifier, clinicalConfirmed: clinicalItemsConfirmed, operations: operations, removals: removals)
@@ -415,6 +412,27 @@ final class HubScheduleService {
         return message
     }
 
+    private func record(_ reminder: EKReminder) -> HealthCalendarPlanner.Record {
+        let due = reminder.dueDateComponents
+        let day = due.flatMap { parts -> String? in
+            guard let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
+            return String(format: "%04d-%02d-%02d", year, month, day)
+        }
+        return .init(id: reminder.calendarItemIdentifier,
+                     linkIDs: [reminder.calendarItemIdentifier, reminder.calendarItemExternalIdentifier ?? ""],
+                     title: reminder.title ?? "", url: reminder.url, day: day,
+                     listID: reminder.calendar?.calendarIdentifier ?? "", completed: reminder.isCompleted,
+                     repeats: reminder.hasRecurrenceRules)
+    }
+    private func record(_ event: EKEvent) -> HealthCalendarPlanner.Record {
+        .init(id: event.calendarItemIdentifier, linkIDs: [event.eventIdentifier ?? ""], title: event.title ?? "", url: event.url,
+              day: HealthCalendarPlanner.day(of: event.startDate, zone: event.timeZone), start: event.startDate,
+              listID: event.calendar?.calendarIdentifier ?? "", repeats: event.hasRecurrenceRules)
+    }
+    private func span(_ span: HealthCalendarPlanner.RemovalSpan) -> EKSpan {
+        span == .thisOccurrence ? .thisEvent : .futureEvents
+    }
+
     private func futureEvents(in calendar: EKCalendar?, now: Date, through end: Date) -> [EKEvent] {
         guard let calendar else { return [] }
         return events.events(matching: events.predicateForEvents(withStart: now, end: end, calendars: [calendar]))
@@ -436,12 +454,11 @@ final class HubScheduleService {
         let horizon = max(end, HealthEngine.calendar.date(byAdding: .day, value: 366, to: now)!)
         let existing = futureEvents(in: calendar, now: now, through: horizon)
         // Routine decisions are pure (HealthCalendarPlanner); EventKit objects are only mapped in and out.
-        var firstOccurrence: [String: EKEvent] = [:]
+        let firstOccurrence = HealthCalendarPlanner.nextOccurrences(existing, series: \.calendarItemIdentifier, start: \.startDate, now: now)
         // Every event is passed in: Hub's own by their marker, and the owner's repeating series so
         // the planner can adopt one that is already the same block instead of adding a copy.
-        let occurrences = existing.map { event -> HealthCalendarPlanner.Occurrence in
-            if firstOccurrence[event.calendarItemIdentifier] == nil { firstOccurrence[event.calendarItemIdentifier] = event }
-            return HealthCalendarPlanner.Occurrence(seriesID: event.calendarItemIdentifier, marker: event.url?.absoluteString ?? "",
+        let occurrences = existing.map { event in
+            HealthCalendarPlanner.Occurrence(seriesID: event.calendarItemIdentifier, marker: event.url?.absoluteString ?? "",
                                                     notes: event.notes, title: event.title, start: event.startDate,
                                                     weekdays: Self.repeatingWeekdays(event))
         }
@@ -466,30 +483,16 @@ final class HubScheduleService {
                 if let direct = events.event(withIdentifier: id) { return [direct] }
                 return events.calendarItems(withExternalIdentifier: id).compactMap { $0 as? EKEvent }
             } ?? []
-            if linkedItems.count > 1 {
-                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "The stored identifier matches several calendar events.")); continue
-            }
-            // Hub's own block already in the past stays as history, and the new date gets a new one, as a
-            // finished reminder does. Without this a moved sprint left its passed checkpoints in conflict.
-            let passed = linkedItems.first.map { $0.startDate < now && $0.url == url && !$0.hasRecurrenceRules } ?? false
-            let byID = passed ? nil : linkedItems.first
-            // Against the linked block even when it is past: a future one under the same checkpoint that
-            // this plan did not link may be another device's, and must not be taken over.
-            if let saved = linkedItems.first, let markedItem = marked.first, saved.calendarItemIdentifier != markedItem.calendarItemIdentifier {
-                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Saved identifier and Hub marker identify different events. Both were retained.")); continue
-            }
-            if let byID, byID.calendar.calendarIdentifier != calendar.calendarIdentifier {
-                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Linked event belongs to another calendar.")); continue
-            }
-            if marked.count > 1 {
-                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Several owned events match this milestone.")); continue
-            }
-            let match = byID ?? marked.first
-            if let id = milestone.calendarEventID, !id.isEmpty, match == nil, !passed {
-                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Legacy event identifier not found. Skipped to avoid a duplicate.")); continue
-            }
-            if let match, match.startDate < now || (match.url != nil && match.url != url) || match.hasRecurrenceRules {
-                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", "Linked event is past, recurring, or has another owner URL. It was retained.")); continue
+            let decision = HealthCalendarPlanner.blockMatch(savedID: milestone.calendarEventID, linked: linkedItems.map(record),
+                                                            marked: marked.map(record), calendarID: calendar.calendarIdentifier,
+                                                            url: url, now: now)
+            let match: EKEvent?, passed: Bool
+            switch decision {
+            case .conflict(let why):
+                rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", why)); continue
+            case .write(let existing, let keepsPast):
+                match = (linkedItems + marked).first { $0.calendarItemIdentifier == existing }
+                passed = keepsPast
             }
             let detail = HealthCalendarPlanner.milestoneDetail(day: day) + (passed ? " The past block is kept." : "")
             rows.append(row("event-\(milestone.id)", milestone.title, match == nil ? "Create" : "Update", detail, revision: match.map(stamp) ?? ""))
@@ -497,22 +500,16 @@ final class HubScheduleService {
         }
         let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
         var leftovers: [EKEvent] = []
-        for event in existing where !event.hasRecurrenceRules {
-            let id = event.eventIdentifier ?? ""
-            let stranded = HealthCalendarPlanner.stranded(event.url, eventID: id, eventDay: HealthEngine.dateString(event.startDate),
-                                                          today: HealthEngine.dateString(now), in: workspace)
-            // A linked block is never a leftover by its link, only by the date its checkpoint now has.
-            let left = linkedEvents.contains(id) ? nil : HealthCalendarPlanner.leftover(event.url, in: workspace)?.reason
-            if let stranded, stranded.action == "Check" {
-                rows.append(row("event-check-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", stranded.action,
-                                stranded.reason, revision: stamp(event)))
-                continue
-            }
-            guard let why = stranded?.reason ?? left,
-                  !leftovers.contains(where: { $0.calendarItemIdentifier == event.calendarItemIdentifier }) else { continue }
-            leftovers.append(event)
-            rows.append(row("event-remove-\(event.calendarItemIdentifier)", event.title ?? "Checkpoint", "Remove future",
-                            "\(why) The block is deleted.", revision: stamp(event)))
+        let findings = HealthCalendarPlanner.blockFindings(existing.map(record), calendarID: calendar.calendarIdentifier,
+                                                           linked: linkedEvents, now: now, in: workspace)
+        for finding in findings {
+            let id = finding.recordID
+            guard let event = existing.first(where: { $0.calendarItemIdentifier == id }),
+                  !rows.contains(where: { $0.id == "event-remove-\(id)" || $0.id == "event-check-\(id)" }) else { continue }
+            let removes = finding.action == "Remove future"
+            if removes { leftovers.append(event) }
+            rows.append(row("event-\(removes ? "remove" : "check")-\(id)", event.title ?? "Checkpoint", finding.action,
+                            finding.detail, revision: stamp(event)))
         }
         rows.sort { $0.id < $1.id }
         let preview = HubSchedulePreview(kind: "Calendar", destination: calendar.title, rows: rows, createdAt: now)
@@ -551,13 +548,10 @@ final class HubScheduleService {
         var savedMilestones: [(String, EKEvent)] = []
         do {
             let calendar = try destination(.event, resolvedID: plan.resolvedID)
-            for old in plan.removals { try events.remove(old, span: .futureEvents, commit: false) }
+            for old in plan.removals { try events.remove(old, span: span(HealthCalendarPlanner.seriesRemovalSpan), commit: false) }
             let gone = Set(plan.leftovers.compactMap(\.eventIdentifier))
-            for old in plan.leftovers { try events.remove(old, span: .thisEvent, commit: false) }
-            for index in next.milestones.indices where gone.contains(next.milestones[index].calendarEventID ?? "") {
-                // A link to a deleted block would read as a conflict if the checkpoint were unticked later.
-                next.milestones[index].calendarEventID = nil
-            }
+            for old in plan.leftovers { try events.remove(old, span: span(HealthCalendarPlanner.blockRemovalSpan), commit: false) }
+            next = HealthCalendarPlanner.clearingBlockLinks(next, removed: gone)
             for operation in plan.additions {
                 let event = EKEvent(eventStore: events)
                 event.calendar = calendar
@@ -577,7 +571,7 @@ final class HubScheduleService {
             for (milestone, existing, due) in plan.milestones {
                 let event = existing ?? EKEvent(eventStore: events)
                 if existing == nil { event.calendar = calendar }
-                event.title = "Health checkpoint · \(milestone.title)"
+                event.title = HealthCalendarPlanner.checkpointBlockPrefix + milestone.title
                 event.url = marker("milestone", milestone.id)
                 event.notes = "Hub Health planning block. Not a booked appointment.\n" + milestone.detail
                 event.timeZone = HealthEngine.calendar.timeZone

@@ -384,7 +384,7 @@ enum HubGuide {
               opens: .category(.planApps),
               ["Edit sprint, on the Health page, changes the length and adds, edits and removes blocks and checkpoints. A block has a name, time, length, category, days and notes.",
                "In Plan & apps, tap Add a note, or open a note and tap Edit to change or delete it.",
-               "A reminder or calendar block already made for a removed checkpoint stays until you apply changes under Reminders & calendars."]),
+               "For a removed checkpoint, Reminders & calendars offers to delete the reminder and upcoming block Hub made. A ticked off or repeating one, or one without Hub's link, stays."]),
     ]
 
     private static let iphoneApps: [HubGuideTopic] = [
@@ -392,7 +392,7 @@ enum HubGuide {
               keywords: ["calendar", "reminders", "preview", "apply", "alarm", "alert", "linked", "family"], opens: .tool("connections"),
               ["Hub can add Health blocks to your iCloud calendar named Calendar, never to Family, and checkpoints, card due dates and money alerts to Reminders.",
                "It always shows a preview or an Ask Hub card first. Nothing changes in Calendar or Reminders until you tap Apply, and the change runs on this \(HubDevice.name).",
-               "Some to-dos and checkpoints are linked to a reminder or an event. Hub can move only those, and moving a reminder moves its alert too.",
+               "Some to-dos and checkpoints are linked to a reminder or an event. Hub moves those, and moving a reminder moves its alert too. When a sprint changes, Apply can also delete a reminder or block Hub made that no longer belongs; the preview names each one first.",
                "Allow access when iOS asks. Connections, in Settings, is where the Health previews live."]),
         topic("health-fitness", .iphoneApps, "Apple Health and Fitness", symbol: "heart.fill",
               keywords: ["apple health", "fitness", "rings", "workouts", "medicines", "healthkit", "weight", "sleep", "steps", "blood pressure"],

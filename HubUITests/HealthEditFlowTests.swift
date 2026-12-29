@@ -160,7 +160,9 @@ final class HealthEditFlowTests: XCTestCase {
         shot("empty-sprint-start")
         app.navigationBars.buttons["Continue"].tap()
         app.buttons["Save sprint start"].firstMatch.tap()
-        XCTAssertFalse(element("health.restart.date", in: app).waitForExistence(timeout: 3), "a first start has nothing to move")
+        // waitForExistence answers at once while the sheet is still sliding away (failed so at load 100, 29 Dec 2026).
+        XCTAssertTrue(element("health.restart.date", in: app).waitForNonExistence(timeout: 10), "the sheet moves on")
+        XCTAssertFalse(element("health.move.done", in: app).exists, "a first start has nothing to move")
         XCTAssertFalse(app.buttons["health.undoRestart"].exists)
 
         app.openArea("Health")
