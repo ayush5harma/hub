@@ -1,6 +1,7 @@
 # What scripts/export_public.sh publishes: tracked files and folders (a trailing "/"), one per line.
 # A line starting with "!" takes files back out. Anything not listed is left out, and the export prints it.
 .github/
+.claude/skills/
 .gitignore
 AGENTS.md
 CODE_OF_CONDUCT.md
