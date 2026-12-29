@@ -18,12 +18,14 @@ files. Skip to step 3.
 ```sh
 python3 scripts/hub_profile.py init ~/HubProfile     # writes the invented template into an empty folder
 python3 scripts/hub_profile.py check ~/HubProfile    # says what is there and what is wrong with it
+python3 scripts/hub_profile.py leftovers ~/HubProfile  # lists what is still the template's
 ```
 
-Replace the invented content with yours and run `check` again. Every part is optional: delete what you do not
-want. The layout is in the folder's own [README](../template/profile/README.md), the plan's fields in
-[PLAN-FORMAT.md](PLAN-FORMAT.md), and the other files in [PROFILE-FILES.md](PROFILE-FILES.md). The scripts
-need Python 3.9 or newer (the one that comes with Xcode's command line tools will do).
+Replace the invented content with yours and run `check` and `leftovers` again (`check` passes the untouched
+template). Every part is optional: delete what you do not want. The layout is in the folder's own
+[README](../template/profile/README.md), the plan's fields in [PLAN-FORMAT.md](PLAN-FORMAT.md), and the other
+files in [PROFILE-FILES.md](PROFILE-FILES.md). The scripts need Python 3.9 or newer (the one that comes with
+Xcode's command line tools will do).
 
 ## 2. Put the folder on the phone
 

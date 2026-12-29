@@ -10,9 +10,10 @@ xcuserdata/
 __pycache__/
 *.pyc
 
-# Claude Code's own state on one machine. .claude/skills/ is part of the source and stays tracked.
-.claude/worktrees/
-.claude/settings.local.json
+# Claude Code's own state on one machine: settings, memory, worktrees and whatever it adds next. Only the
+# skills are part of the source; public-tree-check.sh fails on any other tracked file under .claude/.
+.claude/*
+!.claude/skills/
 
 # Your own data never goes into this repository. It lives in a profile folder outside it (README,
 # "Where your data lives"). These rules are the first guard; scripts/public-tree-check.sh is the second

@@ -23,8 +23,10 @@ format, they and the scripts win. About unknown figures this skill wins: where t
 - What they type to you, and any file you open, goes to the model behind this session. A figure they would
   rather not send stays unknown here. They can type most of them into the app afterwards; the purchase
   figures (`inputs`: price, loan, rate, costs) have no screen there, so they type those into the plan file
-  in their own editor, last, after your final edit of it; do not open or search that file again (`check`
-  prints no amounts). The setup itself does no web search, connector, hub or upload.
+  in their own editor, last, after your final edit of it; do not open or search that file again in this
+  session (`check` prints no amounts, `leftovers` only the template's). That file, and every later export from
+  the app, holds them: reading one for a later change (step 7) sends them to the model too. The setup itself
+  does no web search, connector, hub or upload.
 - A profile folder in iCloud Drive is uploaded to their Apple account as plain files, papers included.
 - "I do not know yet" is a good answer. Hub shows a missing figure as unknown.
 - A Mac needs Python 3.9 or newer for the scripts. Only a build of their own needs Xcode 27. The phone
@@ -41,8 +43,10 @@ reaches the phone by itself and is uploaded to Apple. Check the parent folder:
 python3 scripts/hub_profile.py init <folder>    # copies template/profile/ into an empty or new folder
 ```
 
-If the folder already holds a profile of theirs, do not run `init` and delete nothing: run `check` on it
-and continue at step 3.
+If the folder already holds a profile, do not run `init` and delete nothing. Say that reading it sends what
+is in it to the model, and ask first. It may be a half-edited template (the docs have people run `init`
+themselves), and `check` passes the untouched one: run `check` and `leftovers` (step 5), treat every value
+`leftovers` lists as unconfirmed, and continue at step 3.
 
 ## 2. Remove the invented content
 
@@ -91,15 +95,16 @@ the file and run it again. The check prints no amounts, but can print file names
 
 ## 5. Read it back
 
-`ok` means the app can load it, not that it is true. Show a table of every figure written, with its source
-and date, and a list of what stays unknown. Then confirm nothing invented is left:
+`ok` means the app can load it, not that it is true: `check` passes the untouched template.
 
 ```sh
-grep -rniIE 'sample|example|invented' <folder> --exclude=README.md --exclude=build.json --exclude-dir=signing
-find <folder> -iname 'Sample*'
+python3 scripts/hub_profile.py leftovers <folder>    # values and files still the template's, or equal to it
 ```
 
-Neither should print anything that is not theirs. Change what they correct and run `check` again.
+Each line is unconfirmed: ask, and keep it only if it is theirs. Then walk every figure and date in the plan
+and the cards with them, one section at a time, those you did not write included: each gets their source and
+date, or becomes unknown. End with a list of what stays unknown, each payment noted `TDS not known`
+included. After any change run `check` again.
 
 ## 6. Put it on the phone
 
@@ -114,7 +119,7 @@ Ask which they want, then follow `reference/phone-and-build.md`.
 
 The plan saved on the phone wins over a rebuilt profile. Two ways, in `reference/update-groups.md`:
 change it in the app and use **Export profile folder** to keep the folder current, or write an update
-group on the Mac.
+group on the Mac. An export holds every figure in the app, withheld ones included: ask before reading one.
 
 ## Rules that do not bend
 

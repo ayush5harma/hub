@@ -67,8 +67,10 @@ Replace the template's plan with this, which is what Hub's **Start fresh** saves
 - A row that requires a number they do not have is left out, not given 0: a holding's value, a tax lot's
   exit load and securities transaction tax, the tax rate on held money, a payslip or salary figure.
 - `inputs.registeredAgreement` is `false` unless they say an agreement is registered.
-- A `payments` row must hold `tdsWithheld`: write 0 when they did not say. The app shows no tax withheld for
-  0, so do not say "none was deducted".
+- A `payments` row must hold `tdsWithheld`, and the format has no unknown for it. When they did not say,
+  write 0, put `TDS not known` in that row's `note`, and tell them that the app still draws it as no tax
+  withheld, with the whole amount as net to the seller. List it with the unknowns at the end. Never say none
+  was deducted.
 
 Put the source and date of each purchase figure in `inputs.inputNotes` (the app shows it under "Notes on the
 figures"). Rows elsewhere have their own `source`, `asOf` or `status`. `status` is how sure a figure is:

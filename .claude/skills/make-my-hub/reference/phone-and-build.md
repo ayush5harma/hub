@@ -21,6 +21,10 @@ What an import brings: the plan (it replaces the one on the phone; a copy is kep
 updated from what the file states), documents, videos, pictures and repair photos, the résumé, the name and
 hidden areas. Hub and sheet addresses only fill in the connection screens.
 
+A paper, video, picture or repair photo with the same file name as one on the phone is written over it; **What
+changes** says how many, so have them read it. The résumé is not replaced on a phone that keeps saved résumé
+copies (a build of their own has one from its first launch): only `facts.json` and `name.txt` are updated.
+
 What it does not bring: tokens, passwords and keys, other app settings, Reminders and calendar events. It
 does not apply the files in `plan/updates/`; each is applied with **Apply a plan update**. It never reads
 `build.json`, `signing/` or `public-tree.json`.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The make-my-hub skill quotes scripts, flags, files, plan fields and screen labels. Run:
+"""The make-my-hub skill quotes scripts, flags, files, keys, headings and screen labels. Run:
 python3 -m unittest discover -s scripts/tests
 
 A skill is read by an agent that acts on it, so a name that stopped existing is not a typo: it is a command
@@ -8,7 +8,6 @@ skill's files bold is kept for labels the app draws, so that it can be checked.
 """
 from __future__ import annotations
 
-import importlib.util
 import json
 import re
 import shutil
@@ -24,6 +23,8 @@ TEMPLATE = ROOT / "template/profile"
 DOCUMENTS = [SKILL / "SKILL.md", *sorted((SKILL / "reference").glob("*.md"))]
 
 sys.path.insert(0, str(ROOT / "scripts"))
+import hub_identity  # noqa: E402
+import hub_profile  # noqa: E402
 import plan_schema  # noqa: E402
 
 FENCE = re.compile(r"^```(\w*)\n(.*?)^```", re.M | re.S)
@@ -33,6 +34,59 @@ FILE = re.compile(r"\.(json|md|py|sh|tex|pdf|plist|txt|jpg|swift|xcodeproj)$")
 COMMAND = ("python3 ", "scripts/", "bash ", "git ", "grep ", "find ", "open ", "swift ", "xcrun ", "rm ", "cp ")
 # Written by a script or by the app, so absent from a clone.
 MADE_LATER = {"Hub-local.xcodeproj"}
+PROFILE_FOLDERS = ("plan", "cards", "documents", "media", "photos", "resume", "hub", "signing")
+# Words the skill writes in backticks that are no key of the plan and none of build.json's: why each may stand.
+OTHER_WORDS = {
+    "init": "a subcommand of hub_profile.py",
+    "check": "a subcommand of hub_profile.py",
+    "leftovers": "a subcommand of hub_profile.py",
+    "cp": "the shell command",
+    "ok": "the last line check prints",
+    "false": "a JSON value",
+}
+# Keys of the profile's other files, which no table in scripts/ holds; each must be in the two guides.
+FILE_KEYS = {
+    "hiddenAreas": "settings.json",
+    "updated": "profile.json",
+    "productKey": "cards/CardsPersonal.json",
+    "address": "hub/connection.json",
+    "sheetAddress": "hub/connection.json",
+}
+IDENTITY_PARTS = {"signing": ("identity", *hub_profile.SIGNING_FILES), "device": ("name", "udid")}
+# A heading the skill sends the reader to, and the document that has it.
+HEADINGS = (
+    ("README.md", "Install"),
+    ("README.md", "Updates"),
+    ("template/profile/README.md", "Signing, for `release_personal.sh`"),
+    ("docs/YOUR-OWN-HUB.md", "Moving from a build of your own to the public app"),
+    ("docs/YOUR-OWN-HUB.md", "Move to a new phone"),
+)
+# Every label in the order each file walks through them, with the source of the screen it is on. A label that
+# exists somewhere in the app is not enough: the person looks for it where the skill says.
+WELCOME, IMPORT = "Hub/Views/HubWelcomeView.swift", "Hub/Views/HubProfileImportView.swift"
+SETTINGS, BACKUP = "Hub/Views/Navigation/HubSettingsView.swift", "Hub/Views/BackupView.swift"
+EXPORT, EVIDENCE = "Hub/Views/HubProfileExportView.swift", "Hub/Views/EvidenceView.swift"
+LABELS = {
+    "SKILL.md": [
+        ("Settings", SETTINGS), ("Restore a backup or a profile", WELCOME), ("Import a profile", WELCOME),
+        ("Choose folder", IMPORT), ("Export profile folder", EXPORT), ("Areas", SETTINGS), ("Settings", SETTINGS),
+        ("Your name", SETTINGS), ("Settings", SETTINGS),
+    ],
+    "phone-and-build.md": [
+        ("Restore a backup or a profile", WELCOME), ("Import a profile", WELCOME), ("Choose folder", IMPORT),
+        ("Today", "Hub/Views/Navigation/HubTodayView.swift"), ("Backup & restore", SETTINGS),
+        ("Import a profile folder", BACKUP), ("Choose folder", IMPORT), ("In this folder", IMPORT),
+        ("What changes", IMPORT), ("Stays as it is", IMPORT), ("Not imported", IMPORT), ("Import", IMPORT),
+        ("Continue", IMPORT), ("What changes", IMPORT), ("Apply a plan update", IMPORT),
+        ("Start with my plan", WELCOME),
+    ],
+    "plan-walkthrough.md": [("Start fresh", WELCOME), ("Prepare meeting report", EVIDENCE), ("Evidence", EVIDENCE)],
+    "update-groups.md": [
+        ("Backup & restore", SETTINGS), ("Export profile folder", BACKUP), ("Export profile folder", EXPORT),
+        ("Backup & restore", SETTINGS), ("Import a profile folder", BACKUP), ("Apply a plan update", IMPORT),
+        ("Apply this update", IMPORT),
+    ],
+}
 
 
 def commands(text: str) -> list[str]:
@@ -54,6 +108,10 @@ def quoted(text: str) -> list[str]:
     return spans + [w for c in commands(text) for w in words(c)]
 
 
+def guides() -> str:
+    return (TEMPLATE / "README.md").read_text() + (ROOT / "docs/PROFILE-FILES.md").read_text()
+
+
 class SkillTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -70,7 +128,7 @@ class SkillTests(unittest.TestCase):
             self.assertIn(f"reference/{reference.name}", text, "a reference file nothing points to")
 
     def test_every_file_it_names_exists(self) -> None:
-        readmes = (TEMPLATE / "README.md").read_text() + (ROOT / "docs/PROFILE-FILES.md").read_text()
+        readmes = guides()
         template_names = {p.name for p in TEMPLATE.rglob("*")}
         for path, text in self.texts.items():
             prose = URL.sub("", text)
@@ -81,9 +139,9 @@ class SkillTests(unittest.TestCase):
                 item = item.strip("'\"")
                 if item.startswith("--") or not FILE.search(item) or any(c in item for c in "<>*") or item in MADE_LATER:
                     continue
-                known = (any((base / item).exists() for base in (ROOT, SKILL, TEMPLATE))
-                         or item.split("/")[-1] in template_names or item in readmes
-                         or item.split("/")[-1] in readmes)
+                # A path is taken whole: plan/connection.json is not excused by there being a connection.json.
+                known = (any((base / item).exists() for base in (ROOT, SKILL, TEMPLATE)) or item in readmes
+                         or ("/" not in item and (item in template_names or item in readmes)))
                 self.assertTrue(known, f"{path.name}: {item} is no file of the tree or of a profile")
 
     def test_every_script_flag_and_subcommand_exists(self) -> None:
@@ -103,34 +161,71 @@ class SkillTests(unittest.TestCase):
                         self.assertRegex(sources[name], re.escape(flag) + r"(?![\w-])",
                                          f"{path.name}: {name} has no {flag}")
                     if name == "hub_profile.py" and rest:
-                        self.assertIn(rest[0], ("init", "check"), f"{path.name}: {command}")
+                        self.assertIn(f"hub_profile.py {rest[0]} ", sources[name], f"{path.name}: {command}")
             for span in SPAN.findall(FENCE.sub("", text)):
                 if span.startswith("--"):
                     self.assertTrue(any(span.split()[0] in s for s in sources.values()), f"{path.name}: {span}")
         self.assertLessEqual({"hub_profile.py", "generate_project.py", "release_personal.sh",
                               "public-tree-check.sh"}, seen)
 
-    def test_every_bold_word_is_a_label_the_app_draws(self) -> None:
-        swift = "".join(p.read_text(encoding="utf-8") for folder in ("Hub", "Shared", "Core/Sources")
-                        for p in (ROOT / folder).rglob("*.swift"))
+    def test_every_label_is_on_the_screen_it_is_named_on(self) -> None:
         for path, text in self.texts.items():
-            for label in re.findall(r"\*\*(.+?)\*\*", FENCE.sub("", text), re.S):
-                label = " ".join(label.split())
-                self.assertIn(f'"{label}"', swift, f"{path.name}: no screen says {label!r}")
+            labels = [" ".join(found.split()) for found in re.findall(r"\*\*(.+?)\*\*", FENCE.sub("", text), re.S)]
+            expected = LABELS[path.name]
+            self.assertEqual(labels, [label for label, _ in expected],
+                             f"{path.name}: its labels changed; say in LABELS which screen draws each")
+            for label, screen in expected:
+                self.assertIn(f'"{label}"', (ROOT / screen).read_text(encoding="utf-8"), f"{screen}: {label}")
 
-    def test_every_plan_field_is_in_the_format(self) -> None:
+    def test_every_heading_it_sends_the_reader_to_exists(self) -> None:
+        said = " ".join(" ".join(self.texts.values()).split())
+        for document, heading in HEADINGS:
+            self.assertIn(f'"{heading}"', said, "a heading in the table that the skill no longer names")
+            text = (ROOT / document).read_text(encoding="utf-8")
+            self.assertRegex(text, rf"(?m)^#+ (\d+\. )?{re.escape(heading)}$", f"{document} has no {heading!r}")
+
+    def test_every_key_it_names_exists(self) -> None:
+        plan = {f.name for kind in plan_schema.TYPES for f in plan_schema.fields(kind)}
         roots = {f.name for f in plan_schema.fields("PlanData")}
+        known = (plan | set(hub_identity.FIELDS) | set(hub_profile.AREAS) | set(hub_profile.OPERATIONS)
+                 | set(OTHER_WORDS) | set(FILE_KEYS))
+        for key, file in FILE_KEYS.items():
+            self.assertRegex(guides(), rf"\b{key}\b", f"{file}: neither guide names {key}")
         checked = 0
         for path, text in self.texts.items():
             for span in SPAN.findall(FENCE.sub("", text)):
-                parts = span.replace("[]", "").split(".")
-                if len(parts) < 2 or parts[0] not in roots or not all(re.fullmatch(r"\w+", p) for p in parts):
+                written = re.fullmatch(r'"(\w+)": .+', span)
+                word = written.group(1) if written else span.replace("[]", "")
+                if re.fullmatch(r"[A-Z][a-z]+(?:[A-Z][a-z]+)+", word):
+                    self.assertIn(word, plan_schema.TYPES, f"{path.name}: {span}")
+                elif re.fullmatch(r"[a-z]\w*", word):
+                    self.assertIn(word, known, f"{path.name}: {span}")
+                elif re.fullmatch(r"[A-Za-z]\w*(\.\w+)+", word) and not FILE.search(word):
+                    root, *rest = word.split(".")
+                    if root in IDENTITY_PARTS:
+                        self.assertIn(".".join(rest), IDENTITY_PARTS[root], f"{path.name}: {span}")
+                    else:
+                        self.assertIn(root, roots, f"{path.name}: {span}")
+                        kind = "PlanData"
+                        for part in (root, *rest):
+                            found = {f.name: f for f in plan_schema.fields(kind)} if kind else {}
+                            self.assertIn(part, found, f"{path.name}: {span}")
+                            kind = found[part].of if found[part].of in plan_schema.TYPES else ""
+                else:
                     continue
-                kind = "PlanData"
-                for part in parts:
-                    found = {f.name: f for f in plan_schema.fields(kind)} if kind else {}
-                    self.assertIn(part, found, f"{path.name}: {span}")
-                    kind = found[part].of if found[part].of in plan_schema.TYPES else ""
+                checked += 1
+        self.assertGreater(checked, 80)
+
+    def test_every_profile_path_it_names_exists(self) -> None:
+        readmes = guides()
+        checked = 0
+        for path, text in self.texts.items():
+            for item in quoted(URL.sub("", text)):
+                item = item.strip("'\"").removeprefix("<folder>/")
+                if item.split("/")[0] not in PROFILE_FOLDERS or "/" not in item or any(c in item for c in "<>*"):
+                    continue
+                self.assertTrue((TEMPLATE / item).exists() or item in readmes,
+                                f"{path.name}: {item} is no path of a profile")
                 checked += 1
         self.assertGreater(checked, 20)
 
@@ -142,11 +237,8 @@ class SkillTests(unittest.TestCase):
                 self.assertIn(f"`{name}`", text, "init writes it, and the skill says nothing about it")
 
     def test_areas_are_the_apps(self) -> None:
-        spec = importlib.util.spec_from_file_location("hub_profile", ROOT / "scripts/hub_profile.py")
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
         line = re.search(r"^Areas: (.*?)\. At\s", self.texts[SKILL / "reference/plan-walkthrough.md"], re.M | re.S)
-        self.assertEqual(tuple(SPAN.findall(line.group(1))), tool.AREAS)
+        self.assertEqual(tuple(SPAN.findall(line.group(1))), hub_profile.AREAS)
 
 
 class SkillExampleTests(unittest.TestCase):
@@ -186,7 +278,8 @@ class IgnoreRuleTests(unittest.TestCase):
     def test_the_skill_is_source_and_local_state_is_not(self) -> None:
         for path in DOCUMENTS:
             self.assertFalse(self.ignored(path.relative_to(ROOT).as_posix()), path.name)
-        for path in (".claude/worktrees/x/file", ".claude/settings.local.json"):
+        for path in (".claude/worktrees/x/file", ".claude/settings.local.json", ".claude/settings.json",
+                     ".claude/memory/note.md"):
             self.assertTrue(self.ignored(path), path)
 
 

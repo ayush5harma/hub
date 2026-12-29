@@ -24,6 +24,8 @@
 #                resume.tex
 #   PRIVATE      anything under PersonalDocuments/, PersonalResume/ or Private/, or Xcode's xcuserdata/
 #   BACKUP       *.hubbackup
+#   AGENT        anything under a .claude/ folder but the repository's own .claude/skills/: an agent's
+#                settings, memory and worktrees are one person's (29 Dec 2026)
 #   VIDEO        a video that is not the fictional demo clip
 #   PROVISION    a provisioning profile
 #   KEY          .p12, .pfx, .p8, .pem, .key, .cer, or the text of a private key
@@ -305,6 +307,8 @@ def structural(path, content):
     parts = low.split("/")
     base, extension = parts[-1], os.path.splitext(parts[-1])[1]
     template = parts[0] == "template"
+    if ".claude" in parts and not (parts[:2] == [".claude", "skills"] and len(parts) > 2):
+        kinds.append("AGENT")
     if extension == ".pdf" or content.startswith(b"%PDF-"):
         if not any(rule.match(path) and len(content) <= cap for rule, cap in FICTIONAL_PDFS):
             kinds.append("PDF")

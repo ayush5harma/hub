@@ -3,6 +3,7 @@
 
   python3 scripts/hub_profile.py init <dir>    write the template (invented content) into an empty folder
   python3 scripts/hub_profile.py check <dir>   say what is there and what is wrong with it
+  python3 scripts/hub_profile.py leftovers <dir>   list what is still the template's invented content
 
 The folder is described in its own README (template/profile/README.md). `check` prints file names and counts,
 and where a value is at fault it can name an identifier from build.json or a document from the plan; it never
@@ -10,6 +11,11 @@ prints an amount. Read its output before pasting it into a bug report. The names
 app's (Core/Sources/HubCore/ProfileFolder.swift). The plan is checked field by field against the rules the app
 applies when it loads one (scripts/plan_schema.py; docs/PLAN-FORMAT.md says what each field takes), and
 build.json against the generator's (scripts/hub_identity.py).
+
+`check` passes the untouched template, so it cannot tell a half-edited folder from a finished one.
+`leftovers` can: it prints each value of the plan, cards and settings files that is still the template's, and
+each file that is still a template file. What it prints is equal to something in the template, so a figure of
+yours that happens to match is listed too: confirm each line. It exits 0 whatever it finds.
 
 A file iCloud has evicted is reported as not checked and does not fail the check; only a real fault does.
 """
@@ -22,6 +28,7 @@ import re
 import shutil
 import sys
 import unicodedata
+from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -613,12 +620,82 @@ def init(root: Path) -> int:
     return 0
 
 
+# Equal to the template's and no invention of it: what Hub's own Start fresh and starting settings hold, and
+# the markers of the format.
+APP_STARTS = {("mapURL", "https://maps.apple.com/"), ("durationDays", 100), ("incrementAllocationPercent", 100)}
+FORMAT_KEYS = ("schemaVersion", "format", "version")
+# The folder's guide, the build identity (empty in the template) and the entitlements a build starts from.
+KEPT_AS_WRITTEN = re.compile(r"README\.md|build\.json|signing/.*|(.*/)?\.DS_Store")
+
+
+def values(node: object, pointer: str = "", key: str = "") -> Iterator[tuple[str, str, object]]:
+    """Every figure and word of a JSON document as (pointer, key, value). Zero, "" and true or false say
+    nothing about anybody. A list of numbers is one value, or two shared weekdays would each be listed."""
+    if isinstance(node, dict):
+        for name, child in node.items():
+            if not name.startswith("_"):
+                yield from values(child, f"{pointer}/{name}", name)
+    elif isinstance(node, list):
+        if node and all(type(item) in (int, float) for item in node):
+            yield pointer, key, tuple(node)
+        else:
+            for index, child in enumerate(node):
+                yield from values(child, f"{pointer}/{index}", key)
+    elif type(node) in (int, float, str) and node not in (0, ""):
+        yield pointer, key, node
+
+
+def leftovers(root: Path) -> int:
+    if not root.is_dir():
+        print("error: that is not a folder")
+        return 1
+    # The words a choice field takes are the app's, not the template's: "Reported", "salary".
+    chosen = {(field.name, word) for kind in plan_schema.TYPES for field in plan_schema.fields(kind)
+              for word in (*field.words, *field.also)}
+    originals: dict[str, bytes] = {}
+    for file in sorted(TEMPLATE.rglob("*")):
+        name = file.relative_to(TEMPLATE).as_posix()
+        if file.is_file() and not KEPT_AS_WRITTEN.fullmatch(name):
+            originals[name] = file.read_bytes()
+    sizes = {len(data) for data in originals.values()}
+    found: list[str] = []
+    for directory, folders, files in os.walk(root):
+        folders.sort()
+        for file in sorted(Path(directory) / name for name in files):
+            path = file.relative_to(root).as_posix()
+            if KEPT_AS_WRITTEN.fullmatch(path):
+                continue
+            try:
+                # A video is not read to find that it is no file of the template.
+                if path not in originals and file.stat().st_size not in sizes:
+                    continue
+                data = file.read_bytes()
+            except OSError:
+                found.append(f"{path}: could not be read, so not compared")
+                continue
+            copy = next((name for name, original in originals.items() if original == data), None)
+            if copy:
+                found.append(f"{path}: still the template's file {copy}")
+            elif path in originals and path.endswith(".json"):
+                try:
+                    mine, theirs = json.loads(data), json.loads(originals[path])
+                    examples = {(key, value) for _, key, value in values(theirs)}
+                    found += [f"{path} {pointer}: {json.dumps(value)}" for pointer, key, value in values(mine)
+                              if (key, value) in examples and key not in FORMAT_KEYS
+                              and (key, value) not in chosen | APP_STARTS]
+                except (ValueError, RecursionError):
+                    found.append(f"{path}: not JSON, so not compared")
+    print("\n".join(found + [f"{len(found)} to confirm: each is the template's example or equal to it"
+                             if found else "nothing is still the template's"]))
+    return 0
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[0] not in ("init", "check"):
+    commands = {"init": init, "check": check, "leftovers": leftovers}
+    if len(argv) != 2 or argv[0] not in commands:
         print(__doc__, file=sys.stderr)
         return 2
-    root = Path(argv[1]).expanduser().absolute()
-    return init(root) if argv[0] == "init" else check(root)
+    return commands[argv[0]](Path(argv[1]).expanduser().absolute())
 
 
 if __name__ == "__main__":
