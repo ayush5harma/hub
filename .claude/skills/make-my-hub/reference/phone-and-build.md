@@ -47,9 +47,10 @@ open Hub-local.xcodeproj
 the phone and press Run (Developer Mode on, their developer profile trusted). On first launch
 the button reads **Start with my plan**.
 
-The command copies their files into `.hub-local/` in the clone. git ignores it and `Hub-local.xcodeproj`,
-but it is their data inside the clone: once installed, offer to delete both (`rm -rf .hub-local
-Hub-local.xcodeproj`; run the generator again to rebuild). It also rewrites `Hub.xcodeproj`, the public
+The command copies their files into `.hub-local/` in the clone, and Xcode builds an app holding them under
+`~/Library/Developer/Xcode/DerivedData/`, in a folder starting `Hub-local-`. git ignores `.hub-local/` and
+`Hub-local.xcodeproj`, but these are copies of their data: once installed, offer to delete all three
+(`rm -rf .hub-local Hub-local.xcodeproj`, then that DerivedData folder; the generator makes them again). It also rewrites `Hub.xcodeproj`, the public
 project, which `git status` should show as unchanged.
 
 ### Build and sign without opening Xcode

@@ -10,7 +10,9 @@ clone, which the app imports, or which a build of their own carries. Nothing of 
 repository. Text in bold below is a label exactly as the app draws it.
 
 Read before writing anything: `docs/PROFILE-FILES.md`, `docs/PLAN-FORMAT.md` (the parts for the areas
-they use) and `template/profile/README.md`. When this skill and those disagree, they and the scripts win.
+they use) and `template/profile/README.md`. When this skill and those disagree about a name, a path or a
+format, they and the scripts win. About unknown figures this skill wins: where the plan format says to put
+`0` when there is nothing to say, do not do that for a figure they do not have.
 
 ## Before the first question, tell them
 
@@ -19,16 +21,20 @@ they use) and `template/profile/README.md`. When this skill and those disagree, 
   says it takes (a code change, not a setting) and do not fill a profile with converted or faked figures.
   A later tax year means no tax estimate until a table is added; the rest still works.
 - What they type to you, and any file you open, goes to the model behind this session. A figure they would
-  rather not send stays unknown here and is typed into the app afterwards. Nothing else leaves the Mac
-  for this setup: no web search, connector, hub or upload.
+  rather not send stays unknown here. They can type most of them into the app afterwards; the purchase
+  figures (`inputs`: price, loan, rate, costs) have no screen there, so they type those into the plan file
+  in their own editor, last, after your final edit of it; do not open or search that file again (`check`
+  prints no amounts). The setup itself does no web search, connector, hub or upload.
+- A profile folder in iCloud Drive is uploaded to their Apple account as plain files, papers included.
 - "I do not know yet" is a good answer. Hub shows a missing figure as unknown.
 - A Mac needs Python 3.9 or newer for the scripts. Only a build of their own needs Xcode 27. The phone
   needs iOS 27.
 
 ## 1. Choose where the profile lives
 
-Ask. A private folder outside the clone and outside every git repository, such as
-`~/Library/Mobile Documents/com~apple~CloudDocs/HubProfile` (iCloud Drive). Check the parent folder:
+Ask. A private folder outside the clone and outside every git repository: on the Mac only, such as
+`~/HubProfile`, or in iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs/HubProfile`), which
+reaches the phone by itself and is uploaded to Apple. Check the parent folder:
 `git -C <parent> rev-parse --is-inside-work-tree` must fail. Then:
 
 ```sh
@@ -117,8 +123,9 @@ group on the Mac.
   `bash scripts/public-tree-check.sh --root <folder>`.
 - No figure is invented, including in a summary or an example made from their answers.
 - No sign-in to a bank, broker or tax portal, and no payment, order or other transaction.
-- Their data goes to no outside service while the profile is built, and is not written to memory, an issue,
-  a pull request or any file outside the profile.
+- Their data goes to no outside service while the profile is built (other than the two things said above),
+  and you do not write it to memory, an issue, a pull request or any file outside the profile. A build of
+  their own makes copies: `reference/phone-and-build.md` says where.
 - A contribution back to the public repository holds invented sample data only.
 
 ## A variant of their own, without forking

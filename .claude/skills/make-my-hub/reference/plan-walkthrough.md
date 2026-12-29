@@ -60,14 +60,12 @@ Replace the template's plan with this, which is what Hub's **Start fresh** saves
   0 means "not entered".
 - `inputs.years` has no unknown: a blank plan carries 20. If they give a price and no term, say that 20 is
   Hub's starting value, not their figure, and write that in `inputs.inputNotes`.
-- `inputs.bankCash`, `inputs.cardDues` and `inputs.monthlyNetIncome` must be present and have no unknown
-  either, so the sums read 0. Keep the sums from being worked from it:
-  - bank balance or card dues unknown: leave out `inputs.emergencyReserve`, `inputs.operatingReserve` and
-    `inputs.taxReserve`, so Hub says spendable cash is unknown;
-  - take-home income unknown: leave out `inputs.monthlySpending`, `inputs.otherMonthlyEMIs` and
-    `inputs.monthlySIPs`, so no monthly surplus is worked out.
-
-  Keep what you held back in `inputs.inputNotes` and tell them why.
+- `inputs.bankCash`, `inputs.cardDues` and `inputs.monthlyNetIncome` must be present: leave them at 0. The
+  bank balance and card dues they give go in `financeWorkspace` (below), which the app reads.
+- Do not ask for monthly income, spending, EMIs, SIPs or reserves as `inputs` keys: no screen shows them.
+  Money coming and going is the money plan (below).
+- A row that requires a number they do not have is left out, not given 0: a holding's value, a tax lot's
+  exit load and securities transaction tax, the tax rate on held money, a payslip or salary figure.
 - `inputs.registeredAgreement` is `false` unless they say an agreement is registered.
 - A `payments` row must hold `tdsWithheld`: write 0 when they did not say. The app shows no tax withheld for
   0, so do not say "none was deducted".
@@ -79,6 +77,10 @@ figures"). Rows elsewhere have their own `source`, `asOf` or `status`. `status` 
 ## Home purchase
 
 Ask, in this order, and only what applies:
+
+Ask for the loan and its rate together with the price. With a price but no loan or no rate, the report
+behind **Prepare meeting report** (on the **Evidence** screen) still prints an instalment and a cash still
+needed, worked from 0. Tell them not to rely on or share those two lines until both are entered.
 
 1. What to call the property, its address, plot area as advertised and as approved: `propertyName`,
    `propertyAddress`, `advertisedPlotSqFt`, `approvedPlotSqM`.
@@ -125,14 +127,17 @@ The three values in `repayment` are the app's own starting settings, not figures
 1. Bank balance and the day it was read: `financeWorkspace.bankCash`, `financeWorkspace.asOf`,
    `financeWorkspace.balanceSource`. Unknown: leave `bankCash` out and `asOf` empty. Card dues:
    `financeWorkspace.cardDues`, `financeWorkspace.cardDuesAsOf`.
-2. Take-home pay, spending, other EMIs, SIPs, money kept back: the `inputs` keys above.
-3. Money coming and going: `financeWorkspace.roadmap.events` (`id`, `date`, `title`, and `kind`,
-   `direction`, `amount`, `status`). A dated thing with an unknown amount has no `amount`. A floor the
-   balance should not cross: `financeWorkspace.roadmap.reserveFloor`.
+2. Money coming and going, salary, spending, EMIs and SIPs included: one line in
+   `financeWorkspace.roadmap.events` for each dated payment (`id`, `date`, `title`, and `kind`,
+   `direction`, `amount`, `status`). Hub does not repeat a line, so write the months they confirm, and say
+   what the forecast leaves out. A dated thing with an unknown amount has no `amount`.
+3. Money they keep back, a floor the balance should not cross: `financeWorkspace.roadmap.reserveFloor`.
 4. Savings and investments: `holdings` (value, date, source); purchases of them, for tax: `lots`.
 5. Payoff goal: `financeWorkspace.repayment.debtFreeGoal`.
-6. Tax year: `financeWorkspace.taxYear` with `year` `"2026-27"` and `regime` `"new"`, only from a payroll
-   statement, payslip or Annual Information Statement figure they give. Its salary block needs all its keys.
+6. Tax year: `financeWorkspace.taxYear` with `year` `"2026-27"`, only from a payroll statement, payslip or
+   Annual Information Statement figure they give. Ask which regime they are on and write `regime` as `"new"`
+   or `"old"`; Hub estimates the new regime only, and says so when it is `"old"`. If they do not know, leave
+   `taxYear` out. Its salary block needs all its keys.
 7. Money held for someone else: `financeWorkspace.heldMoney`.
 
 ## Cards

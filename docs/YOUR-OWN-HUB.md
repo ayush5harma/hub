@@ -4,8 +4,8 @@ The order to do things in, from nothing to a new phone. Your data is never part 
 app, in backups you save, and, if you want one, in a **profile folder** of your own.
 
 **Set it up with Claude:** open your clone in Claude Code and ask it to "make my hub", or run `/make-my-hub`.
-It does the steps below with you. What you tell it goes to the model, so type anything you would rather keep
-to yourself into the app.
+It does the steps below with you. What you tell it goes to the model. A figure you would rather keep to
+yourself you type into the app, or, for the purchase figures it has no screen for, into the plan file.
 
 ## 1. Choose how to start
 
