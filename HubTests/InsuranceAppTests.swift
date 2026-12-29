@@ -31,6 +31,20 @@ import HubCore
         XCTAssertNil(store.data.insurance)
     }
 
+    func testASavedPlanWithAQuoteNoCoverHoldsStillOpens() throws {
+        let (first, directory) = try store()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var plan = first.data
+        plan.generalNotes = "Kept"
+        plan.insurance = InsurancePlan(covers: [InsuranceCover(id: "c")], quotes: [InsuranceQuote(id: "o", coverID: "gone")])
+        try JSONEncoder().encode(plan).write(to: directory.appendingPathComponent("plan.json"))
+        let reopened = PlanStore(directory: directory)
+        XCTAssertNil(reopened.recovery)
+        XCTAssertEqual(reopened.data.generalNotes, "Kept")
+        XCTAssertEqual(reopened.insurance.covers.map(\.id), ["c"])
+        XCTAssertEqual(reopened.insurance.quotes, [])
+    }
+
     func testCoreWordsAmountsAndTimesAsTheAppDoes() {
         XCTAssertEqual(Rupees.text(1_000_000), HubFormat.exactRupees(1_000_000))
         XCTAssertEqual(AdvisorCall.clockText("18:30"), HubFormat.time("18:30"))

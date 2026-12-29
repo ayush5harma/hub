@@ -180,8 +180,99 @@ struct InsuranceTests {
         let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
         #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: repaid) == .covers(loan: 4_000_000, basis: asStated))
         repaid.draws.append(HomeDraw(id: "e", plannedDate: "2027-05-01", amount: 500_000))
+        let over = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01",
+                                                    excess: .init(total: 6_500_000, sanctioned: 6_000_000))
         #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: repaid)
-                == .coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: asStated))
+                == .coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: over))
+    }
+
+    @Test("planned draws past the sanction are owed too, and the records are said to disagree")
+    func plannedPastTheSanction() {
+        var drawing = loan(outstanding: 6_000_000)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-05-01", amount: 2_000_000)]
+        let over = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01",
+                                                    excess: .init(total: 8_000_000, sanctioned: 6_000_000))
+        #expect(LoanCoverCheck.of(coverAmount: 6_500_000, loan: drawing)
+                == .coversSoFar(loan: 6_000_000, sanctioned: 6_000_000, basis: over))
+        #expect(LoanCoverCheck.of(coverAmount: 8_000_000, loan: drawing) == .covers(loan: 6_000_000, basis: over))
+    }
+
+    @Test("unpaid interest in the balance is owed, but is not the records disagreeing")
+    func interestInTheBalance() {
+        var repaying = loan(outstanding: 6_030_000)
+        repaying.account?.interest = [HomeLoanInterestEntry(id: "i", appliedOn: "2027-02-28", amount: 25_000)]
+        repaying.account?.charges = 5_000
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01")
+        #expect(LoanCoverCheck.of(coverAmount: 6_000_000, loan: repaying)
+                == .short(by: 30_000, loan: 6_030_000, basis: asStated))
+        #expect(LoanCoverCheck.of(coverAmount: 7_000_000, loan: repaying) == .covers(loan: 6_030_000, basis: asStated))
+    }
+
+    @Test("with no statement, draws past the sanction are what the cover must reach")
+    func drawnPastTheSanction() {
+        var drawing = loan()
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 5_000_000, status: .drawn),
+                         HomeDraw(id: "e", plannedDate: "2027-02-05", amount: 3_000_000, status: .drawn)]
+        let records = LoanCoverCheck.Basis.drawRecords(.init(total: 8_000_000, sanctioned: 6_000_000))
+        #expect(LoanCoverCheck.of(coverAmount: 6_500_000, loan: drawing)
+                == .short(by: 1_500_000, loan: 8_000_000, basis: records))
+        #expect(LoanCoverCheck.of(coverAmount: 8_000_000, loan: drawing) == .covers(loan: 8_000_000, basis: records))
+    }
+
+    @Test("a draw dated the statement's own day is in the balance, but does not earn an outright yes")
+    func sameDayDraw() {
+        var drawing = loan(outstanding: 4_000_000)
+        drawing.draws = [HomeDraw(id: "d", plannedDate: "2027-01-05", amount: 4_000_000, status: .drawn),
+                         HomeDraw(id: "e", plannedDate: "2027-03-01", amount: 2_000_000, status: .drawn)]
+        #expect(LoanCoverCheck.of(coverAmount: 4_500_000, loan: drawing)
+                == .coversSoFar(loan: 4_000_000, sanctioned: 6_000_000,
+                                basis: .outstanding(asOf: "2027-03-01", sameDay: 2_000_000)))
+        #expect(LoanCoverCheck.of(coverAmount: 6_000_000, loan: drawing)
+                == .covers(loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+        #expect(LoanCoverCheck.of(coverAmount: 3_500_000, loan: drawing)
+                == .short(by: 500_000, loan: 4_000_000, basis: .outstanding(asOf: "2027-03-01")))
+    }
+
+    // MARK: a saved plan is never lost to a bad quote
+
+    private func stored(_ insurance: InsurancePlan) throws -> Data {
+        var plan = PlanData()
+        plan.generalNotes = "Kept"
+        plan.insurance = insurance
+        return try JSONEncoder().encode(plan)
+    }
+
+    @Test("a saved plan with a quote no cover holds still loads, without that quote")
+    func savedOrphanQuote() throws {
+        let bytes = try stored(InsurancePlan(covers: [InsuranceCover(id: "c")],
+                                             quotes: [InsuranceQuote(id: "kept", coverID: "c", chosen: true),
+                                                      InsuranceQuote(id: "orphan", coverID: "gone", chosen: true)],
+                                             advisorCall: AdvisorCall(who: "An advisor")))
+        // Where a plan comes in (a file, a profile, an update), it is still refused.
+        let incoming = try PlanData.read(bytes).plan
+        #expect(throws: (any Error).self) { try PlanValidation.validate(incoming) }
+        let reading = try PlanData.readSaved(bytes)
+        try PlanValidation.validate(reading.plan)
+        #expect(reading.plan.insurance?.quotes.map(\.id) == ["kept"])
+        #expect(reading.plan.insurance?.quotes.first?.chosen == true)
+        #expect(reading.plan.insurance?.covers.map(\.id) == ["c"])
+        #expect(reading.plan.insurance?.advisorCall?.who == "An advisor")
+        #expect(reading.plan.generalNotes == "Kept")
+        #expect(reading.replaced == ["insurance.quotes.coverID"], "so the file is copied aside before a save")
+    }
+
+    @Test("a saved plan with two choices for one cover loads with neither chosen; a sound one is untouched")
+    func savedTwoChoices() throws {
+        let quotes = [InsuranceQuote(id: "a", coverID: "c", chosen: true), InsuranceQuote(id: "b", coverID: "c", chosen: true)]
+        let reading = try PlanData.readSaved(stored(InsurancePlan(covers: [InsuranceCover(id: "c")], quotes: quotes)))
+        try PlanValidation.validate(reading.plan)
+        #expect(reading.plan.insurance?.quotes.map(\.chosen) == [false, false])
+        #expect(reading.replaced == ["insurance.quotes.chosen"])
+        let only = try PlanData.readSaved(stored(InsurancePlan(quotes: [InsuranceQuote(id: "o", coverID: "gone")])))
+        #expect(only.plan.insurance == nil, "nothing else was in the part")
+        let sound = try PlanData.readSaved(stored(InsurancePlan(covers: [InsuranceCover(id: "c")])))
+        #expect(sound.replaced == [])
+        #expect(sound.plan.insurance?.covers.map(\.id) == ["c"])
     }
 
     @Test("with no sanctioned amount recorded, the loan is never said to be met")
@@ -361,6 +452,9 @@ struct InsuranceTests {
         let term = try #require(insurance.cover("demo-cover-term"))
         #expect(term.termLine(LoanCoverCheck.of(coverAmount: term.coverAmount, loan: plan.homeStatus?.loan))
                 == "Lien: to do · Short by ₹12,28,537", "the draw after the statement is owed too")
+        // Its draws add up to the sanction; the month's unpaid interest is not a disagreement.
+        let against = LoanCoverCheck.of(coverAmount: term.coverAmount, loan: plan.homeStatus?.loan).basisText(today: "2026-11-16")
+        #expect(!against.contains("check the draws"), "\(against)")
         #expect(InsuranceCompare.warnings(try #require(insurance.quotes.first { $0.id == "demo-quote-b" }), kind: .health).count == 2)
         let ids = TodoList.items(plan: plan, cards: CardsWorkspace(), today: "2026-11-16", days: 60).map(\.id)
         #expect(ids.contains("advisorCall:call"))

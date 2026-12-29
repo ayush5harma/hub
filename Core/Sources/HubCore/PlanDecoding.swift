@@ -57,6 +57,20 @@ extension PlanData {
         return Reading(plan: plan, upgradedFrom: version < currentSchemaVersion ? version : nil, replaced: replaced)
     }
 
+    /// The phone's own saved plan, as a launch reads it. A quote no cover holds, or a second choice for
+    /// one cover, is refused where a plan comes in (`PlanValidation`); here it is repaired and noted in
+    /// `replaced`, so the file is copied aside before the next save and one bad quote never locks the
+    /// whole plan out (29 Dec 2026).
+    public static func readSaved(_ bytes: Data) throws -> Reading {
+        let reading = try read(bytes)
+        var plan = reading.plan
+        guard var insurance = plan.insurance else { return reading }
+        let repaired = insurance.repairQuotes()
+        guard !repaired.isEmpty else { return reading }
+        plan.insurance = insurance.isEmpty ? nil : insurance
+        return Reading(plan: plan, upgradedFrom: reading.upgradedFrom, replaced: reading.replaced + repaired)
+    }
+
     /// Version 2 (Dec 2026): the first stage saves under a neutral word, and the two sentences an
     /// older build wrote as if they were facts are cleared.
     private static func upgradeFromOne(_ root: inout [String: JSONValue]) {

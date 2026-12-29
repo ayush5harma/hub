@@ -84,26 +84,44 @@ public extension LoanCoverCheck {
         }
     }
 
-    /// What the check was made against, with the statement's date when it is the statement's figure.
+    /// What the check was made against, with the statement's date when it is the statement's figure,
+    /// and where the records do not agree with the sanction, that they do not.
     func basisText(today: String) -> String {
+        func past(_ excess: Excess) -> String {
+            "more than the \(Rupees.text(excess.sanctioned)) sanctioned: check the draws and the sanction"
+        }
         func against(_ loan: Double, _ basis: Basis) -> String {
             switch basis {
             case .sanctioned:
                 return "Against \(Rupees.text(loan)) sanctioned"
-            case .outstanding(let asOf, let released):
+            case .drawRecords(let excess):
+                return "Against \(Rupees.text(loan)) in your draw records, " + past(excess)
+            case .outstanding(let asOf, let released, let sameDay, let excess):
                 let day = DayWording.short(asOf, today: today).map { " on \($0)" } ?? ""
-                guard released > 0 else { return "Against \(Rupees.text(loan)) outstanding on the loan\(day)" }
-                return "Against \(Rupees.text(loan)) owed: \(Rupees.text(loan - released)) outstanding on the loan\(day) "
-                    + "and \(Rupees.text(released)) drawn or due since"
+                var sentences = [released > 0
+                    ? "Against \(Rupees.text(loan)) owed: \(Rupees.text(loan - released)) outstanding on the loan\(day) "
+                        + "and \(Rupees.text(released)) drawn or due since"
+                    : "Against \(Rupees.text(loan)) outstanding on the loan\(day)"]
+                if let excess {
+                    sentences.append("Principal and draws come to \(Rupees.text(excess.total)), " + past(excess))
+                }
+                if sameDay > 0 {
+                    sentences.append("\(Rupees.text(sameDay)) drawn on the statement's day is taken as inside that balance; "
+                        + "if it is not, that much more is owed")
+                }
+                return sentences.joined(separator: ". ")
             }
         }
         switch self {
         case .covers(let loan, let basis), .short(_, let loan, let basis):
             return against(loan, basis)
         case .coversSoFar(let loan, let sanctioned, let basis):
+            let text = against(loan, basis)
+            // The basis has already said why this is not a plain yes.
+            if case .outstanding(_, _, let sameDay, let excess) = basis, sameDay > 0 || excess != nil { return text }
             let rest = sanctioned.map { "\(Rupees.text($0)) is sanctioned, and Hub has no record that it is all drawn" }
                 ?? "The sanctioned amount is not known, so more may still be drawn"
-            return against(loan, basis) + ". " + rest
+            return text + ". " + rest
         case .unknown:
             return "Needs the cover amount and the home loan"
         }

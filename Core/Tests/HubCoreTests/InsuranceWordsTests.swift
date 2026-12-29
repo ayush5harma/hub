@@ -72,6 +72,22 @@ struct InsuranceWordsTests {
         #expect(InsuranceCover(id: "t", kind: .term).needsAttention(short, today: today))
     }
 
+    @Test("records that disagree with the sanction are said so in plain words")
+    func disagreement() {
+        let excess = LoanCoverCheck.Excess(total: 8_000_000, sanctioned: 6_000_000)
+        let asStated = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01", excess: excess)
+        let said = "Against ₹60,00,000 outstanding on the loan on 1 Mar. Principal and draws come to "
+            + "₹80,00,000, more than the ₹60,00,000 sanctioned: check the draws and the sanction"
+        #expect(LoanCoverCheck.covers(loan: 6_000_000, basis: asStated).basisText(today: today) == said)
+        #expect(LoanCoverCheck.coversSoFar(loan: 6_000_000, sanctioned: 6_000_000, basis: asStated).basisText(today: today) == said)
+        #expect(LoanCoverCheck.short(by: 1_500_000, loan: 8_000_000, basis: .drawRecords(excess)).basisText(today: today)
+                == "Against ₹80,00,000 in your draw records, more than the ₹60,00,000 sanctioned: check the draws and the sanction")
+        let sameDay = LoanCoverCheck.Basis.outstanding(asOf: "2027-03-01", sameDay: 2_000_000)
+        #expect(LoanCoverCheck.coversSoFar(loan: 4_000_000, sanctioned: 6_000_000, basis: sameDay).basisText(today: today)
+                == "Against ₹40,00,000 outstanding on the loan on 1 Mar. ₹20,00,000 drawn on the statement's day is taken "
+                + "as inside that balance; if it is not, that much more is owed")
+    }
+
     @Test("a planned or done lien with no lender takes the home loan's, and no other does")
     func lender() {
         let planned = InsuranceCover(id: "t", kind: .term, assignmentStatus: .planned)
