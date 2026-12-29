@@ -175,6 +175,15 @@ extension HealthCalendarPlanner {
         }
     }
 
+    /// `blockFindings`, each kept with the very item it was judged from. Occurrences of one event share an
+    /// identifier, so finding it again by id could delete a different one from the one listed (29 Dec 2026).
+    static func judgedBlocks<Item>(_ items: [Item], record: (Item) -> Record, calendarID: String, linked: Set<String>,
+                                   now: Date, in workspace: HealthWorkspace) -> [(item: Item, finding: Finding)] {
+        items.flatMap { item in
+            blockFindings([record(item)], calendarID: calendarID, linked: linked, now: now, in: workspace).map { (item, $0) }
+        }
+    }
+
     enum BlockMatch: Equatable {
         case conflict(String)
         /// Rewrite `existing`, or create one when it is nil.

@@ -166,6 +166,45 @@ final class HealthRecordRulesTests: XCTestCase {
         XCTAssertTrue(isConflict(match(saved: "a", linked: [record("a", "2030-04-01", calendar: "x")], marked: [])))
     }
 
+    func testOnlyOneUnrepeatingUnpastUnclaimedEventIsRewritten() {
+        let url = link("kept", nil), now = instant("2030-03-02")
+        func record(_ id: String, _ day: String = "2030-04-01", url: URL?, repeats: Bool = false) -> Rules.Record {
+            .init(id: id, url: url, start: instant(day), listID: "cal", repeats: repeats)
+        }
+        func match(linked: [Rules.Record], marked: [Rules.Record]) -> Rules.BlockMatch {
+            Rules.blockMatch(savedID: linked.first?.id, linked: linked, marked: marked, calendarID: "cal", url: url, now: now)
+        }
+        XCTAssertEqual(match(linked: [], marked: [record("a", url: url), record("b", url: url)]),
+                       .conflict("Several owned events match this milestone."))
+        let retained = Rules.BlockMatch.conflict("Linked event is past, recurring, or has another owner URL. It was retained.")
+        let someones = record("mine", url: URL(string: "https://example.com/dentist"))
+        XCTAssertEqual(match(linked: [someones], marked: []), retained, "a person's own linked event is never rewritten")
+        XCTAssertEqual(match(linked: [record("r", url: url, repeats: true)], marked: []), retained)
+        XCTAssertEqual(match(linked: [record("p", "2030-02-01", url: nil)], marked: []), retained)
+    }
+
+    func testADeletionStaysWithTheOccurrenceItWasJudgedFrom() {
+        func occurrence(_ day: String, url: URL?, repeats: Bool) -> Rules.Record {
+            .init(id: "same", url: url, day: day, start: instant(day), listID: "cal", repeats: repeats)
+        }
+        // A block someone made repeat, with one later occurrence edited on its own: one identifier.
+        let items = [occurrence("2030-03-20", url: link("gone", nil), repeats: true),
+                     occurrence("2030-03-27", url: link("gone", nil), repeats: false)]
+        let judged = Rules.judgedBlocks(items, record: { $0 }, calendarID: "cal", linked: [],
+                                        now: instant("2030-03-02"), in: workspace())
+        XCTAssertEqual(judged.map(\.item.day), ["2030-03-27"])
+        XCTAssertEqual(judged.map(\.finding.action), ["Remove future"])
+    }
+
+    func testOnlyAConflictOrARemovalStopsASyncNobodyIsLookingAt() {
+        func preview(_ action: String) -> HubSchedulePreview {
+            .init(kind: "Reminders", destination: "list",
+                  rows: [.init(id: "1", title: "t", action: action, detail: "", revision: "")], createdAt: Date())
+        }
+        for action in ["Conflict", "Remove", "Remove future"] { XCTAssertTrue(preview(action).needsReview, action) }
+        for action in ["Check", "Create", "Update", "Keep", "Skip"] { XCTAssertFalse(preview(action).needsReview, action) }
+    }
+
     func testDeletedBlocksLoseTheirLink() {
         var sprint = workspace()
         sprint.milestones[0].calendarEventID = "event"
@@ -191,6 +230,16 @@ final class HealthRecordRulesTests: XCTestCase {
         XCTAssertEqual(result.removals, ["S"])
         XCTAssertFalse(result.rows.contains { $0.action == "Check" })
         XCTAssertTrue(result.rows.first { $0.id == "remove-S" }?.detail.hasPrefix("Next on 2030-04-01.") == true)
+        XCTAssertTrue(result.rows.first { $0.id == "remove-S" }?.detail.contains("another device") == true)
+    }
+
+    func testAStartDaySeriesOfAHabitNotInThisPlanIsOnlyShown() {
+        let sprint = HealthWorkspace(startDate: "2030-03-08", habits: [HealthHabit(id: "walk", title: "Walk", time: "07:00")])
+        let other = Rules.Occurrence(seriesID: "S", marker: Rules.marker("routine", "swim", cycle: "2030-03-01").absoluteString,
+                                     notes: "Hub Health routine v2", title: "Health · Swim", start: instant("2030-04-01"))
+        let result = Rules.routines(workspace: sprint, occurrences: [other], now: instant("2030-03-02")) { $0 }
+        XCTAssertEqual(result.removals, [])
+        XCTAssertEqual(result.rows.first { $0.id == "unknown-S" }?.action, "Check")
     }
 
     func testABlocksDayIsReadWhereItWasWritten() {
