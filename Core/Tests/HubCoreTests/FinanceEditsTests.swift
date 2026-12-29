@@ -184,24 +184,44 @@ struct PrepaymentDirectionTests {
         return try PlanData.read(Data(contentsOf: file)).plan
     }
 
-    @Test("only money going out shortens the loan")
-    func onlyOutflows() throws {
+    /// A plan written before 3.9 can hold planned part payments marked as no money movement, because the
+    /// bank forecast does not model the surplus that funds them. They must go on shortening the loan; the
+    /// sample plan holds none, so this adds one. The form saves a new part payment as money out.
+    @Test("a planned part payment marked as no money movement still shortens the loan")
+    func neutralLinesStillCount() throws {
         let plan = try sample()
         var finance = try #require(plan.financeWorkspace)
         let before = LoanPlan(loan: plan.homeStatus?.loan, finance: finance, today: "2026-12-29")
-        for (index, direction) in [RoadmapDirection.neutral, .inflow].enumerated() {
-            finance.roadmap?.events.append(RoadmapEvent(id: "stray-\(index)", date: "2027-03-01", title: "Loan prepayment",
-                                                        kind: .prepayment, direction: direction, amount: 400_000))
-        }
+        finance.roadmap?.events.append(RoadmapEvent(id: "older-neutral", date: "2027-03-01", title: "Loan prepayment",
+                                                    kind: .prepayment, direction: .neutral, amount: 400_000))
         let after = LoanPlan(loan: plan.homeStatus?.loan, finance: finance, today: "2026-12-29")
-        #expect(after.events == before.events)
-        #expect(after.onPlan?.closedOn == before.onPlan?.closedOn)
+        #expect(after.events.count == before.events.count + 1)
+        #expect(after.applied.contains { $0.amount == 400_000 })
+        let was = try #require(before.onPlan?.closedOn), now = try #require(after.onPlan?.closedOn)
+        #expect(now < was)
+    }
+
+    /// Editing one of those older lines, say to change its amount, must not start taking it out of the bank
+    /// forecast as well: that would move the lowest balance ahead without the person asking.
+    @Test("a new part payment is money out, and an existing one keeps the direction it had")
+    func savedDirection() {
+        let older = RoadmapEvent(id: "p", date: "2027-03-01", title: "Loan prepayment", kind: .prepayment, direction: .neutral, amount: 100)
+        let bill = RoadmapEvent(id: "b", date: "2027-03-01", title: "Sample", kind: .bill, direction: .neutral, amount: 100)
+        #expect(RoadmapSeries.savedDirection(kind: .prepayment, chosen: .neutral, editing: nil) == .outflow)
+        #expect(RoadmapSeries.savedDirection(kind: .prepayment, chosen: .inflow, editing: older) == .neutral)
+        #expect(RoadmapSeries.savedDirection(kind: .prepayment, chosen: .neutral, editing: bill) == .outflow)
+        #expect(RoadmapSeries.savedDirection(kind: .bill, chosen: .inflow, editing: older) == .inflow)
     }
 
     @Test("a prepayment saved with no direction still counts")
     func olderLinesCount() throws {
         let data = Data(#"{"id":"p","date":"2027-03-01","title":"Loan prepayment","kind":"prepayment","amount":100}"#.utf8)
-        #expect(try JSONDecoder().decode(RoadmapEvent.self, from: data).direction == .outflow)
+        // Read as on main: no direction is no money movement, so the bank forecast is unchanged.
+        let older = try JSONDecoder().decode(RoadmapEvent.self, from: data)
+        #expect(older.direction == .neutral)
+        var finance = try #require(try sample().financeWorkspace)
+        finance.roadmap?.events = [older]
+        #expect(LoanPlan(loan: nil, finance: finance, today: "2026-12-29").events.map(\.id) == ["p"])
         let other = Data(#"{"id":"b","date":"2027-03-01","title":"Sample","kind":"bill"}"#.utf8)
         #expect(try JSONDecoder().decode(RoadmapEvent.self, from: other).direction == .neutral)
     }

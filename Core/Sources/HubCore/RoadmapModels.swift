@@ -205,9 +205,9 @@ public struct RoadmapEvent: Codable, Equatable, Identifiable, Sendable {
         time = try c.decodeIfPresent(String.self, forKey: .time)
         title = try c.decode(String.self, forKey: .title)
         kind = try c.decodeIfPresent(RoadmapKind.self, forKey: .kind) ?? .other
-        // A prepayment is money going out; one written with no direction must go on counting on the loan.
-        direction = try c.decodeIfPresent(RoadmapDirection.self, forKey: .direction)
-            ?? (kind == .prepayment ? .outflow : .neutral)
+        // No direction reads as no money movement, for every kind, as it always has: reading a part
+        // payment as money out here lowered the bank forecast of a plan that never said so.
+        direction = try c.decodeIfPresent(RoadmapDirection.self, forKey: .direction) ?? .neutral
         amount = try c.decodeIfPresent(Double.self, forKey: .amount)
         status = try c.decodeIfPresent(RoadmapStatus.self, forKey: .status) ?? .toConfirm
         source = try c.decodeIfPresent(String.self, forKey: .source)
