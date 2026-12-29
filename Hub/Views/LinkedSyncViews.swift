@@ -159,7 +159,7 @@ struct LinkedSyncConsent: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Keep Reminders and Calendar in step?").font(HubType.cardTitle)
                 .accessibilityIdentifier("sync.consent.title")
-            Text("If you say yes, Hub copies a change to a linked item both ways without a preview: a date, time or tick, and a to-do or money line name, changed in Hub or in Reminders and Calendar. Nothing is made or removed that way. Until then nothing moves either way.")
+            Text("If you say yes, Hub copies a change to a linked item both ways without a preview: a date, time or tick, and a to-do or money line name, changed in Hub or in Reminders and Calendar. Nothing is made or removed that way. Until then nothing is copied either way; a to-do you linked to a reminder yourself keeps showing that reminder's date and tick.")
                 .font(HubType.supporting).foregroundStyle(HubTheme.secondaryText)
             if pending.isEmpty && incoming.isEmpty { Text("Nothing is waiting either way.").font(HubType.supporting) }
             waiting("It would send these now:", pending, "sync.consent.line")

@@ -43,7 +43,8 @@ example plan.
   fails until you do.
 - **Say where a figure came from** and as of when.
 - **Nothing changes by itself.** What a hub or a sheet proposes is shown and
-  confirmed.
+  confirmed. The one exception is linked Reminders and Calendar items after the
+  person's one-time yes on that device.
 - Comments say why, and what was measured with its date. No emoji in code,
   documentation or commits.
 

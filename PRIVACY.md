@@ -51,7 +51,9 @@ stored or sent. Once you have said yes on this phone, a date, tick or title you
 change on a linked item is taken into your plan (the title only for to-dos and
 money plan lines), so from then on it goes wherever that part of the plan goes:
 a backup, Ask Hub, the shared sheet. Before the yes, and with the switch off,
-nothing is taken in; Hub still reads, to say what differs. The plan keeps, for
+nothing is saved into your plan; Hub still reads, to say what differs, and a
+to-do you linked to a reminder yourself still shows that reminder's date and
+tick, which can then reach Ask Hub, the widget and the shared sheet. The plan keeps, for
 each linked item, what both sides last agreed on, what Hub's last write
 replaced, the identifier of its list or calendar and how many other items that
 list returned.

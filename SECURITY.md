@@ -40,7 +40,10 @@ server itself, which has its own repository.
 
 - Files, hub answers, sheet rows and web pages are untrusted input and are
   checked. Changes that your hub or a web page proposes to your plan's money,
-  dates and to-dos wait for you to confirm. Some answers are saved by themselves:
+  dates and to-dos wait for you to confirm. After your one-time yes on a
+  device, dates, ticks and to-do or money line names changed in Reminders and
+  Calendar on items Hub linked are saved without a further confirmation. Some
+  answers are saved by themselves:
   found jobs, rows in the sheet's Leads tab (with their status and next date,
   which can show on your to-do list), first shopping options, job fit ratings,
   the last answer of a record check, and a loan rate check that found no change.

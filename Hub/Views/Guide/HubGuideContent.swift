@@ -109,7 +109,7 @@ enum HubPageHelp {
         case .planApps:
             ["Open buttons go to Fitness, Health, your nutrition app and Reminders, when they are installed.",
              "Plan holds your notes on meals, training and care. Add a note there, or open one and tap Edit to change or delete it.",
-             "Reminders & calendars opens Connections, where Hub previews changes before it writes them."]
+             "Reminders & calendars opens Connections, where Hub previews what it makes or removes before it writes; linked items can also stay in step by themselves once you say yes."]
         }
     }
 }
@@ -407,7 +407,7 @@ enum HubGuide {
                "Checkpoints, card due dates and money alerts go to the reminder list you choose in Connections. Left on automatic, that is your one list with Master Plan in its name (with several, Hub asks you to choose), or else a list named Hub Health.",
                "Hub creates, removes and replaces reminders and events only when you tap Apply, and an Ask Hub card changes something only when you tap Apply.",
                "Items Hub has linked can stay in step while Hub is open. Change a date or time in Reminders or Calendar and Hub takes it in; tick one there and Hub marks it done, which records no payment on a money line. Titles follow only for to-dos and money plan lines.",
-               "That needs your yes, once, on this \(HubDevice.phone): Hub first lists what is waiting each way. Until then nothing moves either way without Apply, and what differs says Check.",
+               "That needs your yes, once, on this \(HubDevice.phone): Hub first lists what is waiting each way. Until then nothing moves either way without Apply, and what differs says Check. A to-do you linked to a reminder yourself always shows that reminder's date and tick, and a tick in Hub goes to the reminder at once unless it repeats.",
                "Today names what Hub took in, with Undo. Undoing a tick also unticks the reminder where Hub may write it, and Hub says so if it could not. Dates and names are undone in Hub only, so they then wait in the preview.",
                "Delete a linked one in Reminders or Calendar and Hub marks it Removed once two looks half a minute apart agree, and does not make it again until you tap Add it again. While its list, calendar or account cannot be seen, or has not loaded, it says Cannot be checked right now; if you deleted that list or calendar, the item's page offers to make a new one and names where.",
                "Check means Hub changes neither side: both were changed, the item repeats, or the plan cannot hold the change, as with a card date you moved. A new sprint start and a routine's new time in Hub wait for Apply.",
@@ -441,7 +441,7 @@ enum HubGuide {
                "The address and token are kept in this \(HubDevice.name)'s keychain. The token opens only the hub's routes for this app."]),
         topic("privacy", .privacy, "What stays on this \(HubDevice.phone)", symbol: "lock.fill",
               keywords: ["privacy", "private", "data", "network", "hub", "sent", "mask", "claude", "apple intelligence"],
-              ["Your plan and its photos stay on this \(HubDevice.phone) unless you send or export something. Changes to Reminders and Calendar always run on this \(HubDevice.name). To find its own items, Hub reads your reminder lists and calendars here, never one named Family, and keeps and sends nothing about the rest.",
+              ["Your plan and its photos stay on this \(HubDevice.phone) unless you send or export something. Changes to Reminders and Calendar always run on this \(HubDevice.name). To find its own items, Hub reads your reminder lists here, and your calendars except one named Family, and keeps and sends nothing about the rest.",
                "With your hub connected, Hub sends text to it, and from it to Claude, for the features below.",
                "Card statements: the statement's text after masking, with the card's name and last four digits. Card numbers and any run of nine or more digits keep only their last four, PAN and e-mail addresses are masked, the words you list become [MASKED], and the PDF never leaves the \(HubDevice.phone). One gap: such a run followed by a dot and two digits is read as an amount and is not masked.",
                "Card rules: which cards to check, the rules Hub has for them and their issuers' published terms pages, which your hub reads.",
@@ -481,7 +481,7 @@ enum HubWhatsNew {
 
     static let items: [Item] = [
         Item(symbol: "arrow.triangle.2.circlepath", title: "Reminders and Calendar, both ways",
-             detail: "Move or tick one of Hub's reminders or calendar blocks in Apple's apps and Hub follows; change it in Hub and Apple's apps follow. Nothing moves either way until you say yes once on this device, and Today names each change with an Undo. Repeating items and time zones are never changed for you."),
+             detail: "Move or tick one of Hub's linked reminders or calendar blocks in Apple's apps and Hub follows; change its date or tick in Hub and Apple's apps follow. It starts only after you say yes once on this device, and Today names what came in with an Undo. Repeating reminders and time zones are never changed for you, and a routine's new time still waits for Apply."),
         Item(symbol: "cross.case.fill", title: "Insurance, side by side",
              detail: "Health keeps your health covers and Home keeps the term cover for the loan. Type in the quotes you were given and compare them fact by fact, with what is not known shown as not known. The term cover says whether it is assigned to the lender and whether it reaches what the loan could come to."),
         Item(symbol: "square.and.pencil", title: "Change it yourself",
