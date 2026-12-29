@@ -86,7 +86,7 @@ final class PlanStore {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
             if FileManager.default.fileExists(atPath: stateURL.path) {
                 let bytes = try Data(contentsOf: stateURL)
-                let reading = try PlanData.read(bytes)
+                let reading = try PlanData.readSaved(bytes)
                 try PlanValidation.validate(reading.plan)
                 // The next save writes this build's words, so the file as it was is kept first.
                 if reading.upgradedFrom != nil || !reading.replaced.isEmpty { try keepCopy(of: bytes, named: "before-upgrade") }

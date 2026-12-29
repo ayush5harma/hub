@@ -31,6 +31,9 @@ import HubCore
         case .held: "Held for others"
         case .jobStep: "Job switch"
         case .holdingsSort, .holdingsStale: "Investments"
+        case .advisorCall: "Advisor call"
+        case .coverDue: "Insurance"
+        case .termCoverDue, .coverLien: "Term cover"
         }
     }
 
@@ -79,7 +82,13 @@ import HubCore
             let question = home?.questions.first { $0.id == id }
             date = question?.dueDate ?? ""
             title = question?.title ?? title
-        case .draw, .loanInterest, .tax, .checkpoint, .cardDue, .loanRate, .holdingsSort, .holdingsStale: break
+        case .advisorCall: date = store.insurance.advisorCall?.date ?? ""
+        case .coverDue, .termCoverDue:
+            if let cover = store.insurance.cover(id) {
+                date = cover.dueDate
+                amount = cover.yearlyPremium
+            }
+        case .draw, .loanInterest, .tax, .checkpoint, .cardDue, .loanRate, .holdingsSort, .holdingsStale, .coverLien: break
         }
         return OverdueItem(kind: item.kind, sourceID: id, title: title, date: date, amount: amount,
                            estimated: item.estimated, merged: item.merged)
@@ -133,7 +142,18 @@ import HubCore
                 set(nil)
                 return done { set(lead.nextDate) }
             }
-        case .draw, .loanInterest, .constructionTarget, .repair, .tax, .cardDue, .loanRate, .held, .holdingsSort, .holdingsStale:
+        case .advisorCall:
+            return {
+                try store.setAdvisorCallDone(true)
+                return done { try? store.setAdvisorCallDone(false) }
+            }
+        case .coverLien:
+            return {
+                try store.setAssignment(cover: id, .done)
+                return done { try? store.setAssignment(cover: id, .planned) }
+            }
+        case .draw, .loanInterest, .constructionTarget, .repair, .tax, .cardDue, .loanRate, .held, .holdingsSort, .holdingsStale,
+             .coverDue, .termCoverDue:
             return nil
         }
     }

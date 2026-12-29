@@ -97,6 +97,12 @@ enum HubPageHelp {
             ["Today lists the day's blocks by time: training, walks, care sessions and the weigh-in.",
              "Your Watch and Apple's apps record what you did, so there is nothing to tick here.",
              "Clinical items carry a reminder to confirm them with your clinician."]
+        case .termCover:
+            ["Term cover lists life cover that could clear the home loan, whether it is assigned to the lender, and whether its amount covers the loan.",
+             "Open Compare quotes to set offers side by side. Hub marks the lowest premium and the largest cover, and gives no score."]
+        case .healthCover:
+            ["Health cover lists health and accident covers. Compare quotes sets offers side by side and says what each one leaves out.",
+             "Note a call with an advisor to see it with your to-dos until it is done. A renewal shows within 30 days of its date."]
         case .checkpoints:
             ["Checkpoints lists the sprint's milestones by group. Tick one when it is done.",
              "Tap Sprint start to begin a new cycle or to fix a mistyped date. Earlier cycles keeps what each one had ticked."]

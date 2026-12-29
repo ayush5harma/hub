@@ -16,6 +16,7 @@ public enum PlanValidation {
         if let health = plan.healthWorkspace { try HealthEngine.validate(health) }
         if let home = plan.homeStatus { try homeStatus(home) }
         if let shopping = plan.moveIn { try moveIn(shopping) }
+        if let cover = plan.insurance { try insurance(cover) }
 
         var ids = Set<String>()
         func unique(_ id: String, _ field: String) throws {
@@ -162,6 +163,46 @@ public enum PlanValidation {
             try amount(construction.contractAmount, "homeStatus.construction.contractAmount")
             try uniqueIDs(construction.stages.map(\.id), "homeStatus.stage.id")
             for stage in construction.stages { try amount(stage.amount, "homeStatus.stage.amount") }
+        }
+    }
+
+    private static func insurance(_ plan: InsurancePlan) throws {
+        func uniqueIDs(_ ids: [String], _ name: String) throws {
+            guard Set(ids).count == ids.count, !ids.contains(where: { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+            else { throw FinanceError.invalidInput(name) }
+        }
+        try uniqueIDs(plan.covers.map(\.id), "insurance.covers.id")
+        for cover in plan.covers {
+            try optionalAmount(cover.coverAmount, "insurance.covers.coverAmount")
+            try optionalAmount(cover.yearlyPremium, "insurance.covers.yearlyPremium")
+            try date(cover.dueDate, "insurance.covers.dueDate", required: false)
+        }
+        try uniqueIDs(plan.quotes.map(\.id), "insurance.quotes.id")
+        // A quote no cover holds is shown nowhere, and two choices for one cover would both read "Chosen".
+        let covers = Set(plan.covers.map(\.id))
+        guard plan.quotes.allSatisfy({ covers.contains($0.coverID) }) else {
+            throw FinanceError.invalidInput("insurance.quotes.coverID")
+        }
+        let chosen = plan.quotes.filter(\.chosen).map(\.coverID)
+        guard Set(chosen).count == chosen.count else { throw FinanceError.invalidInput("insurance.quotes.chosen") }
+        for quote in plan.quotes {
+            try optionalAmount(quote.coverAmount, "insurance.quotes.coverAmount")
+            try optionalAmount(quote.yearlyPremium, "insurance.quotes.yearlyPremium")
+            try optionalPercent(quote.copayPercent, "insurance.quotes.copayPercent")
+            try optionalPercent(quote.claimRatioPercent, "insurance.quotes.claimRatioPercent")
+            if let months = quote.existingIllnessWaitMonths, !(0...1200).contains(months) {
+                throw FinanceError.invalidInput("insurance.quotes.existingIllnessWaitMonths")
+            }
+            if let age = quote.coverUntilAge, !(0...150).contains(age) {
+                throw FinanceError.invalidInput("insurance.quotes.coverUntilAge")
+            }
+            try date(quote.asOf, "insurance.quotes.asOf", required: false)
+        }
+        if let call = plan.advisorCall {
+            try date(call.date, "insurance.advisorCall.date", required: false)
+            guard call.time.isEmpty || call.time.wholeMatch(of: /([01][0-9]|2[0-3]):[0-5][0-9]/) != nil else {
+                throw FinanceError.invalidInput("insurance.advisorCall.time")
+            }
         }
     }
 

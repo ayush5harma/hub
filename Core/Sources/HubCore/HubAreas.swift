@@ -30,7 +30,7 @@ public enum HubArea: String, CaseIterable, Sendable, Identifiable {
     /// The area a page belongs to, by the page's route id. Nil for a page that is never hidden.
     public static func of(category id: String) -> HubArea? {
         switch id {
-        case "status", "ownership", "loan-draws", "construction", "todos", "handover", "move-in", "history": .home
+        case "status", "ownership", "loan-draws", "construction", "todos", "handover", "move-in", "history", "term-cover": .home
         case "roadmap": .money
         case "home-loan": .homeLoan
         case "cards": .cards
@@ -38,7 +38,7 @@ public enum HubArea: String, CaseIterable, Sendable, Identifiable {
         case "tax": .tax
         case "held": .heldMoney
         case "job-switch": .jobSwitch
-        case "today", "checkpoints", "plan-apps": .health
+        case "today", "checkpoints", "plan-apps", "health-cover": .health
         default: nil
         }
     }

@@ -223,7 +223,7 @@ public enum ProfileExportInventory {
                     "advertisedPlotSqFt", "approvedPlotSqM", "inputs", "banks", "evidence", "holdings", "lots",
                     "tasks", "snags", "furniture", "payments", "decisionWorkspace", "financeWorkspace",
                     "healthWorkspace", "propertyReview", "homeStatus", "hubConnections", "meetingPreparation",
-                    "moveIn", "appliedPatches", "meetingNotes", "negotiationTarget", "maximumOffer",
+                    "moveIn", "insurance", "appliedPatches", "meetingNotes", "negotiationTarget", "maximumOffer",
                     "selectedBankID", "generalNotes"] {
             keys[key] = .exported(ProfileFolder.planPath)
         }
