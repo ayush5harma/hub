@@ -75,13 +75,10 @@ struct HomeConstructionPage: View {
         .sheet(item: $editingPayment) { payment in
             NavigationStack {
                 PaymentEditor(initial: payment, save: { edited in
-                    if let index = store.data.payments.firstIndex(where: { $0.id == edited.id }) {
-                        store.data.payments[index] = edited
-                        if store.data.homeStatus?.construction != nil {
-                            try store.applyHomeSetup {
-                                try $0.countingPayment(id: edited.id, againstAgreement: counted, today: model.today)
-                            }
-                        }
+                    // One edit, validated whole before anything is written: a refused amount leaves the plan as it was.
+                    try store.applyHomeSetup {
+                        try $0.savingPayment(edited, today: model.today)
+                            .countingPayment(id: edited.id, againstAgreement: counted, today: model.today)
                     }
                     editingPayment = nil
                 }, remove: {

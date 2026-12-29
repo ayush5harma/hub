@@ -111,6 +111,17 @@ final class HomeEditFlowTests: XCTestCase {
         app.buttons["payment.save"].tap()
         XCTAssertTrue(app.reveal(paid))
         XCTAssertTrue(outside.waitForNonExistence(timeout: 10))
+
+        // An edit is checked before anything is written.
+        let before = paid.label
+        tap(paid, in: app)
+        replace(app.textFields["field.Gross amount"], with: "0", in: app)
+        app.buttons["payment.save"].tap()
+        let refused = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'more than zero'")).firstMatch
+        XCTAssertTrue(app.reveal(refused), "The form says why")
+        restart(app, at: "construction", title: "Construction")
+        XCTAssertTrue(app.reveal(paid))
+        XCTAssertEqual(paid.label, before, "Nothing was written")
     }
 
     /// The row and its switch are both reported as switches; a tap in the row's middle changes nothing.

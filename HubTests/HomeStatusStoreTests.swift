@@ -77,6 +77,25 @@ final class HomeStatusStoreTests: XCTestCase {
         XCTAssertEqual(restored.moveIn?.item("lamp")?.note, "Paid in cash")
     }
 
+    /// The payment form edits through this one chain, so a refused amount writes nothing.
+    @MainActor func testARefusedPaymentEditLeavesThePlanAsItWas() throws {
+        let store = store(in: try temporaryDirectory())
+        try store.applyHomeSetup { try $0.savingPayment(Self.payment("p1"), today: "2026-11-02") }
+        for amount in [0, 1e30] {
+            var edited = Self.payment("p1")
+            edited.grossAmount = amount
+            XCTAssertThrowsError(try store.applyHomeSetup {
+                try $0.savingPayment(edited, today: "2026-11-02").countingPayment(id: "p1", againstAgreement: true, today: "2026-11-02")
+            })
+        }
+        XCTAssertEqual(store.data.payments.first { $0.id == "p1" }?.grossAmount, 1_000)
+    }
+
+    @MainActor func testDeletingACheckedToDoSaysItsMutationRowGoes() {
+        XCTAssertTrue(JourneyTaskEditor.deleteMessage(linked: false, mutationRow: true).contains("Ownership, Mutation"))
+        XCTAssertFalse(JourneyTaskEditor.deleteMessage(linked: true, mutationRow: false).contains("Mutation"))
+    }
+
     private static func payment(_ id: String) -> PaymentMilestone {
         var payment = PaymentMilestone()
         payment.id = id

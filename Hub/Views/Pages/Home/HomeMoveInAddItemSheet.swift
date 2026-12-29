@@ -62,7 +62,7 @@ struct HomeMoveInAddItemSheet: View {
                 Section {
                     OptionalAmountField(title: "Price", value: $price, identifier: "home.moveIn.add.price")
                 } footer: {
-                    Text("Optional. What you were quoted or paid. It counts as chosen, in place of a chosen option's price.")
+                    Text("Optional. What you were quoted or paid. It counts as chosen, in place of a chosen option's price. Choosing another option clears it.")
                 }
                 Section {
                     TextField("Size, capacity, room…", text: $needs, axis: .vertical)
