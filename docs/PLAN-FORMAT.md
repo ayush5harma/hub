@@ -541,7 +541,7 @@ One line of money in or out, or a dated thing to do.
 | `time` | a time written HH:mm |  |  | `"09:30"` |
 | `title` | text | yes |  | `"Salary"` |
 | `kind` | one of "salary", "emi", "construction", "tax", "insurance", "investment", "bill", "transfer", "milestone", "deadline", "review", "prepayment", "other" |  | "other" when absent | `"salary"` |
-| `direction` | one of "inflow", "outflow", "neutral" |  | "neutral" when absent, which moves no money | `"inflow"` |
+| `direction` | one of "inflow", "outflow", "neutral" |  | "neutral" when absent, which moves no money; a prepayment with none is "outflow" | `"inflow"` |
 | `amount` | a number, from 0 to 1000000000000 |  | rupees, never negative: `direction` says which way | `50000` |
 | `status` | one of "planned", "toConfirm", "done", "skipped" |  | "toConfirm" when absent | `"planned"` |
 | `source` | text |  |  | `""` |

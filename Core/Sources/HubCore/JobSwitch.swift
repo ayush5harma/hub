@@ -321,10 +321,12 @@ extension JobSwitchWorkspace {
         removedLinks = Array(((removedLinks ?? []).filter { $0 != key } + [key]).suffix(Self.removedKept))
     }
 
-    mutating func keepLink(_ link: String) {
-        guard let key = JobLink.key(link), let removed = removedLinks, removed.contains(key) else { return }
+    /// Whether the link was one the owner had deleted.
+    @discardableResult mutating func keepLink(_ link: String) -> Bool {
+        guard let key = JobLink.key(link), let removed = removedLinks, removed.contains(key) else { return false }
         let left = removed.filter { $0 != key }
         removedLinks = left.isEmpty ? nil : left
+        return true
     }
 }
 
@@ -352,9 +354,15 @@ extension FinanceWorkspace {
     public func addingJobLeads(_ leads: [JobLead], today: String) -> FinanceWorkspace {
         updatingJobSwitch(today: today) { record in
             for lead in leads where !record.leads.contains(where: { $0.id == lead.id }) {
+                var lead = lead
+                // Added by hand or pasted again, so it is wanted after all: a new job, whose company, role and
+                // pay the row the sheet kept does not replace.
+                if record.keepLink(lead.link) {
+                    var own = Set(lead.ownFields ?? []).union(["company", "role"])
+                    if lead.payText != nil { own.insert("pay") }
+                    lead.ownFields = own.sorted()
+                }
                 record.leads.append(lead)
-                // Added by hand or pasted again, so it is wanted after all.
-                record.keepLink(lead.link)
             }
         }
     }

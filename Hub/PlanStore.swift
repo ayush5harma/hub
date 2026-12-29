@@ -419,7 +419,8 @@ final class PlanStore {
         var plan = data
         plan.financeWorkspace = next
         // In the same save as the edit, so a change is never kept without the mark that the sheet is owed it.
-        plan.ledger?.noteLeadEdits(before: current.jobSwitch?.leads ?? [], after: next.jobSwitch?.leads ?? [])
+        plan.ledger?.noteLeadEdits(before: current.jobSwitch?.leads ?? [], after: next.jobSwitch?.leads ?? [],
+                                   removed: Set(current.jobSwitch?.removedLinks ?? []))
         data = plan
         return true
     }

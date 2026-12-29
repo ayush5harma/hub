@@ -608,6 +608,7 @@ struct RoadmapEventRow: View {
 /// The done / skipped / planned choice for a tapped item, and the way to its details.
 private struct RoadmapEventActions: ViewModifier {
     @Environment(PlanStore.self) private var store
+    @Environment(CardsStore.self) private var cards
     @Binding var editing: RoadmapEvent?
     @State private var detail: RoadmapEvent?
     @State private var deleting: RoadmapEvent?
@@ -637,7 +638,7 @@ private struct RoadmapEventActions: ViewModifier {
             Button("Delete", role: .destructive) { store.updateRoadmap { $0.removingEvent(id: event.id) } }
             Button("Cancel", role: .cancel) {}
         } message: { event in
-            Text(RoadmapDeletion.message(event))
+            Text(RoadmapDeletion.message(event, plan: store.data, cards: cards.workspace))
         }
     }
 }
