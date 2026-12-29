@@ -204,6 +204,7 @@ struct RoadmapEventEditor: View {
     @State private var link: String
     @State private var repeats = false
     @State private var months: Int?
+    @FocusState private var monthsFocused: Bool
     @State private var scope = Scope.one
     @State private var deleting = false
 
@@ -266,8 +267,19 @@ struct RoadmapEventEditor: View {
                     Section {
                         Toggle("Repeat monthly", isOn: $repeats)
                             .accessibilityIdentifier("roadmap.editor.repeats")
+                            // The months row appears under the number pad (iPhone simulator, 2026-12-29): the
+                            // switch seemed to do nothing and Save went grey. Focus brings the row above the keys.
+                            .onChange(of: repeats) { _, on in
+                                guard on else { return }
+                                // The row does not exist until the form has laid it out.
+                                Task {
+                                    try? await Task.sleep(for: .milliseconds(100))
+                                    monthsFocused = true
+                                }
+                            }
                         if repeats {
                             OptionalIntField(title: "For", value: $months, unit: "months", identifier: "roadmap.editor.months")
+                                .focused($monthsFocused)
                         }
                     } footer: {
                         if repeats, let months, RoadmapSeries.monthsRange.contains(months) {
