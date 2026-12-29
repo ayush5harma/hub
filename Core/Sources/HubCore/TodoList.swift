@@ -175,7 +175,11 @@ public enum TodoList {
         for bill in items {
             switch bill.kind {
             case .tax:
-                if let event = outflows.first(where: { $0.kind == .tax && $0.date.prefix(7) == bill.date.prefix(7) }) {
+                // Only a line made for the advance tax: a person can pick Tax for any line, and a
+                // property tax of the same month once hid the bill. A line naming it is `covered`'s.
+                if let event = outflows.first(where: {
+                    $0.kind == .tax && $0.id.hasPrefix(TaxPage.advancePrefix) && $0.date.prefix(7) == bill.date.prefix(7)
+                }) {
                     fold(bill, into: event)
                 }
             case .cardDue:
