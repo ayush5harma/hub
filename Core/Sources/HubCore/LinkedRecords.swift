@@ -81,7 +81,7 @@ extension LinkedSync {
             let found = marked.first.map { record in
                 Observation.Found(link: record.link, moment: record.moment,
                                   done: record.doneByHub && event.status != .done ? nil : record.done,
-                                  title: ownTitle(record.title, suffix: event.amount.map { " · " + amount($0) }),
+                                  title: ownTitle(record.title, suffix: event.amount.map { " · " + amount($0) }, own: event.title),
                                   writable: true)
             }
             result.append(Observation(key: key, found: found))
@@ -157,7 +157,9 @@ extension LinkedSync {
             }.sorted { $0.moment.text < $1.moment.text }
             let key = LinkedKey(.calendar, .routine, habit.id)
             guard let first = coming.first else {
-                return series.allSatisfy(\.started) ? Observation(key: key, base: cycle, found: nil) : nil
+                // Near the sprint's end there may be no day left for it, which is not a removal.
+                return series.allSatisfy(\.started) && hasDayAhead(habit, after: today, until: end)
+                    ? Observation(key: key, base: cycle, found: nil) : nil
             }
             var runs: [(time: String, last: String)] = []
             for occurrence in coming {
@@ -174,6 +176,15 @@ extension LinkedSync {
             return Observation(key: key, base: cycle, found: Observation.Found(
                 link: cycle, moment: mixed == nil ? LinkedMoment(day: "", time: first.moment.time) : nil,
                 title: stripped(first.title, prefix: routinePrefix), writable: false, mixed: mixed))
+        }
+    }
+
+    private static func hasDayAhead(_ habit: HealthHabit, after today: String, until end: String) -> Bool {
+        guard let from = HealthEngine.date(today) else { return false }
+        return (1...7).contains { step in
+            guard let day = HealthEngine.calendar.date(byAdding: .day, value: step, to: from),
+                  HealthEngine.dateString(day) <= end else { return false }
+            return habit.weekdays.isEmpty || habit.weekdays.contains(HealthEngine.calendar.component(.weekday, from: day))
         }
     }
 
@@ -209,11 +220,12 @@ extension LinkedSync {
     /// A to-do's values an Undo held back, for the preview to offer: Hub does not write them on its own, and a
     /// to-do has no preview row otherwise.
     public static func waiting(_ plan: PlanData, _ key: LinkedKey) -> Write? {
-        guard let state = plan.linkedState(key.app, key.item), state.held == plan.linkedHoldValue(key.item) else { return nil }
+        guard let state = plan.linkedState(key.app, key.item) else { return nil }
+        let held = holds(state, plan, key.item)
         var write = Write(key: key)
-        if let moment = plan.linkedMoment(key.item),
+        if held.date, let moment = plan.linkedMoment(key.item),
            state.when.flatMap(LinkedMoment.init(text:))?.matches(moment) == false { write.moment = moment }
-        if let title = plan.linkedTitle(key.item), let synced = state.title, synced != title { write.title = title }
+        if held.title, let title = plan.linkedTitle(key.item), let synced = state.title, synced != title { write.title = title }
         return write.moment == nil && write.title == nil ? nil : write
     }
 
@@ -259,6 +271,71 @@ extension LinkedSync {
     public static func cardCheck(outside: LinkedMoment?, planned: LinkedMoment) -> String? {
         guard let outside, !outside.matches(planned) else { return nil }
         return "Moved in Reminders. The date is the bank's, so Hub leaves both as they are."
+    }
+
+    /// Absent from what was read is not yet deleted: it may be in a list Hub does not read, or still on its way
+    /// from iCloud. Only one that is nowhere, on two passes running, is reported gone. `suspected` is what the
+    /// last pass could not find; the result's is what to look for again.
+    public static func confirmGone(_ observed: [Observation], stillThere: (LinkedKey) -> Bool,
+                                   suspected: Set<LinkedKey>) -> (observed: [Observation], suspected: Set<LinkedKey>) {
+        var kept: [Observation] = [], missing: Set<LinkedKey> = []
+        for observation in observed {
+            guard observation.found == nil else { kept.append(observation); continue }
+            guard !stillThere(observation.key) else { continue }
+            missing.insert(observation.key)
+            if suspected.contains(observation.key) { kept.append(observation) }
+        }
+        return (kept, missing)
+    }
+
+    /// The item whose reminder or event carried this link, to forget what was agreed when Hub itself removes it.
+    public static func key(removed url: URL?, in app: LinkedApp) -> LinkedKey? {
+        guard let url, url.scheme == "hub", url.host == "health" else { return nil }
+        let parts = url.pathComponents
+        guard parts.count >= 3 else { return nil }
+        switch parts[1] {
+        case "milestone": return LinkedKey(app, .checkpoint, parts[2])
+        case "routine": return LinkedKey(app, .routine, parts[2])
+        default: return nil
+        }
+    }
+
+    /// Routines whose time in the plan is no longer the one their series was last seen at, as after an Undo.
+    /// The series' notes can match again then, so the preview cannot tell from them.
+    public static func routinesToReplace(_ plan: PlanData) -> Set<String> {
+        Set((plan.healthWorkspace?.habits ?? []).filter { habit in
+            guard let state = plan.linkedState(.calendar, LinkedItem(.routine, habit.id)),
+                  state.check == nil, state.removed == nil, let when = state.when else { return false }
+            return when != habit.time
+        }.map(\.id))
+    }
+
+    /// What to save from an editor that was open while a change arrived: what was edited in it, and the current
+    /// value of everything it was not used to change.
+    public static func merged(_ edited: HealthMilestone, opened: HealthMilestone, current: HealthMilestone) -> HealthMilestone {
+        var result = edited
+        func keep<T: Equatable>(_ path: WritableKeyPath<HealthMilestone, T>) {
+            if edited[keyPath: path] == opened[keyPath: path] { result[keyPath: path] = current[keyPath: path] }
+        }
+        keep(\.title); keep(\.time); keep(\.dayOffset); keep(\.fixedDate); keep(\.movedDate); keep(\.completed)
+        keep(\.reminderID); keep(\.calendarEventID)
+        return result
+    }
+
+    public static func merged(_ edited: HealthHabit, opened: HealthHabit, current: HealthHabit) -> HealthHabit {
+        var result = edited
+        if edited.time == opened.time { result.time = current.time }
+        if edited.title == opened.title { result.title = current.title }
+        return result
+    }
+
+    public static func merged(_ edited: RoadmapEvent, opened: RoadmapEvent, current: RoadmapEvent) -> RoadmapEvent {
+        var result = edited
+        func keep<T: Equatable>(_ path: WritableKeyPath<RoadmapEvent, T>) {
+            if edited[keyPath: path] == opened[keyPath: path] { result[keyPath: path] = current[keyPath: path] }
+        }
+        keep(\.title); keep(\.date); keep(\.time); keep(\.status)
+        return result
     }
 
     /// Before "Add it again": the removed one is forgotten, so the next preview offers to make it.

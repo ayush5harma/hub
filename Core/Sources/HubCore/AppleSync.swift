@@ -23,7 +23,7 @@ public struct AppleSync: Codable, Equatable, Sendable {
     public static func cleanTitle(_ text: String) -> String? {
         let visible = String(String.UnicodeScalarView(text.unicodeScalars.map { scalar -> Unicode.Scalar in
             scalar.properties.generalCategory == .control || scalar.properties.isWhitespace ? " " : scalar
-        }.filter { $0.properties.generalCategory != .format }))
+        }.filter { $0.properties.generalCategory != .format || $0 == "\u{200C}" || $0 == "\u{200D}" }))
         let line = visible.split(separator: " ").joined(separator: " ")
         return line.isEmpty ? nil : String(line.prefix(200))
     }
@@ -317,6 +317,10 @@ extension PlanData {
         var restored: Set<LinkedItem> = []
         for notice in linkedNotices() {
             let item = notice.key.item, change = notice.change
+            // Something chosen since it came in is the newer word, and stays.
+            let stands = notice.isTitle ? linkedTitle(item) == change.to
+                : linkedMoment(item).map { LinkedMoment(text: change.to)?.matches($0) == true } == true
+            guard stands else { continue }
             restored.insert(item)
             if notice.isTitle {
                 setLinkedTitle(change.from, item)
@@ -345,6 +349,7 @@ extension PlanData {
             state.change = nil
             state.retitle = nil
         }
+        markLinkedNoticesSeen()
     }
 }
 

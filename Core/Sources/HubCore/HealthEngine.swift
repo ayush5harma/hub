@@ -95,6 +95,8 @@ public enum HealthEngine {
         for index in result.milestones.indices {
             let item = result.milestones[index]
             if item.dayOffset != nil && (item.fixedDate?.isEmpty ?? true) {
+                // A day chosen for the old sprint's round, done or gone by, is not the new one's.
+                if item.completed || (item.movedDate.map { $0 < startDate } ?? false) { result.milestones[index].movedDate = nil }
                 result.milestones[index].completed = false
                 // External records must be reconciled explicitly by the connections workflow.
             }

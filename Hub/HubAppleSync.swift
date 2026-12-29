@@ -2,12 +2,15 @@ import Foundation
 import Observation
 @preconcurrency import EventKit
 import HubCore
+import UIKit
 
 /// Where linked reminders and events are read and written: EventKit in the app, a stand-in in screen tests.
 @MainActor protocol AppleRecords {
     /// nil for an app Hub has not been given access to. Never asks for it.
     func read() async -> (reminders: [LinkedSync.Record]?, events: [LinkedSync.Record]?)
     /// Writes what it can of `writes` to the items the last `read` found, and returns those written.
+    /// Whether an item not among those read exists all the same.
+    func stillThere(_ key: LinkedKey, plan: PlanData) -> Bool
     func write(_ writes: [LinkedSync.Write], plan: PlanData) -> [LinkedSync.Write]
 }
 
@@ -22,6 +25,8 @@ final class HubAppleSync {
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var observer: NSObjectProtocol?
     @ObservationIgnored private var last: Task<Void, Never>?
+    /// What a pass could not find, and since when: only one still missing on a later look is reported deleted.
+    @ObservationIgnored private var suspected: [LinkedKey: Date] = [:]
 
     init() {
         #if DEBUG
@@ -66,8 +71,17 @@ final class HubAppleSync {
         await next.value
     }
 
+    private func lookAgain(store: PlanStore) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            await run(store: store)
+        }
+    }
+
     private func pass(store: PlanStore, now: Date) async {
         guard store.recovery == nil, !store.isSample, !(records is HubScheduleService) || Self.mayReachApple else { return }
+        // Nothing is written behind the person's back: an action run by Siri is taken up when Hub next opens.
+        guard UIApplication.shared.applicationState != .background else { return }
         let read = await records.read()
         guard read.reminders != nil || read.events != nil else { return }
         // Nothing below waits, so the plan cannot change between being read and being written back.
@@ -75,7 +89,12 @@ final class HubAppleSync {
         let observed = LinkedSync.observe(store.data, reminders: read.reminders, events: read.events, today: today,
                                           amount: HubFormat.fullRupees)
         let automatic = store.connections.sync?.isAutomatic ?? true
-        let result = LinkedSync.reconcile(store.data, observed: observed, today: today, automatic: automatic)
+        let looked = LinkedSync.confirmGone(observed, stillThere: { records.stillThere($0, plan: store.data) },
+                                            suspected: Set(suspected.filter { now.timeIntervalSince($0.value) >= 4 }.keys))
+        let fresh = !looked.suspected.isSubset(of: suspected.keys)
+        suspected = Dictionary(uniqueKeysWithValues: looked.suspected.map { ($0, suspected[$0] ?? now) })
+        if fresh { lookAgain(store: store) }
+        let result = LinkedSync.reconcile(store.data, observed: looked.observed, today: today, automatic: automatic)
         if result.plan.hubConnections?.sync != store.data.hubConnections?.sync { store.data = result.plan }
         guard !result.writes.isEmpty else { return }
         let written = records.write(result.writes, plan: store.data)
@@ -111,6 +130,8 @@ final class HubAppleSync {
 @MainActor final class MovedRecordsStub: AppleRecords {
     static let argument = "-HubScheduleStubMoved"
     private var first: [LinkedSync.Record]?
+
+    func stillThere(_ key: LinkedKey, plan: PlanData) -> Bool { false }
 
     func read() async -> (reminders: [LinkedSync.Record]?, events: [LinkedSync.Record]?) {
         if let first {

@@ -450,8 +450,10 @@ final class HubScheduleService {
                 try events.save(reminder, commit: false)
                 saved.append((milestone.id, reminder))
             }
+            let dropped = plan.removals.compactMap { LinkedSync.key(removed: $0.url, in: .reminders) }
             for reminder in plan.removals { try events.remove(reminder, commit: false) }
             try events.commit()
+            for key in dropped { store.data.hubConnections?.sync?.items?[key.raw] = nil }
             for (id, reminder) in saved {
                 if let index = next.milestones.firstIndex(where: { $0.id == id }) { next.milestones[index].reminderID = reminder.calendarItemIdentifier }
             }
@@ -591,7 +593,9 @@ final class HubScheduleService {
         // Every event is passed in: Hub's own by their marker, and the owner's repeating series so
         // the planner can adopt one that is already the same block instead of adding a copy.
         let occurrences = recent.map(occurrence)
-        let routinePlan = HealthCalendarPlanner.routines(workspace: workspace, occurrences: occurrences, now: now) { id in
+        let replacing = store.connections.sync?.isAutomatic ?? true ? LinkedSync.routinesToReplace(store.data) : []
+        let routinePlan = HealthCalendarPlanner.routines(workspace: workspace, occurrences: occurrences, now: now,
+                                                         replacing: replacing) { id in
             ending[id].map { $0.map { stamp($0.item) }.joined(separator: ";") } ?? UUID().uuidString
         }
         var rows = routinePlan.rows
@@ -699,6 +703,7 @@ final class HubScheduleService {
         let backup = try saveBackup(kind: "calendar", records: plan.removals.map(\.item) + plan.leftovers + plan.milestones.compactMap { $0.1 })
         var next = store.healthWorkspace
         var savedMilestones: [(String, EKEvent)] = []
+        let dropped = (plan.removals.map(\.item) + plan.leftovers).compactMap { LinkedSync.key(removed: $0.url, in: .calendar) }
         do {
             let calendar = try destination(.event, resolvedID: plan.resolvedID)
             for old in plan.removals { try events.remove(old.item, span: span(old.span), commit: false) }
@@ -737,6 +742,7 @@ final class HubScheduleService {
             store.connections.lastCalendarSync = ISO8601DateFormatter().string(from: Date())
         } catch { events.reset(); preparedCalendar = nil; throw error }
         preparedCalendar = nil
+        for key in dropped { store.data.hubConnections?.sync?.items?[key.raw] = nil }
         await HubAppleSync.shared.run(store: store)
         let count = plan.additions.count + plan.removedSeries + plan.leftovers.count + savedMilestones.count
         let old = plan.leftovers.isEmpty ? "" : ", \(plan.leftovers.count) old checkpoint blocks removed"

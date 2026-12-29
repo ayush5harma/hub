@@ -83,8 +83,12 @@ public enum LinkedSync {
         var sync = before
         var items = sync.items ?? [:]
         var writes: [Write] = []
-        for raw in items.keys where LinkedKey(raw: raw).map({ plan.linkedTitle($0.item) == nil }) ?? true {
-            items[raw] = nil
+        let stopped = Set((plan.healthWorkspace?.habits ?? []).filter { !$0.enabled || $0.appleCoverage != nil }.map(\.id))
+        for raw in items.keys {
+            guard let key = LinkedKey(raw: raw), plan.linkedTitle(key.item) != nil,
+                  !(key.item.kind == .routine && stopped.contains(key.item.id)) else { items[raw] = nil; continue }
+            // A doubt is worked out afresh each pass; one left from an item no longer seen blocked its preview.
+            items[raw]?.check = nil
         }
         var order: [LinkedItem] = []
         var groups: [LinkedItem: [Observation]] = [:]
@@ -126,6 +130,27 @@ public enum LinkedSync {
         return AppleSync.cleanTitle(text) ?? ""
     }
 
+    /// The same, for a title the plan holds as `own`: an amount Hub appended earlier is not the person's words
+    /// either, or changing it in Hub read as a rename and doubled it (29 Dec 2026).
+    public static func ownTitle(_ found: String, suffix: String?, own: String) -> String {
+        if let clean = AppleSync.cleanTitle(found), clean == own { return clean }
+        let text = ownTitle(found, suffix: suffix)
+        guard text == AppleSync.cleanTitle(found) else { return text }
+        return text.replacing(/[ ]· -?₹[0-9,]+(\.[0-9]+)?$/, with: "")
+    }
+
+    /// Which of the values an Undo put back still stand. The date and the title are held apart, so renaming
+    /// afterwards does not send the undone date out.
+    static func holds(_ state: LinkedState, _ plan: PlanData, _ item: LinkedItem) -> (date: Bool, title: Bool) {
+        guard let held = state.held else { return (false, false) }
+        func parts(_ value: String) -> (Substring, Substring) {
+            let split = value.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+            return (split[0], split.count > 1 ? split[1] : "")
+        }
+        let then = parts(held), now = parts(plan.linkedHoldValue(item))
+        return (then.0 == now.0, then.1 == now.1)
+    }
+
     private static func store(_ sync: AppleSync, in plan: inout PlanData) {
         var connections = plan.hubConnections ?? HubConnections()
         connections.sync = sync
@@ -150,11 +175,11 @@ public enum LinkedSync {
         for observation in observed {
             let raw = observation.key.raw
             var state = items[raw] ?? LinkedState()
-            let moved = state.base != nil && state.base != observation.base
+            var moved = state.base != nil && observation.base != nil && state.base != observation.base
             guard let found = observation.found else {
                 // Never seen here is not deleted, and one left behind by a new sprint is the preview's.
                 guard state.link != nil else { continue }
-                if moved { items[raw] = nil; continue }
+                if moved || (item.kind == .routine && state.link != observation.base) { items[raw] = nil; continue }
                 state.removed = state.removed ?? today
                 state.check = nil
                 state.held = nil
@@ -167,6 +192,14 @@ public enum LinkedSync {
             state.link = found.link
             state.removed = nil
             state.check = nil
+            if state.when == nil, observation.base != nil, let outside = found.moment,
+               let earlier = earlierSprint(of: item, on: outside, in: plan) {
+                // A new sprint saved before anything was recorded: this is the day it has not been moved from
+                // yet, which the preview's batch does.
+                state.when = outside.text
+                state.base = earlier
+                moved = true
+            }
             var side = Side(observation: observation, found: found, state: state, sprintMoved: moved)
             side.write.key = observation.key
             sides.append(side)
@@ -181,6 +214,21 @@ public enum LinkedSync {
         }
     }
 
+    /// The base of an earlier sprint that put this checkpoint on the day Apple's app still shows.
+    private static func earlierSprint(of item: LinkedItem, on outside: LinkedMoment, in plan: PlanData) -> String? {
+        guard item.kind == .checkpoint, let workspace = plan.healthWorkspace, let mine = plan.linkedMoment(item),
+              !mine.matches(outside) else { return nil }
+        for cycle in workspace.archivedCycles.reversed() {
+            var then = workspace
+            then.startDate = cycle.startDate
+            if let milestone = cycle.milestones.first(where: { $0.id == item.id }),
+               HealthEngine.scheduledDate(for: milestone, in: then) == outside.day {
+                return "\(cycle.cycleID)|\(cycle.startDate)"
+            }
+        }
+        return nil
+    }
+
     private static func settleDone(_ item: LinkedItem, _ sides: inout [Side], plan: inout PlanData, automatic: Bool) {
         for index in sides.indices {
             guard let outside = sides[index].found.done, let mine = plan.linkedDone(item) else { continue }
@@ -192,7 +240,8 @@ public enum LinkedSync {
             case .adopt where automatic:
                 plan.setLinkedDone(outside, item)
                 sides[index].state.done = outside
-            case .write where automatic && sides[index].found.writable: sides[index].write.done = mine
+            case .write where automatic && sides[index].found.writable && !sides[index].sprintMoved:
+                sides[index].write.done = mine
             case .check where automatic:
                 sides[index].checks.append(outside ? "It is ticked in \(sides[index].app.name) and open in Hub."
                                            : "It is open in \(sides[index].app.name) and ticked in Hub.")
@@ -244,7 +293,7 @@ public enum LinkedSync {
                                                      previousDate: unread == nil ? previous.date : unread?.previousDate,
                                                      previousTime: unread == nil ? previous.time : unread?.previousTime)
         }
-        let held = sides.contains { $0.state.held == plan.linkedHoldValue(item) }
+        let held = sides.contains { holds($0.state, plan, item).date }
         for index in sides.indices {
             guard let outside = sides[index].found.moment, let verdict = result(sides[index], mine) else { continue }
             switch verdict {
@@ -280,7 +329,7 @@ public enum LinkedSync {
                 let unread = sides[index].state.retitle.flatMap { $0.seen == true ? nil : $0 }
                 sides[index].state.retitle = LinkedChange(on: today, from: unread?.from ?? mine, to: outside)
             case .write where automatic && theirs && sides[index].found.writable
-                    && sides[index].state.held != plan.linkedHoldValue(item):
+                    && !holds(sides[index].state, plan, item).title:
                 sides[index].write.title = mine
             case .check where automatic:
                 sides[index].checks.append("Hub calls it “\(mine)” and \(app) “\(outside)”.")

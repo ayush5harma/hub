@@ -270,7 +270,8 @@ import XCTest
 
     private func allowIfAsked() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        for label in ["Allow Full Access", "Allow", "OK"] {
+        // Only the wording of a full-access request: on a device any other alert is not this test's to answer.
+        for label in ["Allow Full Access"] {
             let button = springboard.buttons[label]
             if button.waitForExistence(timeout: 2) { button.tap(); return }
         }
