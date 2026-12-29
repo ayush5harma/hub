@@ -59,7 +59,13 @@ taught it, so read the code it points at before altering that behaviour.
   `Hub/HealthRecordRules.swift`, which the EventKit code calls; change a rule
   there with a test per case, and never add a delete that skips them. Nothing
   is changed before the person sees the list and taps Apply. No test may touch
-  the real Reminders or Calendar.
+  the real Reminders or Calendar; `EventKitLiveFlowTests` runs the real
+  framework on a simulator only, when `TEST_RUNNER_HUB_EVENTKIT_LIVE=1`. Run it
+  after any change to these rules: the fakes missed four defects it found.
+  Measured there (iOS 27.0 local store): an occurrence changed by hand has no
+  recurrence rule and its own identifier, so group a series by external
+  identifier without "/RID=" and remove such occurrences one by one; compare
+  dates read back by field, never with `==`.
 - `Shared/HubBuildConfig.swift` is the only place build identity is read. A
   build someone makes for themselves follows no repository for updates unless
   its `build.json` names one (`updateRepository`); the published build follows
