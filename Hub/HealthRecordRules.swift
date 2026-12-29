@@ -312,13 +312,40 @@ extension HealthCalendarPlanner {
 
     // MARK: plain values
 
-    /// What to delete to end one series from now on, in the order to delete it: each changed occurrence
-    /// by itself, then the series from its next regular one, never a past one. Removing "this and future"
-    /// takes changed occurrences after that one but leaves those before it (iOS 27.0, 29 Dec 2026).
-    static func seriesRemoval<Item>(_ items: [Item], detached: (Item) -> Bool, start: (Item) -> Date, now: Date) -> [(item: Item, span: RemovalSpan)] {
+    /// Whether a series is Hub's to end: its regular occurrences carry the link, not only a changed one.
+    /// Those ahead decide; a past link counts only when no regular occurrence is left ahead.
+    static func isHubSeries(_ series: [Occurrence], now: Date) -> Bool {
+        let regular = series.filter { !$0.detached }
+        let ahead = regular.filter { ($0.start ?? now) >= now }
+        return (ahead.isEmpty ? regular : ahead).contains { isRoutineMarker(URL(string: $0.marker)) }
+    }
+
+    /// Why one changed occurrence of a routine series is the person's own, so that it is never removed;
+    /// nil when it goes with its series, as one only moved in time does. `series` is every occurrence of
+    /// it that was read, past ones too.
+    static func keptOccurrenceReason(_ occurrence: Occurrence, in series: [Occurrence], now: Date) -> String? {
+        guard occurrence.detached else { return nil }
+        guard isRoutineMarker(URL(string: occurrence.marker)) else { return "You removed Hub's link from this occurrence; Hub leaves it." }
+        guard isHubSeries(series, now: now), let regular = series.last(where: { !$0.detached && isRoutineMarker(URL(string: $0.marker)) }) else {
+            return "Only this changed occurrence of its series carries Hub's link; Hub leaves it."
+        }
+        guard occurrence.title == regular.title else { return "You renamed this occurrence; Hub leaves it." }
+        return occurrence.notes == regular.notes ? nil : "You changed this occurrence's notes; Hub leaves it."
+    }
+
+    /// What to delete to end one series from now on, in the order to delete it. "This and future" also
+    /// takes every changed occurrence first dated at or after the one it starts from, wherever that has
+    /// been moved since, even into the past (iOS 27.0, 29 Dec 2026). So it starts after the last one that
+    /// must stay (the person's own, or one now in the past), and the occurrences before that go one by one.
+    static func seriesRemoval<Item>(_ items: [Item], detached: (Item) -> Bool, kept: (Item) -> Bool,
+                                    start: (Item) -> Date, original: (Item) -> Date, now: Date) -> [(item: Item, span: RemovalSpan)] {
         let ahead = items.filter { start($0) >= now }.sorted { start($0) < start($1) }
-        return ahead.filter(detached).map { ($0, blockRemovalSpan) }
-            + ahead.filter { !detached($0) }.prefix(1).map { ($0, seriesRemovalSpan) }
+        let regular = ahead.filter { !detached($0) }
+        let moved = ahead.filter { detached($0) && !kept($0) }
+        let stays = items.filter { detached($0) && (kept($0) || start($0) < now) }.map { original($0) }.max()
+        let cut = regular.firstIndex { item in stays.map { original(item) > $0 } ?? true }
+        return (moved + regular.prefix(cut ?? regular.count)).map { ($0, blockRemovalSpan) }
+            + (cut.map { [(regular[$0], seriesRemovalSpan)] } ?? [])
     }
 
     /// The day an instant falls on where it was written, so a block read after travelling keeps its date.

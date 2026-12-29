@@ -331,7 +331,8 @@ final class HealthRecordRulesTests: XCTestCase {
 
     func testASeriesGoesFromItsNextOccurrenceOnwards() {
         let items = [("s", "2030-02-01"), ("s", "2030-04-02"), ("s", "2030-04-01")]
-        let targets = Rules.seriesRemoval(items, detached: { _ in false }, start: { self.instant($0.1) }, now: instant("2030-03-02"))
+        let targets = Rules.seriesRemoval(items, detached: { _ in false }, kept: { _ in false }, start: { self.instant($0.1) },
+                                          original: { self.instant($0.1) }, now: instant("2030-03-02"))
         XCTAssertEqual(targets.map(\.item.1), ["2030-04-01"], "never a past one")
         XCTAssertEqual(Rules.seriesRemovalSpan, .thisAndFuture)
     }
@@ -358,11 +359,16 @@ final class HealthRecordRulesTests: XCTestCase {
     }
 
     /// One daily series as EventKit gives it after its owner moved the next occurrence (29 Dec 2026).
-    private func walk(_ day: String, changed: Bool = false, cycle: String = "now", notes: String? = nil) -> Rules.Occurrence {
-        .init(seriesID: Rules.seriesKey(external: changed ? "S/RID=1" : "S", item: changed ? "B" : "A", detached: changed),
-              marker: Rules.marker("routine", "walk", cycle: cycle).absoluteString, notes: notes, title: "Health · Walk",
-              start: instant(day), detached: changed)
+    private func walk(_ day: String, changed: Bool = false, cycle: String = "now", notes: String? = nil,
+                      title: String = "Health · Walk", series: String = "S", linked: Bool = true) -> Rules.Occurrence {
+        .init(seriesID: Rules.seriesKey(external: changed ? "\(series)/RID=1" : series, item: changed ? "B" : "A", detached: changed),
+              marker: linked ? Rules.marker("routine", "walk", cycle: cycle).absoluteString : "", notes: notes, title: title,
+              start: instant(day), detached: changed, id: "\(series) \(day)")
     }
+    private func routines(_ items: [Rules.Occurrence]) -> Rules.RoutinePlan {
+        Rules.routines(workspace: walking, occurrences: items, now: instant("2030-03-02")) { $0 }
+    }
+    private func detail(_ plan: Rules.RoutinePlan, _ id: String) -> String { plan.rows.first { $0.id == id }?.detail ?? "" }
     private var walking: HealthWorkspace {
         HealthWorkspace(cycleID: "now", startDate: "2030-03-01", habits: [HealthHabit(id: "walk", title: "Walk", time: "07:00")],
                         archivedCycles: [HealthCycleArchive(cycleID: "old", startDate: "2030-01-01", durationDays: 60, milestones: [])])
@@ -372,7 +378,7 @@ final class HealthRecordRulesTests: XCTestCase {
         let signature = Rules.routineSignature(walking.habits[0], workspace: walking)
         let items = [walk("2030-03-03", changed: true, notes: "Moved, with my own note."), walk("2030-03-04", notes: signature)]
         let result = Rules.routines(workspace: walking, occurrences: items, now: instant("2030-03-02")) { $0 }
-        XCTAssertEqual(result.rows.map(\.action), ["Keep"])
+        XCTAssertEqual(result.rows.map(\.action), ["Check", "Keep"])
         XCTAssertEqual(result.removals, [])
     }
 
@@ -381,23 +387,156 @@ final class HealthRecordRulesTests: XCTestCase {
         let result = Rules.routines(workspace: walking, occurrences: items, now: instant("2030-03-02")) { $0 }
         XCTAssertEqual(result.removals, ["S"])
         let row = result.rows.first { $0.id == "remove-S" }
-        XCTAssertTrue(row?.detail.contains("Includes 1 occurrence you changed by hand.") == true, row?.detail ?? "")
+        XCTAssertTrue(row?.detail.contains("Also removes what you moved: 2030-03-03 Health · Walk.") == true, row?.detail ?? "")
         XCTAssertEqual(result.rows.filter { $0.action == "Remove future" }.count, 1)
         let untouched = Rules.routines(workspace: walking, occurrences: [walk("2030-03-04", cycle: "old")], now: instant("2030-03-02")) { $0 }
-        XCTAssertFalse(untouched.rows.contains { $0.detail.contains("changed by hand") })
-        let replaced = Rules.routines(workspace: walking, occurrences: [walk("2030-03-03", changed: true), walk("2030-03-04", notes: "older")],
+        XCTAssertFalse(untouched.rows.contains { $0.detail.contains("you moved") })
+        let replaced = Rules.routines(workspace: walking,
+                                      occurrences: [walk("2030-03-03", changed: true, notes: "older"), walk("2030-03-04", notes: "older")],
                                       now: instant("2030-03-02")) { $0 }
         XCTAssertEqual(replaced.rows.first?.action, "Replace future")
-        XCTAssertTrue(replaced.rows.first?.detail.contains("Includes 1 occurrence you changed by hand.") == true)
+        XCTAssertTrue(replaced.rows.first?.detail.contains("Also removes what you moved: 2030-03-03 Health · Walk.") == true)
     }
 
     /// Measured 29 Dec 2026: removing "this and future" from the first regular occurrence takes changed
     /// ones after it and leaves those before it, so each is removed by itself, first.
     func testEndingASeriesRemovesItsChangedOccurrencesAndThenTheRest() {
         let items = [("moved", true, "2030-03-03"), ("past", true, "2030-02-01"), ("first", false, "2030-03-04"), ("next", false, "2030-03-05")]
-        let targets = Rules.seriesRemoval(items, detached: { $0.1 }, start: { self.instant($0.2) }, now: instant("2030-03-02"))
+        let targets = Rules.seriesRemoval(items, detached: { $0.1 }, kept: { _ in false }, start: { self.instant($0.2) },
+                                          original: { self.instant($0.2) }, now: instant("2030-03-02"))
         XCTAssertEqual(targets.map(\.item.0), ["moved", "first"])
         XCTAssertEqual(targets.map(\.span), [.thisOccurrence, .thisAndFuture])
+    }
+
+    /// "Doctor instead", changed with "only this event", keeps the series' link (29 Dec 2026).
+    func testARenamedOccurrenceIsThePersonsOwn() {
+        let plan = routines([walk("2030-03-03", changed: true, cycle: "old", title: "Doctor instead"), walk("2030-03-04", cycle: "old")])
+        let own = plan.rows.first { $0.id == "routine-check-S 2030-03-03" }
+        XCTAssertEqual(own?.action, "Check")
+        XCTAssertEqual(own?.title, "Doctor instead")
+        XCTAssertEqual(own?.detail, "Dated 2030-03-03. You renamed this occurrence; Hub leaves it.")
+        XCTAssertEqual(plan.removals, ["S"])
+        XCTAssertFalse(detail(plan, "remove-S").contains("you moved"), "it is not among what goes")
+        let kept = routines([walk("2030-03-03", changed: true, title: "Doctor instead"),
+                             walk("2030-03-04", notes: Rules.routineSignature(walking.habits[0], workspace: walking))])
+        XCTAssertEqual(kept.rows.map(\.action), ["Check", "Keep"], "also while the series stays")
+    }
+
+    func testAnOccurrenceWithoutHubsLinkIsThePersonsOwn() {
+        let plan = routines([walk("2030-03-03", changed: true, cycle: "old", linked: false), walk("2030-03-04", cycle: "old")])
+        XCTAssertEqual(detail(plan, "routine-check-S 2030-03-03"), "Dated 2030-03-03. You removed Hub's link from this occurrence; Hub leaves it.")
+        XCTAssertFalse(detail(plan, "remove-S").contains("you moved"))
+    }
+
+    /// The person cleared the link on the series itself; one changed occurrence still has it.
+    func testASeriesIsHubsOnlyThroughItsRegularOccurrences() {
+        for cycle in ["old", "now"] {
+            let plan = routines([walk("2030-03-03", changed: true, cycle: cycle), walk("2030-03-04", linked: false)])
+            XCTAssertEqual(plan.removals, [], cycle)
+            XCTAssertFalse(plan.rows.contains { $0.action == "Remove future" || $0.action == "Replace future" }, cycle)
+            XCTAssertEqual(detail(plan, "routine-check-S 2030-03-03"),
+                           "Dated 2030-03-03. Only this changed occurrence of its series carries Hub's link; Hub leaves it.", cycle)
+        }
+    }
+
+    /// After a restart the renamed one is all that is left ahead of the old series, beside the new one.
+    func testASurvivingRenamedOccurrenceNeitherConflictsNorIsRemoved() {
+        let signature = Rules.routineSignature(walking.habits[0], workspace: walking)
+        for cycle in ["old", "now"] {
+            let plan = routines([walk("2030-03-01", cycle: cycle), walk("2030-03-03", changed: true, cycle: cycle, title: "Doctor instead"),
+                                 walk("2030-03-04", notes: signature, series: "T")])
+            XCTAssertEqual(plan.rows.map(\.action), ["Check", "Keep"], cycle)
+            XCTAssertEqual(plan.removals, [], cycle)
+        }
+    }
+
+    /// At a sprint's end the only occurrence ahead may be a moved one: it is still the series'.
+    func testAMovedOccurrenceAloneAheadStillBelongsToItsSeries() {
+        let past = walk("2030-03-01", cycle: "old")
+        let plan = routines([past, walk("2030-03-03", changed: true, cycle: "old")])
+        XCTAssertEqual(plan.removals, ["S"])
+        XCTAssertTrue(detail(plan, "remove-S").hasPrefix("Next on 2030-03-03."), detail(plan, "remove-S"))
+    }
+
+    func testEachSeriesNamesOnlyItsOwnMovedOccurrences() {
+        let plan = routines([walk("2030-03-03", changed: true, cycle: "old"), walk("2030-03-04", cycle: "old"),
+                             walk("2030-03-05", changed: true, cycle: "old", series: "T"), walk("2030-03-06", cycle: "old", series: "T")])
+        XCTAssertTrue(detail(plan, "remove-S").hasSuffix("you moved: 2030-03-03 Health · Walk."), detail(plan, "remove-S"))
+        XCTAssertTrue(detail(plan, "remove-T").hasSuffix("you moved: 2030-03-05 Health · Walk."), detail(plan, "remove-T"))
+    }
+
+    /// "This and future" takes a changed occurrence by its original date, wherever it has been moved
+    /// (iOS 27.0, 29 Dec 2026), so what stays is stepped around: the regular ones before it go singly.
+    func testEndingASeriesStepsAroundAnOccurrenceThePersonKeeps() {
+        let items: [(String, Bool, String, String)] = [
+            ("a", false, "2030-03-03", "2030-03-03"), ("b", false, "2030-03-04", "2030-03-04"),
+            ("kept", true, "2030-03-20", "2030-03-05"), ("c", false, "2030-03-06", "2030-03-06"),
+            ("d", false, "2030-03-07", "2030-03-07")]
+        func targets(_ items: [(String, Bool, String, String)]) -> [(String, Rules.RemovalSpan)] {
+            Rules.seriesRemoval(items, detached: { $0.1 }, kept: { $0.0 == "kept" }, start: { self.instant($0.2) },
+                                original: { self.instant($0.3) }, now: self.instant("2030-03-02")).map { ($0.item.0, $0.span) }
+        }
+        XCTAssertEqual(targets(items).map(\.0), ["a", "b", "c"])
+        XCTAssertEqual(targets(items).map(\.1), [.thisOccurrence, .thisOccurrence, .thisAndFuture])
+        XCTAssertEqual(targets(Array(items.prefix(3))).map(\.1), [.thisOccurrence, .thisOccurrence], "nothing after it to cut from")
+    }
+
+    func testAnOccurrenceMovedIntoThePastIsNotTakenWithItsSeries() {
+        let items: [(String, Bool, String, String)] = [
+            ("a", false, "2030-03-03", "2030-03-03"), ("past", true, "2030-02-01", "2030-03-04"), ("b", false, "2030-03-05", "2030-03-05")]
+        let targets = Rules.seriesRemoval(items, detached: { $0.1 }, kept: { _ in false }, start: { self.instant($0.2) },
+                                          original: { self.instant($0.3) }, now: instant("2030-03-02"))
+        XCTAssertEqual(targets.map(\.item.0), ["a", "b"])
+        XCTAssertEqual(targets.map(\.span), [.thisOccurrence, .thisAndFuture])
+    }
+
+    /// Renamed mid-sprint, then restart, Apply and Undo: the survivor still carries the notes of the
+    /// sprint the plan is back on, and was read as that sprint's live series, so nothing was made again.
+    func testUndoingARestartRecreatesTheSeriesBesideARenamedSurvivor() {
+        let signature = Rules.routineSignature(walking.habits[0], workspace: walking)
+        let plan = routines([walk("2030-03-01", notes: signature),
+                             walk("2030-03-03", changed: true, notes: signature, title: "Doctor instead"),
+                             walk("2030-03-04", cycle: "old", notes: "the restart's", series: "T")])
+        XCTAssertEqual(plan.rows.map(\.action), ["Check", "Create", "Remove future"])
+        XCTAssertEqual(plan.removals, ["T"])
+        XCTAssertEqual(plan.additions.map(\.title), ["Health · Walk"])
+    }
+
+    func testAChangedOccurrenceWithOtherNotesIsThePersonsOwn() {
+        let plan = routines([walk("2030-03-03", changed: true, cycle: "old", notes: "Ask about the knee."),
+                             walk("2030-03-04", cycle: "old", notes: "hub")])
+        XCTAssertEqual(detail(plan, "routine-check-S 2030-03-03"), "Dated 2030-03-03. You changed this occurrence's notes; Hub leaves it.")
+        XCTAssertFalse(detail(plan, "remove-S").contains("you moved"))
+    }
+
+    /// A linked past does not make a series Hub's when what is ahead of it no longer carries the link.
+    func testASeriesIsJudgedByItsRegularOccurrencesAhead() {
+        for cycle in ["old", "now"] {
+            let plan = routines([walk("2030-03-01", cycle: cycle), walk("2030-03-03", changed: true, cycle: cycle),
+                                 walk("2030-03-04", linked: false)])
+            XCTAssertEqual(plan.removals, [], cycle)
+            XCTAssertEqual(detail(plan, "routine-check-S 2030-03-03"),
+                           "Dated 2030-03-03. Only this changed occurrence of its series carries Hub's link; Hub leaves it.", cycle)
+        }
+    }
+
+    /// Only changed occurrences ahead: the series is read from the one that was only moved.
+    func testAMovedOccurrenceAndNotAnAppointmentSpeaksForItsSeries() {
+        let signature = Rules.routineSignature(walking.habits[0], workspace: walking)
+        let plan = routines([walk("2030-03-01", notes: signature),
+                             walk("2030-03-03", changed: true, notes: "Ask about the knee.", title: "Doctor instead"),
+                             walk("2030-03-05", changed: true, notes: signature)])
+        XCTAssertEqual(plan.rows.map(\.action), ["Check", "Keep"])
+    }
+
+    func testNextOnSkipsWhatStays() {
+        let plan = routines([walk("2030-03-03", changed: true, cycle: "old", title: "Doctor instead"), walk("2030-03-04", cycle: "old")])
+        XCTAssertTrue(detail(plan, "remove-S").hasPrefix("Next on 2030-03-04."), detail(plan, "remove-S"))
+    }
+
+    func testOnlyHubsSeriesGetCheckRows() {
+        let plan = routines([walk("2030-03-03", changed: true, title: "Dentist", linked: false), walk("2030-03-04", linked: false)])
+        XCTAssertFalse(plan.rows.contains { $0.action == "Check" }, "the owner's own series is not Hub's to speak of")
     }
 
     func testABlocksDayIsReadWhereItWasWritten() {
