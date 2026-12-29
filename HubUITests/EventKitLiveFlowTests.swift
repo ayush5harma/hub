@@ -217,13 +217,19 @@ import XCTest
         let second = try XCTUnwrap(events(titled: title).filter { $0.startDate > Date() }.dropFirst().first)
         second.title = "Doctor instead"
         try store.save(second, span: .thisEvent, commit: true)
+        store.reset()
+        let annotated = try XCTUnwrap(events(titled: title).filter { $0.startDate > Date() && !$0.isDetached }.dropFirst(4).first)
+        annotated.notes = "Ask about the knee."
+        let annotatedStart = text(annotated.startDate)
+        try store.save(annotated, span: .thisEvent, commit: true)
         let started = text(Date())
         let start = await dump("two Morning walks moved, one moved to yesterday, one renamed").events
         let edited = start.filter { $0.title == title }
         let doctor = start.filter { $0.title == "Doctor instead" }
         let past = edited.filter { $0.start < started }
-        let moved = edited.filter { $0.detached && $0.start >= started }
-        XCTAssertEqual([doctor.count, past.count, moved.count], [1, 1, 2])
+        let noted = edited.filter { $0.start == annotatedStart }
+        let moved = edited.filter { $0.detached && $0.start >= started && $0.start != annotatedStart }
+        XCTAssertEqual([doctor.count, past.count, moved.count, noted.count], [1, 1, 2, 1])
 
         try openConnections()
         let shown = try preview("Calendar")
@@ -232,6 +238,8 @@ import XCTest
         let own = shown.filter { $0.title == "Doctor instead" }
         XCTAssertEqual(own.map(\.action), ["Check"])
         XCTAssertTrue(own.first?.detail.contains("You renamed this occurrence; Hub leaves it.") == true, own.first?.detail ?? "")
+        XCTAssertTrue(shown.contains { $0.action == "Check" && $0.detail.contains("You changed this occurrence's notes; Hub leaves it.") },
+                      "the annotated walk is pointed out")
         try restartToday()
         let moving = try moveRows()
         let ends = moving.filter { $0.detail.hasPrefix("Health · Morning walk, Remove future,") }
@@ -244,9 +252,9 @@ import XCTest
         XCTAssertEqual(after.filter { $0.title == "Doctor instead" }.map(\.fingerprint), doctor.map(\.fingerprint),
                        "the appointment survives")
         let old = Set(edited.map(\.url))
-        XCTAssertEqual(after.filter { old.contains($0.url) && $0.title == title }.map(\.fingerprint), past.map(\.fingerprint),
-                       "of the old walks only the one moved into the past is left")
-        let ahead = after.filter { $0.title == title && $0.start >= started }
+        XCTAssertEqual(after.filter { old.contains($0.url) && $0.title == title }.map(\.fingerprint), (past + noted).map(\.fingerprint),
+                       "of the old walks only the past one and the annotated one are left")
+        let ahead = after.filter { $0.title == title && $0.start >= started && !old.contains($0.url) }
         XCTAssertEqual(Set(ahead.map(\.url)).count, 1, "one Morning walk cycle ahead")
         XCTAssertEqual(Set(ahead.map(\.day)).count, ahead.count, "no day holds two Morning walks")
         tap("health.move.done")
@@ -299,6 +307,11 @@ import XCTest
         let started = Date()
         let past = await dump("Evening walk backdated a week").events.filter { $0.title == title && $0.start < text(started) }
         XCTAssertGreaterThanOrEqual(past.count, 6)
+        let renamed = try XCTUnwrap(events(titled: title).filter { $0.startDate > started }.dropFirst(2).first)
+        renamed.title = "Cinema instead"
+        try store.save(renamed, span: .thisEvent, commit: true)
+        let cinema = await dump("one Evening walk renamed").events.filter { $0.title == "Cinema instead" }
+        XCTAssertEqual(cinema.count, 1)
 
         try restartToday()
         let moving = try moveRows()
@@ -314,6 +327,20 @@ import XCTest
         XCTAssertEqual(after.filter { $0.start < text(started) }.map(\.fingerprint), past.map(\.fingerprint), "the past stays as it was")
         XCTAssertEqual(Set(after.filter { $0.start >= text(started) }.map(\.url)).count, 1, "one cycle ahead")
         XCTAssertEqual(Set(after.map(\.day)).count, after.count, "no day holds two Evening walks")
+
+        tap("health.move.done")
+        tap("health.undoRestart")
+        let undo = app.alerts.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 30))
+        undo.tap()
+        let back = try moveRows()
+        XCTAssertTrue(back.contains { $0.detail.hasPrefix("Evening walk, Create, ") }, "the walks are made again, not called existing")
+        try applyMove()
+        let restored = await dump("after undo Apply").events
+        XCTAssertEqual(restored.filter { $0.title == "Cinema instead" }.map(\.fingerprint), cinema.map(\.fingerprint), "still there")
+        let walks = restored.filter { $0.title == title && $0.start >= text(started) }
+        XCTAssertGreaterThan(walks.count, 30, "the walks ahead are there")
+        XCTAssertEqual(Set(walks.map(\.url)), Set(past.map(\.url)), "of the sprint the plan is back on")
     }
 
     // MARK: - Steps on screen
