@@ -77,15 +77,18 @@ struct HubConnectionsView: View {
                 Section("\(preview.kind) preview · \(preview.destination)") {
                     Text("\(preview.writableCount) proposed changes · \(preview.rows.count) items reviewed")
                         .font(.headline)
+                        .accessibilityIdentifier("connections.headline")
                     ForEach(preview.rows) { item in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(item.title)
+                                Text(item.title).accessibilityIdentifier("connections.row.title.\(item.id)")
                                 Spacer()
                                 Text(item.action).font(.caption.weight(.semibold))
                                     .foregroundStyle(["Conflict", "Check", "Remove", "Remove future"].contains(item.action) ? HubTheme.cautionText : HubTheme.secondaryText)
+                                    .accessibilityIdentifier("connections.row.action.\(item.id)")
                             }
                             Text(item.detail).font(.caption).foregroundStyle(HubTheme.secondaryText)
+                                .accessibilityIdentifier("connections.row.detail.\(item.id)")
                         }
                     }
                     Text("Apply is in the bar below. A private local backup is saved before records are changed. Read the result below for actual counts and any skipped conflicts.")
@@ -93,8 +96,9 @@ struct HubConnectionsView: View {
                 }
             }
             if busy { Section { ProgressView("Working…") } }
-            if let error { Section("Could not complete") { Text(error).foregroundStyle(HubTheme.cautionText).textSelection(.enabled) } }
-            if let feedback { Section("Result") { Text(feedback).textSelection(.enabled) } }
+            if let error { Section("Could not complete") { Text(error).foregroundStyle(HubTheme.cautionText).textSelection(.enabled)
+                .accessibilityIdentifier("connections.error") } }
+            if let feedback { Section("Result") { Text(feedback).textSelection(.enabled).accessibilityIdentifier("connections.result") } }
             if !store.connections.syncNote.isEmpty { Section("Last saved result") { Text(store.connections.syncNote).font(.footnote) } }
             Section("Home Screen widget") {
                 Text(store.widgetMessage ?? "Latest saved summary shared with the Hub widget.")
