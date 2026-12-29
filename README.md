@@ -281,9 +281,11 @@ going there.
   the new year is added.
 - **Rupees only.** The currency is written into the code and the field names.
 - **Reminders and Calendar are kept in step only while Hub is open.** A date,
-  time or tick changed on an item Hub linked shows on the other side, and Hub
-  creates and removes nothing without **Apply**. Reminders you make yourself are
-  not imported.
+  time or tick changed there on an item Hub linked is taken into Hub. A change
+  made in Hub is written there without a preview only after a one-time yes, and
+  Hub creates and removes nothing without **Apply**. Two devices with their own
+  plans and the same reminders take in each other's changes. Reminders you make
+  yourself are not imported.
 - **A plan update can undo a delete.** One that adds an item you have deleted
   brings it back.
 - **Hub looks for calendars and lists by name.** New events from Ask Hub
