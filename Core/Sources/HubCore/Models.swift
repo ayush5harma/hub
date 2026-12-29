@@ -345,6 +345,7 @@ public struct PlanData: Codable, Sendable {
     public static func blank(today: String) -> PlanData {
         var plan = PlanData()
         plan.asOf = today
+        plan.hubConnections = .forNewPlan
         return plan
     }
 }

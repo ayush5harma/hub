@@ -159,7 +159,7 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         one("healthWorkspace", "HealthWorkspace", "the Health area"),
         one("propertyReview", "PropertyReviewData", "what is known about the property's value and papers"),
         one("homeStatus", "HomeStatus", "where the purchase stands: phases, documents, loan, construction"),
-        one("hubConnections", "HubConnections", "written by the app: which Reminders list and calendar it uses"),
+        one("hubConnections", "HubConnections", "which Reminders list and calendars the app uses"),
         one("meetingPreparation", "MeetingPreparation", "notes for a meeting"),
         one("moveIn", "MoveInPlan", "shopping for the move and the house walkthrough"),
         one("insurance", "InsurancePlan", "covers, quotes being compared and an advisor call"),
@@ -761,10 +761,16 @@ TYPES: dict[str, tuple[str, list[F]]] = {
         text("detail"), day("dueDate"), flag("resolved", example=False),
         text("drawID", "the `id` of the draw it is about", "example-draw"),
     ]),
-    "HubConnections": ("Which Apple lists the app uses. The app writes it.", [
+    "HubConnections": ("Which Apple lists and calendars the app uses. The app writes it; the last three are yours to set too.", [
         text("reminderListID", example="example-list"), text("eventCalendarID", example="example-calendar"),
         text("lastReminderSync"), text("lastCalendarSync"), text("syncNote"),
         one("sync", "AppleSync", "written by the app: what keeps linked reminders and events in step"),
+        texts("calendarsLeftAlone", "names of calendars Hub never writes to, matched ignoring case and outer spaces; "
+              "`[]` leaves none alone. Absent, as in a plan from an earlier Hub: `[\"Family\"]`", ["Example shared"]),
+        text("eventCalendarName", "the iCloud calendar new events go to; `\"\"` for the calendar chosen in Connections, "
+             "else the device's default. Absent, as in a plan from an earlier Hub: `\"Calendar\"`"),
+        flag("reminderListByName", "with no list chosen: true looks for one list with Master Plan in its name, then "
+             "Hub Health; false uses the default list. Absent, as in a plan from an earlier Hub: true", False),
     ]),
     "AppleSync": ("Keeping linked reminders and events in step. The app writes it.", [
         flag("automatic", "false turns writing and taking in changes off; on when absent"),

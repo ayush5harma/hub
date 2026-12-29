@@ -317,6 +317,22 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(PlanData.self, from: data).financeWorkspace, finance)
     }
 
+    /// The restore rewrites `hubConnections` to keep this phone's sync record; the name settings stay the file's.
+    func testTheCalendarAndListNamesComeBackFromABackup() throws {
+        var plan = PlanData.blank(today: "2027-01-05")
+        plan.hubConnections?.calendarsLeftAlone = ["Example shared"]
+        plan.hubConnections?.eventCalendarName = "Example work"
+        plan.hubConnections?.reminderListByName = true
+        plan.hubConnections?.sync = AppleSync(agreed: true)
+        try phone.fill("a")
+        try phone.write(planPath, JSONEncoder().encode(plan))
+        let file = try phone.backUp(password: nil)
+        phone.wipe()
+        try phone.restore(file)
+        let restored = try JSONDecoder().decode(PlanData.self, from: XCTUnwrap(phone.files[planPath]))
+        XCTAssertEqual(restored.calendarRules, plan.calendarRules)
+    }
+
     // MARK: writing to Reminders and Calendar is this phone's choice
 
     private func writeSync(_ sync: AppleSync?) throws {

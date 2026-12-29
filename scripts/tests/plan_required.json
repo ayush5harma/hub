@@ -987,7 +987,12 @@
       "others": 3
      }
     }
-   }
+   },
+   "calendarsLeftAlone": [
+    "Example shared"
+   ],
+   "eventCalendarName": "",
+   "reminderListByName": false
   },
   "meetingPreparation": {
    "referenceBrief": [
@@ -1857,6 +1862,9 @@
   "/hubConnections/sync/items/example-link/last/done",
   "/hubConnections/sync/items/example-link/last/title",
   "/hubConnections/sync/items/example-link/others",
+  "/hubConnections/calendarsLeftAlone",
+  "/hubConnections/eventCalendarName",
+  "/hubConnections/reminderListByName",
   "/meetingPreparation",
   "/meetingPreparation/referenceBrief",
   "/meetingPreparation/referenceBrief/0/id",

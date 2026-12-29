@@ -610,5 +610,10 @@
       }
     ]
   },
-  "meetingNotes": ""
+  "meetingNotes": "",
+  "hubConnections": {
+    "calendarsLeftAlone": [],
+    "eventCalendarName": "",
+    "reminderListByName": false
+  }
 }

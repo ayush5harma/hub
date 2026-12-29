@@ -53,7 +53,7 @@ The whole plan: the top level of plan/PersonalPlan.json.
 | `healthWorkspace` | object: [`HealthWorkspace`](#healthworkspace) |  | the Health area |  |
 | `propertyReview` | object: [`PropertyReviewData`](#propertyreviewdata) |  | what is known about the property's value and papers |  |
 | `homeStatus` | object: [`HomeStatus`](#homestatus) |  | where the purchase stands: phases, documents, loan, construction |  |
-| `hubConnections` | object: [`HubConnections`](#hubconnections) |  | written by the app: which Reminders list and calendar it uses |  |
+| `hubConnections` | object: [`HubConnections`](#hubconnections) |  | which Reminders list and calendars the app uses |  |
 | `meetingPreparation` | object: [`MeetingPreparation`](#meetingpreparation) |  | notes for a meeting |  |
 | `moveIn` | object: [`MoveInPlan`](#moveinplan) |  | shopping for the move and the house walkthrough |  |
 | `insurance` | object: [`InsurancePlan`](#insuranceplan) |  | covers, quotes being compared and an advisor call |  |
@@ -1260,7 +1260,7 @@ One thing to settle.
 
 ## HubConnections
 
-Which Apple lists the app uses. The app writes it.
+Which Apple lists and calendars the app uses. The app writes it; the last three are yours to set too.
 
 | Field | Takes | Needed | What it is | Example |
 | --- | --- | --- | --- | --- |
@@ -1270,6 +1270,9 @@ Which Apple lists the app uses. The app writes it.
 | `lastCalendarSync` | text |  |  | `""` |
 | `syncNote` | text |  |  | `""` |
 | `sync` | object: [`AppleSync`](#applesync) |  | written by the app: what keeps linked reminders and events in step |  |
+| `calendarsLeftAlone` | list; each is text |  | names of calendars Hub never writes to, matched ignoring case and outer spaces; `[]` leaves none alone. Absent, as in a plan from an earlier Hub: `["Family"]` | `["Example shared"]` |
+| `eventCalendarName` | text |  | the iCloud calendar new events go to; `""` for the calendar chosen in Connections, else the device's default. Absent, as in a plan from an earlier Hub: `"Calendar"` | `""` |
+| `reminderListByName` | true or false |  | with no list chosen: true looks for one list with Master Plan in its name, then Hub Health; false uses the default list. Absent, as in a plan from an earlier Hub: true | `false` |
 
 ## AppleSync
 
