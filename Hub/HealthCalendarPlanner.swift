@@ -218,8 +218,9 @@ enum HealthCalendarPlanner {
         }
         // A series is removed once even when its occurrences carry several markers (a detached
         // occurrence edited elsewhere); removing the same event twice would fail the whole apply.
-        // Only a series of a sprint this plan has had is ended. Another device with its own plan writes the
-        // same kind of link under its own cycle, and ending it would take that device's blocks (29 Dec 2026).
+        // A series is ended when it is of a sprint this plan has had, or of an unnamed sprint (keyed by its
+        // start day) for a habit in this plan. Another device's cycle id is left alone. Its unnamed sprint
+        // cannot be told from this one's earlier start, so each removal row says to check there (29 Dec 2026).
         let habitIDs = Set(workspace.habits.map(\.id))
         func isKnown(_ marker: String) -> Bool {
             guard let parts = URL(string: marker)?.pathComponents, parts.count == 4 else { return false }
@@ -240,7 +241,7 @@ enum HealthCalendarPlanner {
                 }
                 plan.removals.append(seriesID)
                 let why = adoptedMarkers.contains(url) ? "Hub's copy of a block you already keep in Calendar."
-                    : "Owned series from another cycle or disabled routine."
+                    : "Owned series from another cycle or disabled routine. If another device runs this sprint, check it there first."
                 let next = first.start.map { "Next on \(HealthEngine.dateString($0)). " } ?? ""
                 row("remove-\(seriesID)", first.title ?? "Hub routine", "Remove future",
                     "\(next)\(why) Past occurrences retained.", revision: stamp(seriesID))

@@ -21,6 +21,9 @@ struct HubSchedulePreview: Identifiable {
     let rows: [HubSchedulePreviewRow]
     let createdAt: Date
     var writableCount: Int { rows.filter { ["Create", "Update", "Replace future", "Remove future", "Remove", "Complete"].contains($0.action) }.count }
+    /// Whether a sync asked for without the preview on screen (Siri) must stop: a match in doubt, or a
+    /// removal, which is applied only where its title can be read first. A Check row changes nothing.
+    var needsReview: Bool { rows.contains { ["Conflict", "Remove", "Remove future"].contains($0.action) } }
 }
 
 enum HubScheduleError: LocalizedError {
@@ -491,7 +494,8 @@ final class HubScheduleService {
             case .conflict(let why):
                 rows.append(row("event-\(milestone.id)", milestone.title, "Conflict", why)); continue
             case .write(let existing, let keepsPast):
-                match = (linkedItems + marked).first { $0.calendarItemIdentifier == existing }
+                // A kept past block can share its identifier with the future one that was judged.
+                match = (keepsPast ? marked : linkedItems + marked).first { $0.calendarItemIdentifier == existing }
                 passed = keepsPast
             }
             let detail = HealthCalendarPlanner.milestoneDetail(day: day) + (passed ? " The past block is kept." : "")
@@ -500,12 +504,11 @@ final class HubScheduleService {
         }
         let linkedEvents = Set(workspace.milestones.compactMap(\.calendarEventID))
         var leftovers: [EKEvent] = []
-        let findings = HealthCalendarPlanner.blockFindings(existing.map(record), calendarID: calendar.calendarIdentifier,
-                                                           linked: linkedEvents, now: now, in: workspace)
-        for finding in findings {
+        let judged = HealthCalendarPlanner.judgedBlocks(existing, record: { record($0) }, calendarID: calendar.calendarIdentifier,
+                                                        linked: linkedEvents, now: now, in: workspace)
+        for (event, finding) in judged {
             let id = finding.recordID
-            guard let event = existing.first(where: { $0.calendarItemIdentifier == id }),
-                  !rows.contains(where: { $0.id == "event-remove-\(id)" || $0.id == "event-check-\(id)" }) else { continue }
+            guard !rows.contains(where: { $0.id == "event-remove-\(id)" || $0.id == "event-check-\(id)" }) else { continue }
             let removes = finding.action == "Remove future"
             if removes { leftovers.append(event) }
             rows.append(row("event-\(removes ? "remove" : "check")-\(id)", event.title ?? "Checkpoint", finding.action,

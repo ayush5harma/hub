@@ -396,8 +396,7 @@ struct SyncHubHealthRemindersIntent: AppIntent {
         HubRouter.shared.openArea(.health)
         let service = HubScheduleService.shared
         let preview = try await service.previewHealthReminders(store: .shared)
-        // A removal is applied only where its title can be read first.
-        guard !preview.rows.contains(where: { ["Conflict", "Check", "Remove"].contains($0.action) }) else {
+        guard !preview.needsReview else {
             HubRouter.shared.openTool(HubTool.connections.rawValue)
             return .result(dialog: "Some reminders need a look before they are changed or removed. Review them in Hub Connections; no changes were made.")
         }
