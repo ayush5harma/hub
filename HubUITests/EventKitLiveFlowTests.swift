@@ -102,10 +102,14 @@ import XCTest
         let undo = app.alerts.buttons["Undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 30))
         undo.tap()
-        _ = try moveRows()
+        let back = try moveRows()
+        XCTAssertTrue(back.contains { $0.detail.hasPrefix("Week 1 check-in, Remove, Dated ") },
+                      "the reminder only the restart made is listed for removal, with its date")
         try applyMove()
         let undone = await dump("after undo Apply")
         await assertHand(hand, "undo")
+        func held(_ items: [Reminder]) -> [String] { items.map { "\($0.id) \($0.title) \($0.due) \($0.completed) \($0.url)" } }
+        XCTAssertEqual(held(undone.hubReminders), held(original.reminders), "the reminders are as before the restart")
         for reminder in original.reminders {
             let now = undone.hubReminders.filter { $0.title == reminder.title }
             XCTAssertEqual(now.map(\.due), [reminder.due], "\(reminder.title) is back on its date, once")

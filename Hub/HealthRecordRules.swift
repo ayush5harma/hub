@@ -128,7 +128,7 @@ extension HealthCalendarPlanner {
         /// Another device running its own copy of the plan can have made the same link, and this one
         /// cannot tell, so the preview says so before anything is deleted.
         var reason: String {
-            (removed ? "Its checkpoint was removed from the sprint." : "Left over from an earlier start date.")
+            (removed ? "Its checkpoint was removed from the sprint." : "Left over from another start date.")
                 + " If another device runs this sprint, check it there first."
         }
     }

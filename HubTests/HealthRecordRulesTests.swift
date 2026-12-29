@@ -113,6 +113,27 @@ final class HealthRecordRulesTests: XCTestCase {
                        "with no title on record nothing is claimed")
     }
 
+    /// A restart unticks a recorded checkpoint, and Apply makes it a reminder it never had. Undo must
+    /// leave that one to be removed, not move it to the old date and complete it (29 Dec 2026).
+    func testAfterUndoTheReminderOnlyTheRestartMadeIsRemoved() throws {
+        let before = HealthWorkspace(startDate: "2030-01-01", durationDays: 100, milestones: [
+            HealthMilestone(id: "done", title: "Week 1", dayOffset: 6, completed: true),
+            HealthMilestone(id: "open", title: "Week 2", dayOffset: 13, reminderID: "had")
+        ])
+        let after = try HealthEngine.restart(before, startDate: "2030-03-01")
+        var applied = after
+        applied.milestones[0].reminderID = "made"
+        let undone = try HealthRestartUndo(before: before, after: after).undone(applied)
+        XCTAssertEqual(undone.milestones.map(\.reminderID), [nil, "had"])
+
+        let made = Rules.Record(id: "made", linkIDs: ["made"], title: "Week 1", url: link("done", after.cycleID),
+                                day: "2030-03-07", listID: "list")
+        let found = Rules.reminderFindings([made], listID: "list", linked: Set(undone.milestones.compactMap(\.reminderID)), kept: [],
+                                           settled: Rules.settled(writing: ["open"], keptCompleted: [], in: undone), in: undone)
+        XCTAssertEqual(found.map(\.action), ["Remove"])
+        XCTAssertTrue(found.first?.detail.hasPrefix("Dated 2030-03-07.") == true, found.first?.detail ?? "")
+    }
+
     // MARK: checkpoint blocks
 
     private func instant(_ day: String) -> Date { HealthEngine.date(day)!.addingTimeInterval(9 * 3600) }
