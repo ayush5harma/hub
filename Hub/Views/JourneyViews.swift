@@ -81,7 +81,8 @@ struct JourneyTaskEditor: View {
             }
             if linked.isLinked { LinkedReminderSection(linked: linked) }
             Section { NoteBox(text: "Record what was reviewed and when. A completed to-do is a personal planning record, not independent verification.") }
-            HomeSetupRemoveSection(title: "Delete to-do", message: Self.deleteMessage(linked: linked.isLinked),
+            HomeSetupRemoveSection(title: "Delete to-do", message: Self.deleteMessage(linked: linked.isLinked,
+                                                                     mutationRow: task.liveCheck?.kind.isSupported == true && !task.isRetired),
                                    identifier: "journey.taskDelete") {
                 try store.applyHomeSetup { try $0.removingTask(id: task.id) }
             }
@@ -121,8 +122,9 @@ struct JourneyTaskEditor: View {
         typed.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }
 
-    static func deleteMessage(linked: Bool) -> String {
+    static func deleteMessage(linked: Bool, mutationRow: Bool) -> String {
         "It leaves the plan and every list, and cannot be brought back. To keep it on record instead, turn on No longer applies."
+            + (mutationRow ? " Its row under Ownership, Mutation goes with it." : "")
             + (linked ? " The linked reminder stays in Reminders." : "")
     }
 }
