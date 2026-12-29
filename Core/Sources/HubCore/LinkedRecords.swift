@@ -254,6 +254,13 @@ extension LinkedSync {
         !underTest && !stubbedSchedule && (!standInPlan || confined || simulator)
     }
 
+    /// A card date comes from the bank's statement, so a reminder the person moved is neither taken in nor
+    /// written back.
+    public static func cardCheck(outside: LinkedMoment?, planned: LinkedMoment) -> String? {
+        guard let outside, !outside.matches(planned) else { return nil }
+        return "Moved in Reminders. The date is the bank's, so Hub leaves both as they are."
+    }
+
     /// Before "Add it again": the removed one is forgotten, so the next preview offers to make it.
     public static func forgetting(_ plan: PlanData, _ key: LinkedKey) -> PlanData {
         var next = plan

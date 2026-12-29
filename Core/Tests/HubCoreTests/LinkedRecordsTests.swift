@@ -242,4 +242,13 @@ import Testing
         #expect(sync.items?["example-link"]?.change == LinkedChange(on: "", from: "", to: ""))
         #expect(sync.isAutomatic)
     }
+
+    @Test func aMovedCardReminderIsOnlyPointedOutSinceTheDateIsTheBanks() {
+        let planned = LinkedMoment(day: "2031-04-05", time: "09:00")
+        #expect(LinkedSync.cardCheck(outside: LinkedMoment(day: "2031-04-03", time: "09:00"), planned: planned) != nil)
+        #expect(LinkedSync.cardCheck(outside: LinkedMoment(day: "2031-04-05", time: "18:00"), planned: planned) != nil)
+        #expect(LinkedSync.cardCheck(outside: planned, planned: planned) == nil)
+        #expect(LinkedSync.cardCheck(outside: LinkedMoment(day: "2031-04-05", time: nil), planned: planned) == nil)
+        #expect(LinkedSync.cardCheck(outside: nil, planned: planned) == nil)
+    }
 }

@@ -40,7 +40,7 @@ extension HubScheduleService: AppleRecords {
     }
 
     /// The plan's own day and time of an instant.
-    private func planMoment(_ date: Date, allDay: Bool = false) -> LinkedMoment {
+    func planMoment(_ date: Date, allDay: Bool = false) -> LinkedMoment {
         // An all-day event is a day on this device's calendar, not an instant in the plan's zone.
         var calendar = allDay ? Calendar(identifier: .gregorian) : HealthEngine.calendar
         if allDay { calendar.timeZone = .current }
@@ -51,7 +51,7 @@ extension HubScheduleService: AppleRecords {
 
     /// A due date read by field: one without a time zone means what it says, one with another zone is that
     /// instant in the plan's.
-    private func moment(_ parts: DateComponents?) -> LinkedMoment? {
+    func moment(_ parts: DateComponents?) -> LinkedMoment? {
         guard let parts, let year = parts.year, let month = parts.month, let day = parts.day else { return nil }
         let written = String(format: "%04d-%02d-%02d", year, month, day)
         guard let hour = parts.hour else { return LinkedMoment(day: written, time: nil) }
