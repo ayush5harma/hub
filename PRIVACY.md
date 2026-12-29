@@ -59,8 +59,8 @@ for a newer version, which is on until you switch it off.
 ## On the phone
 
 The widget, where a build has one, reads a short summary that can include
-amounts, health progress and your latest weight, so it is visible on your Home
-Screen to whoever can see it. Hub does not read or write Apple Health. It asks
+amounts, the next money plan item, a card bill's name and date, the next house
+to-do and sprint progress, so it is visible on your Home Screen to whoever can see it. Hub does not read or write Apple Health. It asks
 for Reminders or Calendar access only when you use those features, and sees a
 photo or video only when you pick it.
 

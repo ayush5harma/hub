@@ -87,6 +87,8 @@ a row deleted in the app moves the later ones up:
     { "op": "replace", "path": "/tasks/3/notes", "value": "Bring two photographs." }
 
 `check` refuses an update that changes or removes a numbered row without such a `test` on that row.
+An `add` is not checked against what you deleted: an update that adds an item you had removed in the app
+brings it back.
 
 Then check it before you send or build it:
 
@@ -139,7 +141,8 @@ put one on what you are about to overwrite. A phone applies an `id` once. The ex
 ## Signing, for `release_personal.sh`
 
 Xcode signs a build you run from `Hub-local.xcodeproj` itself and needs none of this. The release script signs
-with `codesign`, so `build.json` names these:
+with `codesign`, so `build.json` names these. `check` refuses a `signing.identity` that is still the example,
+and, once you name a certificate, entitlement files that still hold the example team or ids.
 
 | `build.json` | What it is | Where it comes from |
 | --- | --- | --- |
