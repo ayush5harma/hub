@@ -234,7 +234,8 @@ enum HubGuide {
               keywords: ["profile", "folder", "export", "plan file", "private", "own data"],
               ["The published app holds nobody's own data. Yours is in the plan on this \(HubDevice.phone) and, if you keep one, in a profile folder outside the app.",
                "A profile folder holds your plan, cards, documents, videos and pictures, résumé and hub address. Bring it in under Settings, Backup & restore, Import a profile folder; nothing changes until you tap Import.",
-               "Plan file and reset, on the same page, shares the plan alone as a file and imports one. Hub does not write a profile folder back out; Back up now saves everything."]),
+               "Plan file and reset, on the same page, shares the plan alone as a file and imports one. Export profile folder, also there, writes everything except passwords and tokens back out as a plain folder you can read, edit and import again; it is not encrypted. Back up now saves everything, tokens included when you set a password.",
+               "Moving to another build of Hub, or to a new \(HubDevice.phone): back up with a password on the old one, then choose Restore a backup or a profile on the new one's first screen."]),
     ]
 
     /// Ask Hub and Siri. The answer badges are read from HubAIProvider, so the Guide names them as
@@ -440,7 +441,7 @@ enum HubWhatsNew {
     /// What the sheet was last shown for. It moves with a build whose list changed, while `version` (the name on
     /// screen, and what the tour is tied to) stays: build 45 rewrote the list for the new tabs and Update with AI,
     /// build 46 added the résumé and job fit.
-    static let edition = "3.8-53"
+    static let edition = "3.9-54"
     /// The version the list is named after on screen: the edition's own. `version` stopped being a name anyone
     /// should read once releases moved on without the tour (28 Dec 2026: 3.6 opened on "What's New in Hub 3.2").
     static var shown: String { String(edition.prefix { $0 != "-" }) }
@@ -454,6 +455,12 @@ enum HubWhatsNew {
     }
 
     static let items: [Item] = [
+        Item(symbol: "square.and.pencil", title: "Change it yourself",
+             detail: "Rename or delete a to-do, delete a Money roadmap line or repeat it monthly, and edit payments, open questions, holdings, job leads and move-in items on the pages that list them."),
+        Item(symbol: "figure.walk", title: "Move the sprint, and what goes with it",
+             detail: "Sprint start can now fix a wrong date without losing your ticks. After a new start it lists the reminders and calendar blocks to move, and changes nothing until you tap Apply."),
+        Item(symbol: "folder.fill", title: "Take your data with you",
+             detail: "Backup & restore > Export profile folder writes everything except passwords and tokens as plain files that Hub can import again. It is not encrypted; the password backup is the protected copy."),
         Item(symbol: "ipad.landscape", title: "Made for iPad",
              detail: "Every page sits on one grid on iPad and uses a second column on a wide screen. The full to-do list now shows the chosen to-do beside it, so you can work down the list without going back."),
         Item(symbol: "square.and.arrow.up.on.square.fill", title: "Share figures with assistants",
@@ -466,12 +473,6 @@ enum HubWhatsNew {
              detail: "When you open Hub it asks GitHub, at most once a day, whether a newer version is out, and shows a banner on Today if one is. Switch it off in Settings."),
         Item(symbol: "doc.text.fill", title: "Résumé and job fit",
              detail: "Job switch keeps your résumé: preview it, share it, or tell your hub what to change and see the new page before you keep it. On your tap it sends the résumé to your hub, and each open job shows how well it fits and what is missing."),
-        Item(symbol: "checklist", title: "One to-do list",
-             detail: "Today, Home, Finance and Money roadmap now count the same things. Every row has a circle to tick and opens one page that says what, why and how."),
-        Item(symbol: "indianrupeesign.circle.fill", title: "One bank balance",
-             detail: "Tap the figure at the top of Finance to change it. It keeps its own date, and the forecast starts from it."),
-        Item(symbol: "house.fill", title: "Home loan at a glance",
-             detail: "The page opens on the month you are debt-free and how much sooner than the EMI alone, then what to pay this month. Cards show each bill's amount and can be recorded as paid."),
     ]
 
     /// Under UI tests the sheet would cover the screens they drive, so a DEBUG launch can skip it
