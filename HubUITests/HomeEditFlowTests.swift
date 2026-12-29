@@ -86,6 +86,39 @@ final class HomeEditFlowTests: XCTestCase {
         XCTAssertFalse(paid.exists, "The deleted one stays deleted")
     }
 
+    /// With an agreement a payment says whether it counts against it, and the answer can be changed.
+    @MainActor func testAPaymentIsMovedOutOfAndIntoTheAgreement() {
+        let app = launch("edit-counted")
+        XCTAssertTrue(HomeNavigation.openCategory("construction", title: "Construction", in: app))
+        let outside = app.staticTexts["Outside the agreement"]
+        let paid = app.buttons["home.payment.example-payment-foundation"]
+        tap(paid, in: app)
+        let counted = app.switches["payment.counted"]
+        XCTAssertTrue(app.reveal(counted))
+        XCTAssertEqual(counted.value as? String, "1", "It is part of what was paid")
+        toggle(counted)
+        XCTAssertEqual(counted.value as? String, "0")
+        snap(app, "payment-counted-form")
+        app.buttons["payment.save"].tap()
+        XCTAssertTrue(app.reveal(outside), "Listed apart from the agreement's payments")
+
+        restart(app, at: "construction", title: "Construction")
+        XCTAssertTrue(app.reveal(outside))
+        tap(paid, in: app)
+        XCTAssertTrue(app.reveal(counted))
+        XCTAssertEqual(counted.value as? String, "0")
+        toggle(counted)
+        app.buttons["payment.save"].tap()
+        XCTAssertTrue(app.reveal(paid))
+        XCTAssertTrue(outside.waitForNonExistence(timeout: 10))
+    }
+
+    /// The row and its switch are both reported as switches; a tap in the row's middle changes nothing.
+    @MainActor private func toggle(_ element: XCUIElement) {
+        let knob = element.switches.firstMatch
+        if knob.exists { knob.tap() } else { element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+    }
+
     /// The builder's latest progress and the headline, neither of which had a field.
     @MainActor func testProgressAndHeadlineAreWritten() {
         let app = launch("edit-progress")
