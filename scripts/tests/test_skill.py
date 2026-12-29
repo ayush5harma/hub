@@ -52,6 +52,8 @@ FILE_KEYS = {
     "address": "hub/connection.json",
     "sheetAddress": "hub/connection.json",
 }
+# Text the skill writes into a field, in backticks, that is no choice of the plan format.
+WRITTEN_TEXTS = {"TDS not known": "the note on a payment whose tax withheld was not said"}
 IDENTITY_PARTS = {"signing": ("identity", *hub_profile.SIGNING_FILES), "device": ("name", "udid")}
 # A heading the skill sends the reader to, and the document that has it.
 HEADINGS = (
@@ -215,6 +217,40 @@ class SkillTests(unittest.TestCase):
                     continue
                 checked += 1
         self.assertGreater(checked, 80)
+
+    def test_every_choice_word_it_gives_is_one_the_app_takes(self) -> None:
+        words: dict[str, set[str]] = {}
+        for kind in plan_schema.TYPES:
+            for field in plan_schema.fields(kind):
+                words.setdefault(field.name, set()).update((*field.words, *field.also))
+        every = set().union(*words.values())
+        for path, text in self.texts.items():
+            for span in SPAN.findall(FENCE.sub("", text)):
+                # A word in quotes, or one that starts with a capital and is no type, file or path.
+                quoted_word = re.fullmatch(r'"([A-Za-z]+(?: [A-Za-z]+)*)"', span)
+                capital = re.fullmatch(r"[A-Z][A-Za-z]*(?: [A-Za-z]+)*", span)
+                if quoted_word or (capital and span not in plan_schema.TYPES and span not in WRITTEN_TEXTS):
+                    word = quoted_word.group(1) if quoted_word else span
+                    self.assertIn(word, every, f"{path.name}: no choice of the plan format is {span}")
+        # And where it lists the words of one field, they are that field's.
+        walkthrough = " ".join(self.texts[SKILL / "reference/plan-walkthrough.md"].split())
+        for name, pattern in (("status", r"`status` is how sure a figure is: (.*?)\. "),
+                              ("regime", r"write `regime` as (.*?); ")):
+            found = re.search(pattern, walkthrough)
+            self.assertIsNotNone(found, name)
+            given = [word.strip('"') for word in SPAN.findall(found.group(1))]
+            self.assertGreater(len(given), 1, name)
+            fields = [f for kind in plan_schema.TYPES for f in plan_schema.fields(kind) if f.name == name]
+            self.assertTrue(any(set(given) <= {*f.words, *f.also} for f in fields), f"{name}: {given}")
+
+    def test_the_settings_example_holds_what_the_import_reads(self) -> None:
+        source = (ROOT / "Core/Sources/HubCore/ProfileFolder.swift").read_text(encoding="utf-8")
+        struct = re.search(r"struct ProfileSettings\b.*?\n    public init", source, re.S).group(0)
+        read = set(re.findall(r"public var (\w+): ", struct)) - {"isEmpty"}
+        text = self.texts[SKILL / "reference/plan-walkthrough.md"]
+        example = re.search(r"<!-- test: settings -->\n```json\n(.*?)^```", text, re.M | re.S)
+        self.assertIsNotNone(example)
+        self.assertEqual(set(json.loads(example.group(1))), read)
 
     def test_every_profile_path_it_names_exists(self) -> None:
         readmes = guides()

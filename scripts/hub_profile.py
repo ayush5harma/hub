@@ -3,7 +3,7 @@
 
   python3 scripts/hub_profile.py init <dir>    write the template (invented content) into an empty folder
   python3 scripts/hub_profile.py check <dir>   say what is there and what is wrong with it
-  python3 scripts/hub_profile.py leftovers <dir>   list what is still the template's invented content
+  python3 scripts/hub_profile.py leftovers <dir> [--names-only]   list what is still the template's
 
 The folder is described in its own README (template/profile/README.md). `check` prints file names and counts,
 and where a value is at fault it can name an identifier from build.json or a document from the plan; it never
@@ -13,9 +13,10 @@ applies when it loads one (scripts/plan_schema.py; docs/PLAN-FORMAT.md says what
 build.json against the generator's (scripts/hub_identity.py).
 
 `check` passes the untouched template, so it cannot tell a half-edited folder from a finished one.
-`leftovers` can: it prints each value of the plan, cards and settings files that is still the template's, and
-each file that is still a template file. What it prints is equal to something in the template, so a figure of
-yours that happens to match is listed too: confirm each line. It exits 0 whatever it finds.
+`leftovers` can: it lists each value of the plan, cards and settings files that is still the template's, each
+file that is still a template file, and the lines of text files and updates that hold its words. A figure of
+yours that happens to match is listed too: confirm each line. `--names-only` leaves the values out, so that a
+figure you keep to yourself is not printed. It exits 0 whatever it finds.
 
 A file iCloud has evicted is reported as not checked and does not fail the check; only a real fault does.
 """
@@ -626,6 +627,7 @@ APP_STARTS = {("mapURL", "https://maps.apple.com/"), ("durationDays", 100), ("in
 FORMAT_KEYS = ("schemaVersion", "format", "version")
 # The folder's guide, the build identity (empty in the template) and the entitlements a build starts from.
 KEPT_AS_WRITTEN = re.compile(r"README\.md|build\.json|signing/.*|(.*/)?\.DS_Store")
+TEXT_FILES = (".tex", ".txt", ".md", ".json")
 
 
 def values(node: object, pointer: str = "", key: str = "") -> Iterator[tuple[str, str, object]]:
@@ -645,11 +647,12 @@ def values(node: object, pointer: str = "", key: str = "") -> Iterator[tuple[str
         yield pointer, key, node
 
 
-def leftovers(root: Path) -> int:
+def leftovers(root: Path, names_only: bool = False) -> int:
     if not root.is_dir():
         print("error: that is not a folder")
         return 1
-    # The words a choice field takes are the app's, not the template's: "Reported", "salary".
+    # The words a choice field takes are the app's, so one that matches says less than a figure does; it is
+    # listed to be confirmed all the same (the tax regime is one).
     chosen = {(field.name, word) for kind in plan_schema.TYPES for field in plan_schema.fields(kind)
               for word in (*field.words, *field.also)}
     originals: dict[str, bytes] = {}
@@ -658,6 +661,12 @@ def leftovers(root: Path) -> int:
         if file.is_file() and not KEPT_AS_WRITTEN.fullmatch(name):
             originals[name] = file.read_bytes()
     sizes = {len(data) for data in originals.values()}
+    # Looked for line by line where values cannot be compared (29 Dec 2026: one line added to the template's
+    # resume.tex took it off the list): its marker words, and what its sample update says.
+    said = {value for name, data in originals.items() if name.startswith("plan/updates/")
+            for _, key, value in values(json.loads(data))
+            if key != "path" and isinstance(value, str) and len(value) >= 10 and (key, value) not in chosen}
+    marks = re.compile("|".join([r"\b(?:sample[a-z]*|example|invented)\b", *map(re.escape, sorted(said))]), re.I)
     found: list[str] = []
     for directory, folders, files in os.walk(root):
         folders.sort()
@@ -665,9 +674,10 @@ def leftovers(root: Path) -> int:
             path = file.relative_to(root).as_posix()
             if KEPT_AS_WRITTEN.fullmatch(path):
                 continue
+            text = path.lower().endswith(TEXT_FILES)
             try:
                 # A video is not read to find that it is no file of the template.
-                if path not in originals and file.stat().st_size not in sizes:
+                if not text and path not in originals and file.stat().st_size not in sizes:
                     continue
                 data = file.read_bytes()
             except OSError:
@@ -676,26 +686,42 @@ def leftovers(root: Path) -> int:
             copy = next((name for name, original in originals.items() if original == data), None)
             if copy:
                 found.append(f"{path}: still the template's file {copy}")
-            elif path in originals and path.endswith(".json"):
+            elif path in originals and path.endswith(".json") and not path.startswith("plan/updates/"):
                 try:
                     mine, theirs = json.loads(data), json.loads(originals[path])
                     examples = {(key, value) for _, key, value in values(theirs)}
-                    found += [f"{path} {pointer}: {json.dumps(value)}" for pointer, key, value in values(mine)
-                              if (key, value) in examples and key not in FORMAT_KEYS
-                              and (key, value) not in chosen | APP_STARTS]
+                    for pointer, key, value in values(mine):
+                        if key in FORMAT_KEYS or (key, value) in APP_STARTS:
+                            continue
+                        if (key, value) in examples:
+                            shown = "" if names_only else f": {json.dumps(value)}"
+                            choice = " (a choice: confirm)" if (key, value) in chosen else ""
+                            found.append(f"{path} {pointer}{shown}{choice}")
+                        elif isinstance(value, str) and marks.search(value):
+                            found.append(f"{path} {pointer}: holds a word of the template's")
                 except (ValueError, RecursionError):
                     found.append(f"{path}: not JSON, so not compared")
-    print("\n".join(found + [f"{len(found)} to confirm: each is the template's example or equal to it"
-                             if found else "nothing is still the template's"]))
+            elif text:
+                lines = data.decode("utf-8", "replace").splitlines()
+                hits = [str(number) for number, line in enumerate(lines, 1) if marks.search(line)]
+                if hits:
+                    found.append(f"{path}: words of the template's on line(s) {', '.join(hits)}")
+    print("\n".join(found + [
+        "not compared: zeros, yes/no values, and a PDF or picture that was changed; confirm those by hand",
+        f"{len(found)} to confirm: each holds something of the template's or equals it" if found
+        else "nothing is still the template's"]))
     return 0
 
 
 def main(argv: list[str]) -> int:
+    names_only = "--names-only" in argv
+    argv = [word for word in argv if word != "--names-only"]
     commands = {"init": init, "check": check, "leftovers": leftovers}
-    if len(argv) != 2 or argv[0] not in commands:
+    if len(argv) != 2 or argv[0] not in commands or (names_only and argv[0] != "leftovers"):
         print(__doc__, file=sys.stderr)
         return 2
-    return commands[argv[0]](Path(argv[1]).expanduser().absolute())
+    root = Path(argv[1]).expanduser().absolute()
+    return leftovers(root, names_only) if argv[0] == "leftovers" else commands[argv[0]](root)
 
 
 if __name__ == "__main__":

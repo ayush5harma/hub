@@ -183,6 +183,7 @@ claim, in their words) and `name.txt`.
 
 `settings.json`, for the import:
 
+<!-- test: settings -->
 ```json
 { "name": "", "hiddenAreas": [] }
 ```

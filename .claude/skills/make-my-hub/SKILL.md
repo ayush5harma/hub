@@ -24,9 +24,9 @@ format, they and the scripts win. About unknown figures this skill wins: where t
   rather not send stays unknown here. They can type most of them into the app afterwards; the purchase
   figures (`inputs`: price, loan, rate, costs) have no screen there, so they type those into the plan file
   in their own editor, last, after your final edit of it; do not open or search that file again in this
-  session (`check` prints no amounts, `leftovers` only the template's). That file, and every later export from
-  the app, holds them: reading one for a later change (step 7) sends them to the model too. The setup itself
-  does no web search, connector, hub or upload.
+  session, or run `leftovers` on it (a path it lists says theirs equals the template's). `check` prints no
+  amounts. That file, and every later export from the app, holds them: reading one for a later change (step 7)
+  sends them to the model too. The setup itself does no web search, connector, hub or upload.
 - A profile folder in iCloud Drive is uploaded to their Apple account as plain files, papers included.
 - "I do not know yet" is a good answer. Hub shows a missing figure as unknown.
 - A Mac needs Python 3.9 or newer for the scripts. Only a build of their own needs Xcode 27. The phone
@@ -45,7 +45,7 @@ python3 scripts/hub_profile.py init <folder>    # copies template/profile/ into 
 
 If the folder already holds a profile, do not run `init` and delete nothing. Say that reading it sends what
 is in it to the model, and ask first. It may be a half-edited template (the docs have people run `init`
-themselves), and `check` passes the untouched one: run `check` and `leftovers` (step 5), treat every value
+themselves), and `check` passes the untouched one: run `check` and `leftovers` (step 5), treat all that
 `leftovers` lists as unconfirmed, and continue at step 3.
 
 ## 2. Remove the invented content
@@ -98,12 +98,13 @@ the file and run it again. The check prints no amounts, but can print file names
 `ok` means the app can load it, not that it is true: `check` passes the untouched template.
 
 ```sh
-python3 scripts/hub_profile.py leftovers <folder>    # values and files still the template's, or equal to it
+python3 scripts/hub_profile.py leftovers <folder> --names-only    # what is still, or equals, the template's
 ```
 
 Each line is unconfirmed: ask, and keep it only if it is theirs. Then walk every figure and date in the plan
 and the cards with them, one section at a time, those you did not write included: each gets their source and
-date, or becomes unknown. End with a list of what stays unknown, each payment noted `TDS not known`
+date, or becomes unknown. Confirm the choices (`regime`, `status`), zeros and yes/no values too: a match of
+those says little, or is not listed. End with a list of what stays unknown, each payment noted `TDS not known`
 included. After any change run `check` again.
 
 ## 6. Put it on the phone

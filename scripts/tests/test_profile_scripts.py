@@ -262,8 +262,8 @@ class ProfilePartsTests(Scratch):
 class LeftoverTests(Scratch):
     """`check` passes the untouched template; `leftovers` says what in a folder is still its invention."""
 
-    def listed(self) -> list[str]:
-        result = self.tool("leftovers", str(self.profile))
+    def listed(self, *flags: str) -> list[str]:
+        result = self.tool("leftovers", str(self.profile), *flags)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout.splitlines()
 
@@ -307,9 +307,46 @@ class LeftoverTests(Scratch):
         self.write("plan/PersonalPlan.json", {
             "schemaVersion": 2, "mapURL": "https://maps.apple.com/", "healthWorkspace": {"durationDays": 100},
             "financeWorkspace": {"repayment": {"incrementAllocationPercent": 100, "jobSwitchDelayMonths": 0}},
-            "banks": [{"id": "my-bank", "status": "Reported"}], "payments": [{"id": "p", "tdsWithheld": 0}]})
+            "payments": [{"id": "p", "tdsWithheld": 0}]})
         self.write("profile.json", {"format": "hub-profile", "version": 1, "updated": "2027-03-01"})
-        self.assertEqual(self.listed(), ["nothing is still the template's"])
+        note, *rest = self.listed()
+        self.assertEqual(rest, ["nothing is still the template's"])
+        self.assertIn("zeros, yes/no values", note)
+
+    def test_a_choice_that_matches_is_listed_to_be_confirmed(self) -> None:
+        self.write("plan/PersonalPlan.json", {"financeWorkspace": {"taxYear": {"regime": "new"}}})
+        self.assertIn('plan/PersonalPlan.json /financeWorkspace/taxYear/regime: "new" (a choice: confirm)',
+                      self.listed())
+
+    def test_names_only_prints_no_value(self) -> None:
+        self.write("plan/PersonalPlan.json", {"inputs": {"price": 5000000},
+                                              "financeWorkspace": {"taxYear": {"regime": "new"}}})
+        for flags in (("--names-only",), ()):
+            output = "\n".join(self.listed(*flags))
+            self.assertIn("plan/PersonalPlan.json /inputs/price", output)
+            self.assertEqual("5000000" in output, not flags)
+            self.assertEqual('"new"' in output, not flags)
+        self.assertNotEqual(self.tool("check", str(self.profile), "--names-only").returncode, 0)
+
+    def test_an_edited_copy_of_a_text_file_is_still_found_by_its_lines(self) -> None:
+        resume = (TEMPLATE / "resume/resume.tex").read_text()
+        self.write("resume/resume.tex", "% SECRETWORD\n" + resume)
+        update = json.loads((TEMPLATE / "plan/updates/2027-02-01-registration-booked.json").read_text())
+        update["ops"] = update["ops"][:2]
+        update["id"], update["summary"] = "mine", "SECRETWORD"
+        self.write("plan/updates/mine.json", json.dumps(update, indent=1))
+        output = self.listed()
+        lines = [n for n, line in enumerate(resume.splitlines(), 2) if "Sample" in line or "invented" in line]
+        self.assertIn("resume/resume.tex: words of the template's on line(s) " + ", ".join(map(str, lines)), output)
+        self.assertTrue([line for line in output if line.startswith("plan/updates/mine.json: words")], output)
+        self.assertNotIn("SECRETWORD", "\n".join(output))
+        self.assertNotIn("Company", "\n".join(output))
+
+    def test_an_edited_value_that_still_says_sample_is_named_and_not_quoted(self) -> None:
+        self.write("plan/PersonalPlan.json", {"propertyName": "Sample House SECRETWORD"})
+        output = self.listed()
+        self.assertIn("plan/PersonalPlan.json /propertyName: holds a word of the template's", output)
+        self.assertNotIn("SECRETWORD", "\n".join(output))
 
     def test_prints_nothing_of_a_folder_that_shares_no_value(self) -> None:
         self.write("plan/PersonalPlan.json", {"propertyName": "SECRETWORD", "inputs": {"price": 7654321}})
