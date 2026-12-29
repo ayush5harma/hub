@@ -384,7 +384,7 @@ public extension PlanData {
     /// Adds or replaces a payment and counts it against the agreement.
     func savingConstructionPayment(_ payment: PaymentMilestone, today: String) throws(HomeSetupError) -> PlanData {
         guard homeStatus?.construction != nil else { throw .noConstruction }
-        guard payment.grossAmount.isFinite, payment.grossAmount > 0 else { throw .badAmount("amount") }
+        guard AmountLimit.holds(payment.grossAmount), payment.grossAmount > 0 else { throw .badAmount("amount") }
         var plan = try editingHome(today: today) { status throws(HomeSetupError) in
             if status.construction?.paymentIDs.contains(payment.id) == false {
                 status.construction?.paymentIDs.append(payment.id)
@@ -400,7 +400,7 @@ public extension PlanData {
     /// there is an agreement (a token, the plot) is still a payment.
     func savingPayment(_ payment: PaymentMilestone, today: String) throws(HomeSetupError) -> PlanData {
         guard HealthEngine.date(today) != nil else { throw .badDate("today") }
-        guard payment.grossAmount.isFinite, payment.grossAmount > 0 else { throw .badAmount("amount") }
+        guard AmountLimit.holds(payment.grossAmount), payment.grossAmount > 0 else { throw .badAmount("amount") }
         var plan = self
         plan.payments.replaceOrAppend(payment)
         return plan

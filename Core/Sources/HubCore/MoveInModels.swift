@@ -177,6 +177,13 @@ public struct MoveInItem: Identifiable, Codable, Equatable, Sendable {
     public var cheapestVerifiedPriceINR: Double? { cheapestVerifiedOption?.priceINR }
 
     /// The price that counts for what was chosen: the typed one, else the chosen option's; nil when
+    /// Changes which option is chosen, dropping a price typed for the one before.
+    mutating func choose(_ optionID: String?) {
+        guard optionID != chosenOptionID else { return }
+        chosenOptionID = optionID
+        priceINR = nil
+    }
+
     /// neither is known.
     public var knownPriceINR: Double? { priceINR ?? chosenOption?.priceINR }
 }
@@ -281,11 +288,12 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     }
 
     /// Picks an option (nil clears the pick). An item still being researched becomes shortlisted:
-    /// picking one is shortlisting it. An id the item does not have changes nothing.
+    /// picking one is shortlisting it. An id the item does not have changes nothing. A typed price was
+    /// quoted for the choice it was typed beside, so it goes when the choice does.
     public func choosingOption(itemID: String, optionID: String?) -> MoveInPlan {
         editing(itemID) { item in
             if let optionID, !item.options.contains(where: { $0.id == optionID }) { return }
-            item.chosenOptionID = optionID
+            item.choose(optionID)
             if optionID != nil, item.status == .toResearch { item.status = .shortlisted }
         }
     }
@@ -382,7 +390,7 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     public func removingOption(itemID: String, optionID: String) -> MoveInPlan {
         editing(itemID) { item in
             item.options.removeAll { $0.id == optionID }
-            if item.chosenOptionID == optionID { item.chosenOptionID = nil }
+            if item.chosenOptionID == optionID { item.choose(nil) }
         }
     }
 
@@ -398,7 +406,7 @@ public struct MoveInPlan: Codable, Equatable, Sendable {
     public func settingOptions(itemID: String, options: [MoveInOption], research: MoveInResearch) -> MoveInPlan {
         editing(itemID) { item in
             item.options = options
-            if let chosen = item.chosenOptionID, !options.contains(where: { $0.id == chosen }) { item.chosenOptionID = nil }
+            if let chosen = item.chosenOptionID, !options.contains(where: { $0.id == chosen }) { item.choose(nil) }
             item.research = research
         }
     }

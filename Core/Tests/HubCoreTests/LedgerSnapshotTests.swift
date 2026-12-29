@@ -109,6 +109,27 @@ import Foundation
         #expect(item == "Check khasra [id] and \(survey)9")
     }
 
+    /// Deleting a to-do takes its reference and case number off the list of things to mask, so another
+    /// title that repeats one has to be caught by its shape.
+    @Test func aDeletedToDosNumbersStayMasked() throws {
+        var plan = try Self.demo()
+        let landRecord = try #require(plan.tasks.first { $0.liveCheck?.landRecord != nil })
+        let result = TaskLiveCheckResult(checkedAt: "2026-11-14T10:00:00Z", status: "InProces",
+                                         caseNumber: "24/अ-6/2026-27")
+        plan.tasks = [landRecord,
+                      JourneyTask(id: "kept", stage: .funds, title: "Watch", detail: "",
+                                  liveCheck: TaskLiveCheck(kind: .mpRCMSApplicationStatus, reference: "A-1",
+                                                           lastResult: result)),
+                      JourneyTask(id: "gone", stage: .funds, title: "Gone", detail: "",
+                                  liveCheck: TaskLiveCheck(kind: .mpRCMSApplicationStatus,
+                                                           reference: "0700000000000-APP-10000001", lastResult: result))]
+        plan.tasks[1].title = "Case 24/अ-6/2026-27, application 0700000000000-APP-10000001, "
+            + "khasra 12/3 and 14/1, survey no. 77, due 12/03/2026"
+        let after = try plan.removingTask(id: landRecord.id).removingTask(id: "gone")
+        let item = try #require(Self.rows(after, today: "2026-11-15").first { $0.item.hasPrefix("Case") }?.item)
+        #expect(item == "Case [id], application [id], khasra [id], survey no. [id], due 12/03/[number]")
+    }
+
     @Test func anUnknownFigureHasNoRow() {
         #expect(Self.rows(PlanData()).isEmpty)
         var plan = Self.plan()
