@@ -50,6 +50,8 @@ struct HubTodoDetail: View {
     @State private var editing: RoadmapEvent?
     @State private var reminding = false
     @State private var problem: String?
+    /// What a tick left as it was; the page stays until it is read.
+    @State private var said: String?
 
     private var today: String { HealthEngine.dateString(Date()) }
     private var home: HomeStatus? { store.data.homeStatus }
@@ -123,6 +125,11 @@ struct HubTodoDetail: View {
         } message: {
             Text(problem ?? "")
         }
+        .alert("Marked done in Hub", isPresented: Binding(get: { said != nil }, set: { if !$0 { said = nil } })) {
+            Button("OK") { said = nil; leave() }
+        } message: {
+            Text(said ?? "")
+        }
     }
 
     // MARK: what it is
@@ -176,10 +183,21 @@ struct HubTodoDetail: View {
             Label("\(area.title), \(HubTodo.kindName(item.kind))", systemImage: HubAreaStyle.of(area).filledSymbol)
                 .font(HubType.supporting)
                 .foregroundStyle(HubTheme.secondaryText)
+            if let linkedItem { LinkedSyncLines(item: linkedItem) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .hubCardSurface()
         .padding(.top, HubTheme.Space.inner)
+    }
+
+    /// The to-dos that can have a reminder or an event of their own.
+    private var linkedItem: LinkedItem? {
+        switch item.kind {
+        case .task: LinkedItem(.todo, item.sourceID)
+        case .checkpoint: LinkedItem(.checkpoint, item.sourceID)
+        case .roadmap: LinkedItem(.roadmap, item.sourceID)
+        default: nil
+        }
     }
 
     private struct Paragraph { let title: String; let body: String }
@@ -362,7 +380,7 @@ struct HubTodoDetail: View {
                 button("Mark answered") { store.setQuestionResolved(item.sourceID, true) }
             case .task:
                 button("Mark done") {
-                    do { try store.setTaskComplete(item.sourceID, true) } catch { problem = error.localizedDescription }
+                    do { said = try store.setTaskComplete(item.sourceID, true) } catch { problem = error.localizedDescription }
                 }
             case .roadmap:
                 // Settles no record the line covers: one still owed or unanswered is listed again, to be recorded.
@@ -448,7 +466,7 @@ struct HubTodoDetail: View {
     private func button(_ title: String, leaves: Bool = true, _ perform: @escaping () -> Void) -> some View {
         Button {
             perform()
-            if leaves && problem == nil { leave() }
+            if leaves && problem == nil && said == nil { leave() }
         } label: {
             Text(title).frame(maxWidth: .infinity)
         }

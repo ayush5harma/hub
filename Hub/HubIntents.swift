@@ -346,8 +346,8 @@ struct CompleteHubTodoIntent: AppIntent {
         guard let task = store.data.tasks.first(where: { $0.id == todoID }) else {
             throw HubScheduleError.message("That to-do is no longer in Hub.")
         }
-        try store.setTaskComplete(todoID, true)
-        return "Marked ‘\(task.title)’ done."
+        let note = try store.setTaskComplete(todoID, true)
+        return "Marked ‘\(task.title)’ done." + (note.map { " \($0)." } ?? "")
     }
 }
 

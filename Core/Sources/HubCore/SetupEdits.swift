@@ -170,7 +170,12 @@ public extension HealthWorkspace {
         milestone.title = trimmed(milestone.title)
         guard !milestone.title.isEmpty else { throw SetupProblem.checkpointTitle }
         var copy = self
-        if let index = copy.milestones.firstIndex(where: { $0.id == milestone.id }) { copy.milestones[index] = milestone }
+        if let index = copy.milestones.firstIndex(where: { $0.id == milestone.id }) {
+            let saved = copy.milestones[index]
+            // A day chosen here replaces the one it was moved to outside.
+            if milestone.dayOffset != saved.dayOffset || milestone.fixedDate != saved.fixedDate { milestone.movedDate = nil }
+            copy.milestones[index] = milestone
+        }
         else { copy.milestones.append(milestone) }
         return try checked(copy)
     }

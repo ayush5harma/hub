@@ -68,6 +68,7 @@ struct HubApp: App {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active, store.recovery == nil, !store.isSample {
                     LinkedReminderStore.shared.refresh(); store.publishWidget()
+                    HubAppleSync.shared.schedule()
                     // So a suggestion shows on Summary and Home without opening Job switch first.
                     Task { await LedgerModel.shared.syncIfDue() }
                 }
@@ -76,6 +77,7 @@ struct HubApp: App {
             .task {
                 guard store.recovery == nil else { return }
                 LinkedReminderStore.shared.start(tasks: store.data.tasks)
+                HubAppleSync.shared.start()
                 store.publishWidget(); HubShortcuts.updateAppShortcutParameters()
                 // Added move-in items are researched as soon as the app opens, not only after the Move-in page is shown.
                 MoveInResearchModel.shared.start(store: store)

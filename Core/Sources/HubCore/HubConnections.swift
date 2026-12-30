@@ -6,10 +6,12 @@ public struct HubConnections: Codable, Sendable {
     public var lastReminderSync = ""
     public var lastCalendarSync = ""
     public var syncNote = ""
+    /// Keeping linked reminders and events in step (AppleSync.swift); nil until there is something to keep.
+    public var sync: AppleSync?
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case reminderListID, eventCalendarID, lastReminderSync, lastCalendarSync, syncNote
+        case reminderListID, eventCalendarID, lastReminderSync, lastCalendarSync, syncNote, sync
     }
 
     /// Every key is optional on the way in: the 3.1 data patch removes `eventCalendarID` so the
@@ -22,6 +24,7 @@ public struct HubConnections: Codable, Sendable {
         lastReminderSync = try container.decodeIfPresent(String.self, forKey: .lastReminderSync) ?? ""
         lastCalendarSync = try container.decodeIfPresent(String.self, forKey: .lastCalendarSync) ?? ""
         syncNote = try container.decodeIfPresent(String.self, forKey: .syncNote) ?? ""
+        sync = try container.decodeIfPresent(AppleSync.self, forKey: .sync)
     }
 }
 

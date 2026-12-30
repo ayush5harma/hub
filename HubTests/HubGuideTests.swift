@@ -70,7 +70,7 @@ import XCTest
 
     func testWhatsNewIsNamedAfterTheVersionThatShipsIt() {
         // 28 Dec 2026: 3.6 on an iPad opened on "What's New in Hub 3.2", the name kept for the tour's key.
-        XCTAssertEqual(HubWhatsNew.shown, "3.10")
+        XCTAssertEqual(HubWhatsNew.shown, "3.11")
         XCTAssertTrue(HubWhatsNew.edition.hasPrefix(HubWhatsNew.shown + "-"))
         if let running = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String, Bundle.main.bundleIdentifier != nil,
            Bundle.main.bundlePath.hasSuffix(".app") {
@@ -81,7 +81,7 @@ import XCTest
     func testWhatsNewShowsOnceAndUITestsCanSkipOrForceIt() {
         // Nine with the walkthrough and the land-record check; the sheet stays a short list, not a changelog.
         XCTAssertTrue((5...9).contains(HubWhatsNew.items.count))
-        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Résumé and job fit" }, "build 46's résumé and fit are listed")
+        XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Reminders and Calendar, both ways" }, "3.11 says the sync exists and waits for a yes")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Update check" }, "3.3 says that Hub now asks GitHub for a newer version")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Made for iPad" }, "3.7 says the iPad layout changed")
         XCTAssertTrue(HubWhatsNew.items.contains { $0.title == "Insurance, side by side" }, "3.10 says covers and quotes are kept and compared")

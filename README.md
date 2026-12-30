@@ -295,6 +295,15 @@ going there.
   2027 Hub keeps your papers and figures but estimates nothing until a table for
   the new year is added.
 - **Rupees only.** The currency is written into the code and the field names.
+- **Reminders and Calendar are kept in step only while Hub is open.** A date,
+  time or tick changed there on an item Hub linked is taken into Hub, and a
+  change made in Hub is written there, only after a one-time yes; until then
+  nothing moves either way without **Apply**, and Hub creates and removes nothing
+  without it. A to-do you linked to a reminder yourself is the exception: it
+  always shows that reminder's date and tick, and a tick in Hub is written to the
+  reminder at once unless the reminder repeats. Hub never changes an item's time zone by itself. Two devices with
+  their own plans and the same reminders take in each other's changes. Reminders
+  you make yourself are not imported.
 - **A plan update can undo a delete.** One that adds an item you have deleted
   brings it back.
 - **Hub looks for calendars and lists by name.** New events from Ask Hub

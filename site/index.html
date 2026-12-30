@@ -116,7 +116,7 @@
   <h1>Hub</h1>
   <p class="lead">One private place on your iPhone or iPad for your money plan, home loan, tax year, house purchase, job switch and health sprint.</p>
   <p>Every figure comes from a paper you imported, a word you typed or a change you confirmed. A figure Hub does not know is shown as unknown, never as zero. There is no account, no Hub server and no analytics. What you enter stays on your phone unless you connect or send something yourself.</p>
-  <p>It is for someone in <strong>India</strong> who is buying a home and wants the purchase, the money around it and their own routine together. It is open source under the MIT licence. This page describes <strong>Hub 3.9</strong>.</p>
+  <p>It is for someone in <strong>India</strong> who is buying a home and wants the purchase, the money around it and their own routine together. It is open source under the MIT licence. This page describes <strong>Hub 3.11</strong>.</p>
   <ul class="actions">
     <li><a class="button primary" href="#get">Get Hub</a></li>
     <li><a class="button" href="guide.html">Read the full guide</a></li>
@@ -145,6 +145,10 @@
 
 <section id="new" aria-labelledby="new-h" style="--accent: var(--green)">
   <h2 id="new-h">What's new</h2>
+  <div class="card">
+    <h3>3.11: Reminders and Calendar, both ways</h3>
+    <p>The reminders and calendar blocks Hub has linked can stay in step with your plan: move or tick one in Apple's apps and Hub follows, change it in Hub and Apple's apps follow. It starts only after your yes, once on each device, and what Hub cannot be sure of waits as <strong>Check</strong>: <a href="guide.html#sprint">how it works</a>, under Calendar and Reminders.</p>
+  </div>
   <div class="card">
     <h3>3.10: insurance, and a skill that sets Hub up</h3>
     <p>Keep your health covers and the term cover for the home loan, and compare the quotes you were given side by side: <a href="guide.html#healthcover">health cover</a>, <a href="guide.html#termcover">term cover</a>. With Claude Code, ask it to &ldquo;make my hub&rdquo; in your clone and it walks you from your own figures to the app.</p>
@@ -506,6 +510,18 @@ python3 scripts/hub_profile.py leftovers ~/HubProfile</code></pre>
   <p>Every public release. Each has its own page with the file to download.</p>
 
   <details open>
+    <summary>Hub 3.11 (29 December 2026)</summary>
+    <ul>
+      <li><strong>Reminders and Calendar, both ways.</strong> Move or tick one of Hub's linked reminders or calendar blocks in Apple's apps and Hub follows; change its date or tick in Hub and Apple's apps follow. A routine's new time still waits for Apply.</li>
+      <li>Nothing is copied either way until you say yes once on that device, and "Keep in step automatically" in Connections switches it off again. Today names the new dates, names and ticks that came in, with an Undo. A to-do you linked to a reminder yourself is the exception: it always shows that reminder's date and tick, and a tick in Hub is written to the reminder at once unless the reminder repeats.</li>
+      <li>Hub never changes an item's time zone by itself and never writes to or takes in a repeating reminder; where it cannot be sure, the item says <strong>Check</strong> and waits for you.</li>
+      <li>An item is called removed only after two looks, half a minute apart, at a list Hub can see. A list or account Hub cannot see reads "Cannot be checked right now".</li>
+      <li>In the health cover list, a cover's line now starts with its insurer and plan name, so a base cover and its top-up can be told apart.</li>
+    </ul>
+    <p><a href="https://github.com/ayush5harma/hub/releases/tag/v3.11">Release page</a>.</p>
+  </details>
+
+  <details>
     <summary>Hub 3.10 (29 December 2026)</summary>
     <ul>
       <li><strong>Health cover</strong> on the Health page and <strong>Term cover for the loan</strong> on the Home page: the covers you have or mean to buy, an advisor call, and a term cover's lien to the lender.</li>

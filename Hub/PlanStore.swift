@@ -8,7 +8,17 @@ import WidgetKit
 final class PlanStore {
     static let shared = PlanStore(directory: PlanStore.launchDirectory())
     var widgetMessage: String?
-    var data: PlanData { didSet { if !isLoading { save() } } }
+    var data: PlanData {
+        didSet {
+            revision += 1
+            guard !isLoading else { return }
+            save()
+            // A change to a linked item goes to its reminder or event a moment later.
+            if self === PlanStore.shared { HubAppleSync.shared.schedule() }
+        }
+    }
+    /// Goes up with every change of the plan, to tell work that waited whether it still holds.
+    @ObservationIgnored private(set) var revision = 0
     var persistenceMessage: String?
     var lastSaved: Date?
     /// Why the saved plan cannot be used. While this is set nothing is written and the app shows the
@@ -270,6 +280,8 @@ final class PlanStore {
         var plan = try PlanData.read(bytes).plan
         try PlanValidation.validate(plan)
         plan.ledger = nil
+        // Writing to Reminders and Calendar is agreed on this phone too (`AppleSync.kept`).
+        plan.hubConnections?.sync = nil
         return plan
     }
 

@@ -43,6 +43,7 @@ struct HubTodayView: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("today.headline")
                         .hubTourAnchor(HubTourAnchorID.todayHeadline)
+                    LinkedSyncNotices()
                     if let offer = AppUpdateModel.shared.banner {
                         AppUpdateBanner(offer: offer) { releaseNotes = offer }
                     }
