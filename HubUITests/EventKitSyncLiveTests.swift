@@ -146,15 +146,24 @@ import XCTest
         let old = (field.value as? String) ?? ""
         let number = try XCTUnwrap(Int(old.filter(\.isNumber)), "the day field reads '\(old)'")
         let typed = "\(number + 5)"
-        // One tap left the cursor before the digits, so deletes removed nothing and the field read "3328" (screen
-        // recording, iPad, 30 Dec 2026). The double tap selects the whole number wherever the cursor is, and typing
-        // replaces it.
+        // Where a tap leaves the cursor is not fixed: the first tap put it before the digits ("3328"), later taps
+        // after them, and a double tap selected nothing ("33283333...", iPad, 30 Dec 2026). So the field is emptied
+        // by what it reads: tap, delete more characters than it holds, and only when it reads empty are the new
+        // digits typed. Tapping in a different place each round moves the cursor when deletes changed nothing.
+        func digits() -> String { ((field.value as? String) ?? "").filter(\.isNumber) }
+        let places: [CGFloat] = [0.5, 0.98, 0.9, 0.02]
+        var round = 0
         try await eventually("the day field should read \(typed), it reads '\(field.value ?? "")'") {
-            if field.value as? String == typed { return true }
-            field.tap()
-            field.doubleTap()
+            if digits() == typed { return true }
+            field.coordinate(withNormalizedOffset: CGVector(dx: places[round % places.count], dy: 0.5)).tap()
+            round += 1
+            let held = digits()
+            if !held.isEmpty {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: held.count + 2))
+            }
+            guard digits().isEmpty else { return false }
             field.typeText(typed)
-            return field.value as? String == typed
+            return digits() == typed
         }
         // On iPad the number pad is a popover that covers the sheet's Save button (same recording): a tap on the
         // sheet's title puts it away. Save is in that bar, so it is not scrolled to.
